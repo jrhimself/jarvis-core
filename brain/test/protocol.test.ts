@@ -54,3 +54,14 @@ test("a say needs text and a turn", () => {
   assert.equal(parseClientMessage({ kind: "say", text: "Hallo", turnId: "" }), null);
   assert.equal(parseClientMessage({ kind: "say", turnId: "t5" }), null);
 });
+
+test("a pack action names a pack, an action and one id, and nothing else gets through", () => {
+  const ok = { kind: "pack_action", requestId: "r1", pack: "agents", action: "focus", id: "6f1c-22ab" };
+  assert.deepEqual(parseClientMessage({ ...ok, extra: "ignored" }), ok);
+  assert.equal(parseClientMessage({ ...ok, pack: "Agents" }), null);
+  assert.equal(parseClientMessage({ ...ok, action: "rm -rf" }), null);
+  assert.equal(parseClientMessage({ ...ok, id: "a/b" }), null);
+  assert.equal(parseClientMessage({ ...ok, id: "x".repeat(81) }), null);
+  assert.equal(parseClientMessage({ ...ok, requestId: "" }), null);
+  assert.equal(parseClientMessage({ ...ok, id: 7 }), null);
+});

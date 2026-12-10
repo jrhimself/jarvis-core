@@ -80,6 +80,20 @@ export type ClientMessage =
       id: string;
       /** What took it off the screen. */
       reason: DisplayGone;
+    }
+  | {
+      /**
+       * Ask a pack that runs beside the brain to do one of the things it offers,
+       * to one thing on screen: bring a laptop session's window to the front.
+       * The brain answers with `pack_action_result`.
+       */
+      kind: "pack_action";
+      /** Client-generated id, echoed back on the result. */
+      requestId: string;
+      pack: string;
+      action: string;
+      /** The id of the thing on screen, as the pack published it. */
+      id: string;
     };
 
 /** The languages the voice is asked to pronounce. */
@@ -535,6 +549,24 @@ export type ServerMessage =
        */
       kind: "runners";
       board: RunnerBoard;
+    }
+  | {
+      /**
+       * The latest reading of a subject a pack keeps on screen, sent when a
+       * page connects and again whenever the pack publishes a new one.
+       */
+      kind: "live";
+      pack: string;
+      topic: string;
+      data: unknown;
+    }
+  | {
+      /** How a `pack_action` came out. */
+      kind: "pack_action_result";
+      requestId: string;
+      ok: boolean;
+      /** One short line for the screen. */
+      message?: string;
     };
 
 /** One of the plan's metered windows. */
@@ -640,6 +672,18 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     if (typeof id !== "string" || id === "") return null;
     if (!GONE_REASONS.includes(reason as DisplayGone)) return null;
     return { kind: "display_closed", id, reason: reason as DisplayGone };
+  }
+
+  if (value["kind"] === "pack_action") {
+    const { requestId, pack, action, id } = value;
+    // Names and ids only, and short ones: this is a request to do something
+    // named, never a way to hand a pack text from a page.
+    const word = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+    if (typeof requestId !== "string" || requestId === "" || requestId.length > 64) return null;
+    if (typeof pack !== "string" || !word.test(pack)) return null;
+    if (typeof action !== "string" || !word.test(action)) return null;
+    if (typeof id !== "string" || !/^[\w-]{1,80}$/.test(id)) return null;
+    return { kind: "pack_action", requestId, pack, action, id };
   }
 
   return null;

@@ -1116,6 +1116,7 @@
     wireAsk(l);
     wireCompose(l);
     if (window.JarvisTranscript) JarvisTranscript.wire(l);
+    if (window.JarvisAgents) JarvisAgents.wire(l);
     window.JarvisCoreLink = l;
     l.connect();
     return l;

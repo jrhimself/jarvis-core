@@ -1066,6 +1066,28 @@ registerProcessor('mic-tap', MicTap);
       return id;
     }
 
+    /* ---- pack actions: ask a live pack to do one named thing to one id ---- */
+    const pendingActions = new Map();
+    bus.on('kind:pack_action_result', function (m) {
+      const done = pendingActions.get(m.requestId);
+      if (!done) return;
+      pendingActions.delete(m.requestId);
+      done({ ok: m.ok === true, message: typeof m.message === 'string' ? m.message : '' });
+    });
+
+    function packAction(pack, action, id) {
+      return new Promise(function (resolve) {
+        if (!connOk()) { resolve({ ok: false, message: 'Brain offline' }); return; }
+        const requestId = uuid();
+        const timer = setTimeout(function () {
+          pendingActions.delete(requestId);
+          resolve({ ok: false, message: 'No answer' });
+        }, 15000);
+        pendingActions.set(requestId, function (result) { clearTimeout(timer); resolve(result); });
+        send({ kind: 'pack_action', requestId: requestId, pack: pack, action: action, id: id });
+      });
+    }
+
     function say(text, lang) {
       text = (text || '').trim();
       if (!text) return null;
@@ -1721,6 +1743,8 @@ registerProcessor('mic-tap', MicTap);
       onLang(fn) { return bus.on('lang', fn); },
       onUiLang(fn) { return bus.on('uiLang', fn); },
       onConnection(fn) { return bus.on('connection', fn); },
+      /** What live packs keep on screen: fn({pack, topic, data}) per reading. */
+      onLive(fn) { return bus.on('kind:live', fn); },
 
       startListen,
       stopListen,
@@ -1728,6 +1752,7 @@ registerProcessor('mic-tap', MicTap);
       flushUtterance,
       sendUtterance,
       say,
+      packAction,
       setLang,
       displayClosed,
       cancelTurn,

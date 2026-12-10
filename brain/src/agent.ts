@@ -38,7 +38,8 @@ import { recordScreen } from "./screens.js";
 import { runHealthChecks, specsFor } from "./health.js";
 import { createHome } from "./home/index.js";
 import { channelsFor } from "./notify.js";
-import { loadPacks, packsRoot, type Packs } from "./packs/loader.js";
+import { discover, loadPacks, packsRoot, type Packs } from "./packs/loader.js";
+import { startLive, type LiveDeps, type LiveHub } from "./packs/live.js";
 import {
   createDevServer,
   DEV_SERVER_NAME,
@@ -167,6 +168,22 @@ export function packSummary(): Promise<Packs> {
     turn: () => null,
   });
   return inspected;
+}
+
+/**
+ * Starts the packs that keep running beside the brain, once.
+ *
+ * Read from the same directory and handed the same context as the summary
+ * above; the modules are the ones already imported, so this costs no second
+ * load of anything.
+ */
+export async function startLivePacks(deps: LiveDeps): Promise<LiveHub> {
+  const { packs } = await discover(packsRoot);
+  return startLive(
+    packs.map((loaded) => loaded.pack),
+    { store, config, display: showVia(() => {}), home, turn: () => null },
+    deps,
+  );
 }
 
 export interface TurnHandlers {

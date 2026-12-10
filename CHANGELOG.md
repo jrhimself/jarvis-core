@@ -15,6 +15,41 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.6.0] - 2026-12-10
+
+### Added
+
+- **Packs can keep something on screen and speak between questions.** A pack may now offer
+  `live`, which core starts once per brain rather than per conversation, with three things:
+  `publish` keeps the latest reading of a subject on every open HUD (and on a HUD that opens
+  later), `announce` says a line out loud within core's limits (never in the quiet hours, at most
+  four lines an hour per pack, no repeat within ten minutes), and `signal` says when the brain
+  stops. See docs/packs.md, section 4b.
+- **The HUD can ask a pack to do one named thing.** A new `pack_action` message carries a pack,
+  an action and the id of one thing on screen, and nothing else; the brain answers with
+  `pack_action_result`. An action the pack did not offer never reaches it, and one that throws or
+  hangs is answered for it.
+- **Coding agents around the orb.** When a pack publishes the `agents` topic, each coding session
+  becomes a small orb on an orbit around the main one, placed by what it is doing (thinking,
+  reading, writing, terminal, web). A session that waits for the user leaves the orbit and comes
+  to the front in orange, with a soft chime; one that is done comes to the front in green; two
+  that work on the same file are joined by a pink line. A panel under the orb lists them, with
+  the selected one's details and a button that brings its window to the front. Keys, once Escape has left the
+  command field like the HUD's other keys: 1-9 select, Enter brings the selected window forward, G
+  goes to the one that has waited longest. On a phone
+  the panel joins the column under the orb. Nothing changes for a deployment without such a pack.
+
+### Fixed
+
+- **Pull request figures land in the Work panel again.** The pull request pack's server is called
+  `pr-status`, and only its old name was mapped to the Work subject, so its figures got a card of
+  their own under the orb instead.
+
+### Security
+
+- **`cross-spawn` 7.1.2.** The version locked in through the MCP SDK (7.0.6) could run a command
+  that was not meant on Windows; the scan now passes again.
+
 ## [2.5.0] - 2026-10-02
 
 ### Added
