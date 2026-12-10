@@ -45,6 +45,11 @@ rather than narrated: [README](README.md) for what it is and how it learns,
   `pr-status`, and only its old name was mapped to the Work subject, so its figures got a card of
   their own under the orb instead.
 
+### Security
+
+- **`cross-spawn` 7.1.2.** The version locked in through the MCP SDK (7.0.6) could run a command
+  that was not meant on Windows; the scan now passes again.
+
 ## [2.5.0] - 2026-10-02
 
 ### Added
