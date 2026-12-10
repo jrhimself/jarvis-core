@@ -269,6 +269,68 @@ export interface PackSetup {
 }
 
 /**
+ * What a pack that keeps running beside the brain is handed.
+ *
+ * A session's packs live and die with a conversation, which is right for tools
+ * and wrong for something that has to notice the world changing while nobody is
+ * talking: a laptop session that starts waiting for an answer should light up
+ * the screen at once, not on the next question or the next minute's watcher.
+ * So a pack may also be started once per brain, and given exactly the three
+ * things that needs: a way to keep a subject on every open screen, a way to say
+ * a line out loud, and a signal that the brain is stopping.
+ */
+export interface PackLiveContext<Config = unknown> {
+  /** The whole configuration, the same object `create` gets. */
+  config: Config;
+
+  /**
+   * Puts the latest reading of a subject on every open HUD.
+   *
+   * A HUD that opens later is sent the last reading at once, so a pack only
+   * publishes when something changed. `topic` is a short lower-case word the
+   * HUD knows how to draw; `data` is plain JSON, small enough to send whole.
+   * Anything else is refused with a line in the log and nothing is sent.
+   */
+  publish(topic: string, data: unknown): void;
+
+  /**
+   * Says a line out loud on the HUD somebody is in front of.
+   *
+   * Core decides whether it is said: not during the quiet hours, not more than
+   * a few times an hour per pack, and not the same line twice in a row within
+   * minutes. Returns whether it was said, so a pack can try again later rather
+   * than assume it was heard.
+   */
+  announce(text: string): boolean;
+
+  /** The language JARVIS is speaking in now, for a pack that phrases its own lines. */
+  language(): "nl" | "en";
+
+  /** Aborts when the brain stops: close sockets and clear timers on it. */
+  signal: AbortSignal;
+}
+
+/** How an action asked for from the HUD came out. */
+export interface PackActionResult {
+  ok: boolean;
+  /** One short line for the screen; why it did not work when `ok` is false. */
+  message?: string;
+}
+
+/** What a pack running beside the brain offers back. */
+export interface PackLive {
+  /**
+   * What the HUD may ask this pack to do, by name.
+   *
+   * The HUD names the pack, the action and the id of one thing on screen --
+   * never anything else, so an action cannot be handed arbitrary input from a
+   * page. An action that is not listed here is refused by core without reaching
+   * the pack.
+   */
+  actions?: Readonly<Record<string, (id: string) => Promise<PackActionResult>>>;
+}
+
+/**
  * One pack.
  *
  * `create` is called once per agent session, not once per turn, so a pack may
@@ -305,4 +367,12 @@ export interface JarvisPack<Store = unknown, Config = unknown> {
 
   /** Builds what this pack contributes. Called once per agent session. */
   create(context: PackContext<Store, Config>): PackSetup;
+
+  /**
+   * Starts what this pack keeps running beside the brain, if anything.
+   *
+   * Called once per brain, after `configured` said yes, and never per session.
+   * Optional: almost every pack is a set of tools and nothing more.
+   */
+  live?(context: PackLiveContext<Config>): PackLive;
 }

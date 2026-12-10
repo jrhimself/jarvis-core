@@ -27,8 +27,10 @@ import { startProactive } from "./proactive/index.js";
 import { createStaticHandler } from "./static-server.js";
 import { Chat } from "./chat.js";
 import { Telegram } from "./telegram.js";
-import { handlePress } from "./proactive/suggest.js";
-import { packSummary } from "./agent.js";
+import { handlePress, isQuiet } from "./proactive/suggest.js";
+import { packSummary, startLivePacks } from "./agent.js";
+import { stopLive, useLiveHub } from "./packs/live.js";
+import { speakUnprompted } from "./live.js";
 import { serveRunnerReport } from "./dev/report-endpoint.js";
 import {
   consider,
@@ -181,6 +183,16 @@ async function main(): Promise<void> {
   });
 
   attachWebsocket(server);
+
+  // Packs that keep a subject on screen between questions: started once, here,
+  // and read by every page that opens.
+  void startLivePacks({
+    speak: speakUnprompted,
+    quiet: (now) => isQuiet(now, config.quietFrom, config.quietTo),
+    language: () => language().current,
+  })
+    .then(useLiveHub)
+    .catch((error: unknown) => console.error("live packs failed to start:", error));
 
   // The lines that fill a silence, spoken once by the configured voice and
   // kept, so a slow turn is acknowledged from disk rather than from a socket.
@@ -436,6 +448,7 @@ async function main(): Promise<void> {
     stopScheduler();
     void closeSharedBrowser();
     stopDoorWatch();
+    stopLive();
     doorHome?.close();
     if (lookTimer !== null) clearInterval(lookTimer);
     clearInterval(boardTimer);

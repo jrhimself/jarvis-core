@@ -66,6 +66,7 @@ test("the subject comes off the tool where the server is not one", () => {
 
 test("a pack nobody listed still gets a heading", () => {
   assert.deepEqual(topicOf("ado-pr", "list_prs"), { id: "work", label: "Work" });
+  assert.deepEqual(topicOf("pr-status", "pr_status"), { id: "work", label: "Work" });
   assert.deepEqual(topicOf("weather", "forecast"), { id: "weather", label: "Weather" });
   assert.deepEqual(topicOf("tide-clock", null), { id: "tide-clock", label: "Tide clock" });
 });

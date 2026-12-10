@@ -118,6 +118,36 @@ agenda, mail, work, notes); pack slots are merged on after them.
 core topic wins for that topic's label and briefing flag, so a house can rename a heading or take
 a subject out of the briefing without editing core.
 
+## 4b. Running beside the brain: `live`
+
+Everything above happens inside a conversation: `create` runs per session and its result dies
+with it. A pack that has to notice the world changing while nobody is talking -- a coding session
+on a workstation that starts waiting for an answer -- also offers `live`, which core calls **once
+per brain**, after `configured()` said yes:
+
+```ts
+live: (context) => {
+  const timer = setInterval(() => context.publish("agents", readSomething()), 5_000);
+  context.signal.addEventListener("abort", () => clearInterval(timer));
+  return { actions: { focus: async (id) => ({ ok: true }) } };
+},
+```
+
+- `publish(topic, data)` keeps the latest reading of a subject on every open HUD, and a HUD that
+  opens later gets it at once; an unchanged reading is not sent again. `topic` is a short
+  lower-case word the HUD knows how to draw (`agents` is drawn around the orb); `data` is plain
+  JSON under 64 KB. Anything else is refused with a line in the log.
+- `announce(text)` says a line on the HUD somebody is in front of. Core decides: never in the quiet
+  hours (`JARVIS_QUIET_FROM`/`JARVIS_QUIET_TO`), at most four lines an hour per pack, and not the
+  same line again within ten minutes. It returns whether the line was said, so a pack can try
+  again later instead of assuming it was heard. `language()` says which language to phrase it in.
+- `actions` are what the HUD may ask of the pack, by name, with the id of one thing on screen and
+  nothing else (`pack_action` on the websocket). An action that is not listed never reaches the
+  pack; one that throws or takes longer than ten seconds is answered for it.
+- `signal` aborts when the brain stops: clear timers and close sockets on it.
+
+A pack with only `live` returns `{ servers: {}, tools: [] }` from `create`.
+
 ## 5. `probes` — a tick you have not earned is worse than no line
 
 Keyed by server name. A probe resolves with a short line saying what answered, and throws with the
@@ -276,6 +306,7 @@ Packs are read once, at startup: `sudo systemctl restart jarvis-brain` after ins
 - [ ] **`answer(say, facts)` from every tool whose answer has figures in it**, built from what that
       tool just worked out
 - [ ] `persona` says when to reach for the tools, and does not repeat what the tools say
+- [ ] a `live` pack clears every timer and socket on `signal`, and publishes only plain JSON
 - [ ] tests pass, and `tsc -p test/tsconfig.json` is clean
 - [ ] README variable table matches what the code reads, both directions
 - [ ] `scripts/check.mjs` explains a failure to start without a stack trace

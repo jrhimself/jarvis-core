@@ -86,6 +86,8 @@ const SERVER_TOPICS: Record<string, Topic> = {
   netflix: { id: "tv", label: "Television" },
   bridge: { id: "work", label: "Work" },
   "ado-pr": { id: "work", label: "Work" },
+  // The pull request pack names its server for what it serves, not for the pack.
+  "pr-status": { id: "work", label: "Work" },
 };
 
 /** Title-cases a bare server name so an unlisted pack still reads as a heading. */

@@ -20,6 +20,7 @@ import { lastHealth, onHealth, publishHealth, runHealthChecks, specsFor } from "
 import { lastBoard, onBoard, refreshBoard } from "./dev/board.js";
 import { screenGone } from "./screens.js";
 import { addLiveSession } from "./live.js";
+import { packAction, withLiveHub } from "./packs/live.js";
 import { memory } from "./memory/store.js";
 import { FocusGate, panelOfDisplay } from "./focus.js";
 import { onPlanUsage, planUsage } from "./plan.js";
@@ -144,6 +145,14 @@ export function attachWebsocket(server: HttpsServer, path = "/ws"): WebSocketSer
       })
       .catch((error: unknown) => console.error("desk slots failed:", error));
 
+    // What the live packs keep on screen: every subject as it stands, and each
+    // new reading after. A page that opens before they start gets them then.
+    let forgetLive = (): void => {};
+    const cancelLiveWait = withLiveHub((hub) => {
+      for (const reading of hub.readings()) send({ kind: "live", ...reading });
+      forgetLive = hub.onReading((reading) => send({ kind: "live", ...reading }));
+    });
+
     // The plan's pill: what is known now, and every change after.
     const known = planUsage();
     if (known !== null) send({ kind: "usage", usage: known });
@@ -261,6 +270,14 @@ export function attachWebsocket(server: HttpsServer, path = "/ws"): WebSocketSer
         return;
       }
 
+      if (message.kind === "pack_action") {
+        const { requestId, pack, action, id } = message;
+        void packAction(pack, action, id).then((result) =>
+          send({ kind: "pack_action_result", requestId, ...result }),
+        );
+        return;
+      }
+
       if (message.kind === "listen_start") {
         if (!listenConfigured(config)) {
           send({ kind: "listen", available: false, reason: listenUnavailableReason() });
@@ -322,6 +339,8 @@ export function attachWebsocket(server: HttpsServer, path = "/ws"): WebSocketSer
       clearInterval(metricsTimer);
       clearInterval(watchTimer);
       forgetLiveSession();
+      cancelLiveWait();
+      forgetLive();
       forgetPlan();
       forgetHealth();
       forgetBoard();
