@@ -71,7 +71,9 @@ html.ag-wait .ag-panel { border-color: var(--ag-wait); box-shadow: 0 0 26px rgba
 .ag-title h2 { font-size: 10px; font-weight: 600; letter-spacing: 0.28em; text-transform: uppercase; color: var(--cyan); margin: 0; }
 .ag-title em { font-style: normal; font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ag-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 16px; }
-.ag-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; min-width: 0; }
+.ag-col { min-width: 0; display: flex; flex-direction: column; }
+/* Scrolls past the rows that fit; scrollbar kept thin so it does not shout. */
+.ag-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; min-width: 0; position: relative; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: hsla(var(--hue), 60%, 60%, 0.35) transparent; }
 .ag-row {
   width: 100%; display: grid; grid-template-columns: 8px 12px 62px minmax(0, 1fr) auto; gap: 8px; align-items: center;
   font: inherit; font-size: 10.5px; padding: 3px 4px; border: 0; border-radius: 2px; background: none; color: var(--text); text-align: left; cursor: pointer;
@@ -79,7 +81,14 @@ html.ag-wait .ag-panel { border-color: var(--ag-wait); box-shadow: 0 0 26px rgba
 .ag-row i { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
 .ag-row .k { font-family: var(--mono); font-size: 9px; color: var(--text-muted); }
 .ag-row b { font-size: 9.5px; letter-spacing: 0.2em; font-weight: 600; }
-.ag-row .rp { color: var(--text-muted); font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The session's own name first, then its repository; the repository gives way first. */
+.ag-row .wr { display: flex; gap: 8px; min-width: 0; align-items: baseline; }
+.ag-row .ti { flex: 0 1 auto; min-width: 0; font-size: 10px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-row .ti[hidden] { display: none; }
+.ag-row .rp { flex: 0 4 auto; min-width: 3.5em; color: var(--text-muted); font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-row.quiet { opacity: 0.55; }
+.ag-row.quiet i { background: var(--text-muted); box-shadow: none; }
+.ag-row.quiet .st { color: var(--text-muted); }
 .ag-row .st { font-family: var(--mono); font-size: 9px; color: var(--cyan); white-space: nowrap; }
 .ag-row.sel { outline: 1px solid hsla(var(--hue), 100%, 75%, 0.45); }
 .ag-row.wait { background: rgba(255, 138, 61, 0.1); }
@@ -90,10 +99,14 @@ html.ag-wait .ag-panel { border-color: var(--ag-wait); box-shadow: 0 0 26px rgba
 .ag-row.idle i { background: var(--text-muted); box-shadow: none; }
 .ag-row.idle .st { color: var(--text-muted); }
 .ag-row.lap .rp { color: var(--ag-lap); }
-.ag-more { font-family: var(--mono); font-size: 9.5px; color: var(--text-muted); padding: 2px 4px 0 32px; }
+.ag-more { align-self: flex-start; font-family: var(--mono); font-size: 9.5px; color: var(--text-muted); padding: 3px 4px 0 32px; border: 0; background: none; cursor: pointer; }
+.ag-more:hover { color: var(--cyan); }
+.ag-more[hidden] { display: none; }
 .ag-det { min-width: 0; font-size: 11px; display: flex; flex-direction: column; }
 .ag-det[hidden], .ag-det .lapw[hidden] { display: none; }
 .ag-det h3 { font-size: 12.5px; font-weight: 500; margin: 0 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-det .ti { font-size: 11px; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-det .ti[hidden] { display: none; }
 .ag-det .wh { color: var(--text-muted); font-size: 10px; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ag-det code { font-family: var(--mono); font-size: 10px; padding: 5px 8px; border-left: 2px solid var(--cyan); background: hsla(var(--hue), 80%, 50%, 0.06); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 6px; }
 .ag-det.wait code { border-color: var(--ag-wait); background: rgba(255, 138, 61, 0.08); color: #ffc49a; }
@@ -129,7 +142,7 @@ html.ag-wait .side-beam { background: linear-gradient(to bottom, transparent, va
 @media (max-width: 1100px) {
   .ag-panel.in-flow { position: relative; left: auto; bottom: auto; width: auto; transform: none; order: -1; z-index: auto; margin: 0 0 12px; }
   .ag-grid { grid-template-columns: 1fr; gap: 8px; }
-  .ag-det h3, .ag-det .wh { display: none; }
+  .ag-det h3, .ag-det .ti, .ag-det .wh { display: none; }
   .ag-tok > b, .ag-tok > span:not(.ag-orb) { display: none; }
   .ag-tok.sel .ag-orb::before { inset: -4px; }
   .ag-title .ag-keys { display: none; }
