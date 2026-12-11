@@ -15,6 +15,36 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.8.0] - 2026-12-11
+
+The first of three changes that bring the HUD to the design in
+[docs/mockups/2026-12-11-hud-polish](docs/mockups/2026-12-11-hud-polish/index.html): the type, the
+panels and the state line. The agents round the orb and the carousel follow.
+
+### Changed
+
+- **Six type sizes, on every screen.** Every piece of text on the HUD has one of six roles (label,
+  meta, body, title, figure, hero) and one of three letter-spacings, where there were 24 sizes and
+  15 spacings. Tablet mode keeps its larger type by giving the six roles its own sizes, so a size
+  changed for the desk is changed there too.
+- **`?type=wall` for a wall display that is not a tablet.** It sets the whole desk one step larger
+  and is remembered on that device; `?type=desk` sets it back. Tablet mode is not affected by it.
+- **One recipe for a panel.** A hairline edge, a bracket in two corners, a name with a tick and a
+  rule under it. Panels no longer breathe: only the panel that has the floor glows.
+- **The state line is centred on the orb.** The word stands alone on the orb's axis with its lamp
+  outside it, a voice line under it that is flat at rest and moves with a voice, and what the core
+  is doing under that. Word, lamp and line take the colour of the voice, like the orb, and nothing
+  in the line moves when the voice changes.
+- **Header pills are one size.**
+
+### Fixed
+
+- A facts row that did not fit was marked hidden but still drawn, over the edge of its panel.
+- A display card's own rows took the browser's text size instead of the HUD's.
+- The offline banner sat on top of the header pills. It hangs under the header now.
+- In the footer the disk reading hung half a line under the other two, and at the tablet's sizes
+  each label ran into its value.
+
 ## [2.7.0] - 2026-12-11
 
 Most of this release has been running on a wall display for some weeks, as a build of its own

@@ -23,6 +23,16 @@
   window.JARVIS_TABLET = tablet;
   if (tablet) document.documentElement.classList.add('tablet');
   else document.documentElement.classList.remove('tablet');
+  /* How large the type is belongs to the screen, not to the visit: ?type=wall or ?type=desk says
+     it once and this device remembers. Set here, before anything is painted, so the desk never
+     shows at one size and then jumps to the other. Unlike the mode above it is safe to remember:
+     it only sizes the type, and tablet mode has sizes of its own that it does not touch. */
+  var type = p.get('type');
+  try {
+    if (type === 'wall' || type === 'desk') localStorage.setItem('jarvis.v2.type', type);
+    else type = localStorage.getItem('jarvis.v2.type');
+  } catch (e) { /* no storage: the address still decides this visit */ }
+  document.documentElement.setAttribute('data-type', type === 'wall' ? 'wall' : 'desk');
 })();
 </script>
 </head>
@@ -88,8 +98,8 @@
           <div class="state-row">
             <span class="state-dot" id="orb-dot" aria-hidden="true"></span>
             <div class="state" id="orb-state">STANDBY</div>
-            <canvas id="status-wave" width="100" height="18" aria-hidden="true"></canvas>
           </div>
+          <canvas id="status-wave" width="130" height="13" aria-hidden="true"></canvas>
           <div class="sub" id="orb-sub">Neural core · idle breathe</div>
         </div>
         <div id="pack-strip" class="pack-strip" hidden aria-label="Pack topics"></div>
