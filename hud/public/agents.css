@@ -395,10 +395,13 @@ html[data-ag-desk="0"] :is(.ag-orbit, .ag-scan, .ag-toks, .ag-trace, .ag-lap-chi
    one line on top of the pager; opened, for a session that starts waiting or
    by hand, it stands on the foot's own line and may cover the pager, but
    reaches no higher than the panel at the centre comes down. While something
-   is said there the words have that place, and the line waits. */
+   is said there the words have that place, and the line waits. The words are
+   the desk's own, in the room the deck leaves free above the pager, no wider
+   than the panel they are said over. */
 html[data-stage="car"] :is(.ag-orbit, .ag-scan, .ag-toks, .ag-trace, .ag-lap-chip) { opacity: 0; visibility: hidden; pointer-events: none; }
 html[data-stage="car"] .ag-centre { opacity: 1; visibility: visible; transition: none; }
-html[data-stage="car"] .ag-centre > :not(.ag-panel) { visibility: hidden; }
+html[data-stage="car"] .ag-centre > :not(.ag-panel, .ag-words) { visibility: hidden; }
+html[data-stage="car"] .ag-words { width: min(55rem, var(--deck-w, 100%)); }
 html[data-stage="car"] .ag-panel {
   max-width: var(--deck-w, 100%); translate: 0 calc(-1 * var(--ag-car-lift, 62px));
   transition: translate 0.3s var(--ease), opacity 0.25s ease, visibility 0s;
