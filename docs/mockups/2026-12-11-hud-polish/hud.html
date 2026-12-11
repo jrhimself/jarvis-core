@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en" data-view="desk" data-orbit="a" data-car="a" data-type="desk" data-state="calm" data-notes="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS HUD polish · mockup</title>
+<link rel="stylesheet" href="hud.css">
+</head>
+<body>
+
+<nav class="mk-bar" aria-label="Mockup controls">
+  <strong>Mockup</strong>
+  <a href="index.html">← overview</a>
+  <button data-cycle="view" title="Desk or carousel. Key V.">View · <b></b></button>
+  <button data-cycle="orbit" title="How the sessions stand around the orb. Key O, and the switch in the HUD's own footer.">Orbit · <b></b></button>
+  <button data-cycle="car" title="Carousel variant. Key C.">Carousel · <b></b></button>
+  <button data-cycle="type" title="Type size. Key T.">Type · <b></b></button>
+  <span class="seg" title="Key W."><button data-set="state=calm">Calm</button><button data-set="state=wait">One waits</button></span>
+  <button class="w" data-cycle="delta" title="What DELTA is doing. Click for the next, shift-click for the one before. Key D.">DELTA · <b></b></button>
+  <button class="w" data-cycle="lyra" title="What LYRA is doing. Click for the next, shift-click for the one before. Key L.">LYRA · <b></b></button>
+  <button class="w" data-cycle="voice" title="What the core is doing. Key S.">Core · <b></b></button>
+  <button data-cycle="wave" title="Where the voice line stands: under the word, only while there is a voice, or not at all.">Voice line · <b></b></button>
+  <button data-act="boot" title="Play the start-up again. Key B.">▶ Start-up</button>
+  <button data-act="talk" title="Play one turn: a question, a moment of thought, the answer, and the words leaving six seconds after it.">▶ Turn</button>
+  <button class="sp" data-cycle="notes" title="Numbered notes on what changed. Key N.">Notes · <b></b></button>
+</nav>
+
+<div class="hud">
+  <div class="floor" aria-hidden="true"></div>
+  <div class="horizon" aria-hidden="true"></div>
+  <div class="beam l" aria-hidden="true"></div>
+  <div class="beam r" aria-hidden="true"></div>
+
+  <header class="header">
+    <div class="brand t-body"><b>J.A.R.V.I.S</b></div>
+    <div class="pills">
+      <span class="pill ok t-label"><i></i>Brain online</span>
+      <span class="pill t-label"><i></i>Desk live</span>
+      <span class="pill t-label" id="pill-agents"><i></i><span>6 agents</span></span>
+      <i class="pin" style="right:-26px;top:2px" data-tip="1 · Every pill is the label size. Today the agents pill inherits the page font and comes out larger than its neighbours.">1</i>
+    </div>
+    <div class="clock">
+      <div class="t-figure">10:24</div>
+      <div class="t-label dim">Friday 11 December</div>
+    </div>
+  </header>
+
+  <main class="stage">
+    <svg class="orbit orbit-back" aria-hidden="true"></svg>
+
+    <div class="col col-left" id="col-left"></div>
+
+    <div class="centre">
+      <div class="orb-zone"><canvas id="orb" aria-label="Orb"></canvas></div>
+
+      <div class="bay">
+        <div class="you l" id="you-l"></div>
+        <div class="core-state">
+          <div class="line"><i></i><b id="core-word">STANDBY</b></div>
+          <canvas class="wave" id="wave" aria-hidden="true"></canvas>
+          <div class="sub t-label dim" id="core-sub">Neural core · idle</div>
+          <i class="pin up" style="right:-34px;top:-4px" data-tip="12 · The word stands alone on the orb's axis: the lamp hangs outside it and the voice line is under it, flat until there is a voice. Today lamp, word and line share one row, which pushes the word 46 px to the left of the orb.">12</i>
+        </div>
+        <div class="you r" id="you-r"></div>
+      </div>
+
+      <div class="gutter"></div>
+
+      <div class="words" id="words">
+        <div class="say" id="say-desk" aria-live="polite">
+          <span class="who t-label">You</span><span class="txt asked clip"></span>
+          <span class="who me t-label">Jarvis</span><span class="txt said"></span>
+        </div>
+        <i class="pin up" style="left:-10px;top:50%;margin-top:-10px" data-tip="14 · What was asked and what is being said stand under the state line, and the agents panel shows only its one line for as long as they do. With the panel open they take exactly the room its body had, so nothing else moves. Today they stand under the stage, where the agents panel covers them.">14</i>
+      </div>
+
+      <section class="panel dock" aria-label="Agents">
+        <header class="ph">
+          <h2 class="t-label">Agents</h2>
+          <div class="stats t-meta" id="dock-stats"></div>
+          <div class="dock-call t-meta clip" id="dock-call"></div>
+          <div class="ph-r">
+            <div class="keys t-meta"><kbd>1–9</kbd><span>select</span><kbd>↵</kbd><span>open</span><kbd>G</kbd><span>next waiting</span></div>
+            <button class="fold t-label" id="dock-fold" type="button" aria-expanded="true" aria-controls="dock-body"><span>Minimise</span><kbd>F</kbd></button>
+          </div>
+        </header>
+        <div class="dock-body" id="dock-body">
+          <div class="dock-grid">
+            <ul class="alist" id="alist"></ul>
+            <div class="detail" id="detail"></div>
+          </div>
+        </div>
+        <i class="pin up" style="right:150px;top:-10px" data-tip="11 · The panel folds to one line, with F or this button, and the swarm takes the room and grows back to its full size. A session that starts waiting opens the panel again by itself; once it is answered the panel folds back.">11</i>
+        <i class="pin up" style="right:-10px;top:-10px" data-tip="7 · Flat, so the text is sharp. Fixed columns, selection as a bar instead of an outline, and the action is a row of the layout: the button cannot fall out of the panel.">7</i>
+      </section>
+    </div>
+
+    <div class="col col-right" id="col-right"></div>
+
+    <svg class="orbit orbit-front" aria-hidden="true"></svg>
+    <div class="tok-layer" id="tok-layer"></div>
+    <svg class="trace" id="trace" aria-hidden="true"></svg>
+    <div class="lap-chip t-label" id="lap-chip" hidden><i class="dia"></i>Overlap<span>hud/app.js</span></div>
+
+    <div class="car">
+      <div class="deck" id="deck"></div>
+      <div class="say" id="say-car" aria-live="polite">
+        <span class="who t-label">You</span><span class="txt asked clip"></span>
+        <span class="who me t-label">Jarvis</span><span class="txt said"></span>
+      </div>
+      <div class="car-bottom">
+        <div class="mini">
+          <canvas id="orb-mini" aria-hidden="true"></canvas>
+          <div class="txt">
+            <div class="state t-label">Standby</div>
+            <button class="chip t-label" id="mini-chip" type="button"></button>
+          </div>
+          <i class="pin up" style="left:66px;top:-6px" data-tip="10 · In the corner the sessions fold into one chip. Today their tokens travel with the orb and land on top of each other.">10</i>
+        </div>
+        <div class="pager">
+          <div class="name t-label"><b id="pg-name">Work · PRs</b><span class="t-meta" id="pg-n">4 / 6</span></div>
+          <div class="bar">
+            <button class="pg" id="pg-prev" type="button" aria-label="Previous panel">‹</button>
+            <ol class="ticks" id="ticks"></ol>
+            <button class="pg" id="pg-next" type="button" aria-label="Next panel">›</button>
+          </div>
+          <div class="rail" id="rail"></div>
+        </div>
+        <div class="hints t-meta"><kbd>←</kbd><kbd>→</kbd><span>browse</span><kbd>Esc</kbd><span>core</span></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="metrics">
+      <div class="metric">
+        <div class="top"><span class="t-label dim">CPU</span><span class="t-meta">12%</span></div>
+        <svg viewBox="0 0 92 14" preserveAspectRatio="none"><path d="M0 10 L8 9 16 11 24 7 32 8 40 5 48 9 56 8 64 10 72 6 80 8 92 7" fill="none" stroke="hsl(200,100%,68%)" stroke-width="1"/></svg>
+      </div>
+      <div class="metric">
+        <div class="top"><span class="t-label dim">Mem</span><span class="t-meta">0.7 G</span></div>
+        <svg viewBox="0 0 92 14" preserveAspectRatio="none"><path d="M0 8 L10 8 20 7 30 8 40 7 50 7 60 6 70 7 80 6 92 6" fill="none" stroke="hsl(200,100%,68%)" stroke-width="1"/></svg>
+      </div>
+      <div class="metric">
+        <div class="top"><span class="t-label dim">Disk</span><span class="t-meta">25%</span></div>
+        <div class="bar"><i></i></div>
+      </div>
+    </div>
+    <div class="ask t-meta">Type a command…</div>
+    <div class="foot-r"><i class="pin up" style="left:-28px;top:4px" data-tip="13 · Ring or projector: how the sessions stand around the orb is a setting of the HUD, switched here or with O, and remembered.">13</i><button class="btn ghost t-label" id="orbit-sw" type="button"><span>Orbit · Ring</span> <kbd>O</kbd></button><button class="btn ghost t-label" type="button">Transcript <kbd>T</kbd></button></div>
+  </footer>
+</div>
+
+<script src="swarm.js"></script>
+<script src="hud.js"></script>
+</body>
+</html>

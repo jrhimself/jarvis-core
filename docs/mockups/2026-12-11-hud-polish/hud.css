@@ -1,0 +1,631 @@
+/* HUD polish mockup. Plain CSS, no build.
+
+   Three rules carry the whole proposal, and everything below follows them:
+   1. Six type sizes, in rem, and nothing else. One knob (the root size) moves
+      the whole desk between a monitor and a wall display.
+   2. Nothing that holds text is scaled by a transform. A panel that needs to
+      be larger is laid out larger.
+   3. One stacking order, written down once: floor, orbit (back), orb, orbit
+      (front), sessions, panels, links, toasts. A link is above a panel. */
+
+:root {
+  --hue: 200;
+  --bg: #050b15;
+  --ink: #eaf5ff;
+  --ink-2: hsla(var(--hue), 50%, 86%, 0.76);
+  --ink-3: hsla(var(--hue), 40%, 76%, 0.5);
+  --cyan: hsl(var(--hue), 100%, 68%);
+  --cyan-hi: hsl(var(--hue), 100%, 82%);
+  --hair: hsla(var(--hue), 90%, 70%, 0.13);
+  --hair-2: hsla(var(--hue), 95%, 72%, 0.3);
+  --hair-hot: hsla(var(--hue), 100%, 80%, 0.8);
+  --glass-top: hsla(calc(var(--hue) + 8), 58%, 13%, 0.74);
+  --glass-bot: hsla(calc(var(--hue) + 12), 60%, 6%, 0.82);
+  --wait: #ff8a3d;
+  --done: hsl(150, 78%, 62%);
+  --lap: #ff5f8a;
+  --err: #ff4d5a;
+
+  --font: "Segoe UI Variable Text", "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+  --mono: "Cascadia Mono", "Cascadia Code", "SF Mono", Consolas, Menlo, monospace;
+
+  /* The scale. 10 / 11 / 13 / 16 / 22 / 40 at the desk size. */
+  --t-label: 0.625rem;
+  --t-meta: 0.6875rem;
+  --t-body: 0.8125rem;
+  --t-title: 1rem;
+  --t-figure: 1.375rem;
+  --t-hero: 2.5rem;
+  --caps: 0.18em;
+
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+
+  /* Room for a question and two lines of answer. */
+  --words-h: 5.9rem;
+}
+
+html { font-size: 16px; }
+html[data-type="tv"] { font-size: 18px; }
+
+*, *::before, *::after { box-sizing: border-box; }
+body, h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button { font: inherit; color: inherit; }
+
+body {
+  height: 100vh;
+  min-width: 1180px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- the six roles ---------- */
+.t-label { font: 600 var(--t-label)/1.2 var(--font); letter-spacing: var(--caps); text-transform: uppercase; }
+.t-meta { font: 400 var(--t-meta)/1.35 var(--mono); letter-spacing: 0.02em; }
+.t-body { font: 400 var(--t-body)/1.45 var(--font); }
+.t-title { font: 500 var(--t-title)/1.3 var(--font); }
+.t-figure { font: 300 var(--t-figure)/1.1 var(--font); font-variant-numeric: tabular-nums; }
+.t-hero { font: 200 var(--t-hero)/1 var(--font); font-variant-numeric: tabular-nums; }
+.dim { color: var(--ink-3); }
+.soft { color: var(--ink-2); }
+.cy { color: var(--cyan); }
+.clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* ---------- mockup controls: deliberately not in the HUD's own language ---------- */
+.mk-bar {
+  position: relative; z-index: 50;
+  display: flex; align-items: center; gap: 11px; height: 40px; padding: 0 12px; overflow: hidden;
+  background: #0d1117; border-bottom: 1px solid #222b36;
+  font: 12px/1 system-ui, "Segoe UI", sans-serif; color: #8b98a8; white-space: nowrap;
+}
+.mk-bar strong { color: #d7e0ea; font-weight: 600; }
+@media (max-width: 1500px) { .mk-bar { gap: 7px; } .mk-bar strong { display: none; } }
+.mk-bar a { color: #7fb4ff; text-decoration: none; }
+.mk-bar .seg { display: inline-flex; border: 1px solid #2a3442; border-radius: 6px; overflow: hidden; }
+.mk-bar .seg button { border: 0; background: none; padding: 6px 7px; cursor: pointer; color: #8b98a8; font-size: 12px; }
+.mk-bar .seg button + button { border-left: 1px solid #2a3442; }
+.mk-bar .seg button[aria-pressed="true"] { background: #1c2836; color: #eaf2fb; }
+.mk-bar .sp { margin-left: auto; }
+/* One button per switch: it names the switch and says where it stands. */
+.mk-bar > button { border: 1px solid #2a3442; border-radius: 6px; background: none; padding: 6px 8px; cursor: pointer; color: #8b98a8; font-size: 12px; }
+.mk-bar > button:hover { background: #151d28; }
+.mk-bar > button b { font-weight: 600; color: #eaf2fb; }
+.mk-bar > button.w b { display: inline-block; min-width: 4.6em; text-align: left; }
+
+/* ---------- room ---------- */
+.hud {
+  position: relative; min-height: 0; overflow: hidden;
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 0 36px;
+  background:
+    radial-gradient(ellipse 60% 46% at 50% 40%, #0c2140 0%, transparent 60%),
+    radial-gradient(ellipse 100% 80% at 50% 100%, #050d16 0%, var(--bg) 55%);
+}
+.floor {
+  position: absolute; left: -20%; right: -20%; bottom: -6%; height: 56%; z-index: 0; pointer-events: none;
+  transform-origin: center top; transform: perspective(720px) rotateX(58deg);
+  background-image:
+    linear-gradient(to right, hsla(var(--hue), 90%, 60%, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, hsla(var(--hue), 90%, 60%, 0.12) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.3) 45%, transparent 85%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.3) 45%, transparent 85%);
+}
+.horizon {
+  position: absolute; left: 12%; right: 12%; top: 66%; height: 1px; z-index: 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent, hsla(var(--hue), 100%, 75%, 0.16), transparent);
+}
+.beam {
+  position: absolute; top: 13%; bottom: 15%; width: 2px; z-index: 0; pointer-events: none; border-radius: 2px;
+  background: linear-gradient(180deg, transparent, hsla(var(--hue), 100%, 78%, 0.9) 35%, hsla(var(--hue), 100%, 86%, 1) 50%, hsla(var(--hue), 100%, 78%, 0.9) 65%, transparent);
+  box-shadow: 0 0 12px 2px hsla(var(--hue), 100%, 70%, 0.45), 0 0 44px 12px hsla(var(--hue), 100%, 60%, 0.16);
+}
+.beam.l { left: 10px; } .beam.r { right: 10px; }
+html[data-state="wait"] .beam { background: linear-gradient(180deg, transparent, var(--wait), transparent); box-shadow: 0 0 18px 3px hsla(22, 100%, 60%, 0.45); }
+
+/* ---------- header ---------- */
+.header {
+  position: relative; z-index: 2;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px;
+  height: 60px; border-bottom: 1px solid var(--hair);
+}
+.brand { color: var(--cyan-hi); letter-spacing: 0.42em; text-shadow: 0 0 18px hsla(var(--hue), 100%, 70%, 0.45); }
+.pills { display: flex; gap: 8px; position: relative; }
+.pill {
+  display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--hair-2); background: hsla(var(--hue), 40%, 20%, 0.25); color: var(--ink-2);
+}
+.pill i { width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+.pill.ok i { background: var(--done); box-shadow: 0 0 8px var(--done); }
+.pill.wait { color: var(--wait); border-color: var(--wait); }
+.pill.wait i { background: var(--wait); box-shadow: 0 0 8px var(--wait); }
+.clock { text-align: right; }
+.clock .t-label { margin-top: 4px; }
+
+/* ---------- panel chrome: one recipe for every panel on the desk ---------- */
+.panel {
+  position: relative; border-radius: 3px;
+  background: linear-gradient(180deg, var(--glass-top), var(--glass-bot));
+  box-shadow: inset 0 1px 0 hsla(var(--hue), 100%, 88%, 0.09), 0 18px 40px -18px rgba(0, 0, 0, 0.8);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
+}
+/* A hairline that is lit from the top left, instead of one flat colour. */
+.panel::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(165deg, hsla(var(--hue), 100%, 82%, 0.5), hsla(var(--hue), 90%, 65%, 0.12) 38%, hsla(var(--hue), 90%, 65%, 0.22));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+/* Two brackets, top left and bottom right: the desk's signature, kept. */
+.panel::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.85;
+  background:
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 0 0 / 12px 1px,
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 0 0 / 1px 12px,
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 100% 100% / 12px 1px,
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 100% 100% / 1px 12px;
+  background-repeat: no-repeat;
+}
+.ph { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 16px 10px; }
+.ph::after {
+  content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 1px;
+  background: linear-gradient(90deg, var(--hair-2), var(--hair) 45%, transparent);
+}
+.ph h2 { display: flex; align-items: center; gap: 8px; color: var(--cyan); }
+.ph h2::before { content: ""; width: 8px; height: 2px; background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+.ph .meta { margin-left: auto; color: var(--ink-3); }
+.pb { padding: 12px 16px 14px; min-height: 0; }
+
+/* content building blocks, shared by every panel */
+.hero-row { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 10px; }
+.hero-row .t-hero { color: #fff; text-shadow: 0 0 26px hsla(var(--hue), 100%, 70%, 0.35); }
+.hero-row .t-hero sup { font-size: var(--t-figure); color: var(--cyan-hi); vertical-align: top; position: relative; top: 0.08em; }
+.hero-row .cap { padding-bottom: 4px; display: grid; gap: 3px; min-width: 0; }
+.rows li {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: baseline;
+  padding: 6px 0; border-top: 1px solid var(--hair);
+}
+.rows li:first-child { border-top: 0; }
+.rows .lead { color: var(--cyan); min-width: 2.6rem; }
+.rows .lead.t-label { min-width: 4.4rem; }
+.frows .lead.t-label { min-width: 3.6rem; }
+.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 8px; border-top: 1px solid var(--hair); }
+.cols3 > div { display: grid; gap: 3px; }
+.sdot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--done); box-shadow: 0 0 6px var(--done); transform: translateY(-1px); }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border-radius: 3px;
+  border: 1px solid var(--hair-2); color: var(--ink-2); white-space: nowrap;
+}
+.chip.ok { color: var(--done); border-color: hsla(150, 78%, 62%, 0.35); }
+.chip.bad { color: var(--err); border-color: hsla(355, 100%, 65%, 0.4); }
+.chip.warn { color: var(--wait); border-color: hsla(22, 100%, 60%, 0.4); }
+.idb { color: var(--cyan); padding: 2px 6px; border: 1px solid var(--hair-2); border-radius: 3px; }
+
+/* ---------- stage ---------- */
+.stage {
+  position: relative; z-index: 1; min-height: 0;
+  --col: clamp(250px, 19vw, 20rem);
+  display: grid; grid-template-columns: var(--col) minmax(0, 1fr) var(--col); gap: 24px;
+  padding: 20px 0 16px;
+}
+.col { display: flex; flex-direction: column; justify-content: center; gap: 14px; min-height: 0; z-index: 5; }
+.col .panel { flex: 1 1 0; min-height: 0; max-height: 13.5rem; display: flex; flex-direction: column; }
+.col .panel .pb { flex: 1; overflow: hidden; }
+/* One plane per side, like two glass walls: no panel has a pose of its own. */
+.col-left { transform: perspective(1500px) rotateY(8deg); transform-origin: 0 50%; }
+.col-right { transform: perspective(1500px) rotateY(-8deg); transform-origin: 100% 50%; }
+
+.centre { position: relative; display: flex; flex-direction: column; align-items: center; min-height: 0; }
+.orb-zone { position: relative; flex: 1 1 0; min-height: 0; width: 100%; z-index: 2; }
+.orb-zone::before {
+  content: ""; position: absolute; left: 50%; top: var(--orb-cy, 50%); width: 72%; aspect-ratio: 1; max-height: 120%;
+  transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, hsla(var(--hue), 100%, 50%, 0.16), hsla(var(--hue), 80%, 40%, 0.05) 42%, transparent 68%);
+}
+/* Where the swarm stands in its zone is the layout's to say: in the middle of a ring, above a platform. */
+#orb { position: absolute; left: 50%; top: var(--orb-top, 0px); transform: translateX(-50%); cursor: grab; touch-action: none; }
+#orb.turning { cursor: grabbing; }
+
+.orbit { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.orbit-back { z-index: 1; }
+.orbit-front { z-index: 3; }
+/* The name is cut out of whatever drifts behind it. */
+.orbit .sec { font: 600 var(--t-label) var(--font); letter-spacing: var(--caps); fill: hsla(var(--hue), 90%, 84%, 0.85); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+.orbit .sec .n { fill: hsla(var(--hue), 60%, 80%, 0.5); }
+.orbit .sec-arc { fill: none; stroke: var(--cyan-hi); stroke-width: 2; stroke-linecap: round; filter: drop-shadow(0 0 5px hsla(var(--hue), 100%, 70%, 0.9)); }
+.orbit .comet { fill: none; stroke: #fff; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 46 954; filter: drop-shadow(0 0 4px hsla(var(--hue), 100%, 75%, 1)); animation: comet 18s linear infinite; }
+@keyframes comet { from { stroke-dashoffset: 1000; } to { stroke-dashoffset: 0; } }
+
+/* ---------- a session ---------- */
+/* Above the links, so a lead that passes a session passes behind it. */
+.tok-layer { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+.tok-layer .tok { position: absolute; left: 0; top: 0; pointer-events: auto; }
+.tok {
+  --c: var(--cyan); --g: hsla(var(--hue), 100%, 70%, 0.55);
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  background: none; border: 0; padding: 0; cursor: pointer; color: var(--ink);
+}
+.tok .orb { position: relative; width: 26px; height: 26px; margin-bottom: 4px; flex: none; }
+.tok .core {
+  position: absolute; inset: 27%; border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #fff, color-mix(in srgb, var(--c) 60%, #fff) 22%, var(--c) 50%, color-mix(in srgb, var(--c) 35%, #000) 85%);
+  box-shadow: 0 0 8px var(--g), 0 0 20px var(--g);
+}
+.tok .ring { position: absolute; inset: 0; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+.tok.busy .ring {
+  border: 0; background: conic-gradient(from 0deg, transparent 0 55%, var(--c) 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1.5px));
+  animation: spin 2.2s linear infinite;
+}
+.tok.busy .orb { animation: bob 4.2s ease-in-out infinite; }
+.tok.done { --c: var(--done); --g: hsla(150, 80%, 60%, 0.35); }
+.tok.done b { color: var(--done); }
+.tok.wait { --c: var(--wait); --g: hsla(22, 100%, 60%, 0.6); }
+.tok.wait b { color: var(--wait); }
+.tok.wait em { color: #ffc49a; }
+.tok.wait .ring { border: 1.5px solid var(--wait); animation: ping 1.5s ease-out infinite; }
+.tok.idle { --c: hsla(var(--hue), 30%, 70%, 0.7); --g: transparent; }
+.tok .txt { display: contents; }
+.tok em { font-style: normal; color: var(--ink-3); white-space: nowrap; }
+.tok.dot .orb { width: 12px; height: 12px; margin: 0; }
+.tok.dot b, .tok.dot em { display: none; }
+.tok b, .tok em { text-shadow: 0 0 2px var(--bg), 0 0 4px var(--bg), 0 0 8px var(--bg), 0 0 12px var(--bg); }
+/* Selected: a reticle. Four corners, one pixel. */
+.tok.sel .orb::before {
+  content: ""; position: absolute; inset: -9px; --k: var(--cyan-hi);
+  background:
+    linear-gradient(var(--k), var(--k)) 0 0 / 7px 1px, linear-gradient(var(--k), var(--k)) 0 0 / 1px 7px,
+    linear-gradient(var(--k), var(--k)) 100% 0 / 7px 1px, linear-gradient(var(--k), var(--k)) 100% 0 / 1px 7px,
+    linear-gradient(var(--k), var(--k)) 0 100% / 7px 1px, linear-gradient(var(--k), var(--k)) 0 100% / 1px 7px,
+    linear-gradient(var(--k), var(--k)) 100% 100% / 7px 1px, linear-gradient(var(--k), var(--k)) 100% 100% / 1px 7px;
+  background-repeat: no-repeat; animation: reticle 2.6s ease-in-out infinite;
+}
+.tok.wait.sel .orb::before { --k: var(--wait); }
+/* On the platform a session stands beside its name, not above it. */
+.tok.row { flex-direction: row; gap: 10px; align-items: center; text-align: left; }
+.tok.row.rev { flex-direction: row-reverse; text-align: right; }
+.tok.row .orb { margin: 0; }
+/* A caption on a post stands in front of the platform: what runs behind it gives way. */
+.tok.row .txt { display: grid; gap: 3px; border-radius: 4px; background: rgba(5, 11, 21, 0.68); box-shadow: 0 0 9px 5px rgba(5, 11, 21, 0.68); }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes bob { 50% { transform: translateY(-3px); } }
+@keyframes ping { from { transform: scale(0.9); opacity: 0.95; } to { transform: scale(1.9); opacity: 0; } }
+@keyframes reticle { 50% { inset: -11px; opacity: 0.7; } }
+
+/* ---------- the bay: who is waiting for the user, on one baseline ---------- */
+.bay {
+  position: relative; z-index: 4; flex: none; width: 100%;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: clamp(22px, 2.6vw, 44px); padding-top: 6px;
+}
+.you { position: relative; display: flex; gap: clamp(16px, 1.8vw, 30px); padding-top: 24px; }
+.you.l { justify-self: end; } .you.r { justify-self: start; }
+.you:empty { display: none; }
+/* Centred on the group even where the caption is the wider of the two. */
+.you-cap { position: absolute; left: 50%; top: 0; width: max-content; min-width: calc(100% + 12px); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; color: var(--wait); white-space: nowrap; }
+.you-cap::before, .you-cap::after { content: ""; flex: 1; height: 1px; min-width: 8px; }
+.you-cap::before { background: linear-gradient(90deg, transparent, hsla(22, 100%, 60%, 0.6)); }
+.you-cap::after { background: linear-gradient(270deg, transparent, hsla(22, 100%, 60%, 0.6)); }
+.you-cap b { font-weight: 600; opacity: 0.6; }
+.core-state { position: relative; display: grid; justify-items: center; row-gap: 6px; padding-bottom: 2px; }
+/* The word stands alone on the orb's axis. Its lamp hangs outside it, and the spacing after the last letter is taken back. */
+.core-state .line { position: relative; }
+.core-state .line i { position: absolute; right: calc(100% + 10px); top: 50%; width: 7px; height: 7px; margin-top: -4px; border-radius: 50%; background: hsl(var(--vh, 200), 100%, 68%); box-shadow: 0 0 10px hsl(var(--vh, 200), 100%, 68%); }
+.core-state .line b { display: block; margin-right: -0.28em; font: 600 var(--t-body)/1 var(--mono); letter-spacing: 0.28em; color: hsla(var(--vh, 200), 90%, 80%, 0.95); text-shadow: 0 0 12px hsla(var(--vh, 200), 100%, 60%, 0.35); }
+/* The voice line: under the word, flat until there is a voice. */
+.core-state .wave { display: block; width: 132px; height: 14px; }
+html[data-wave="off"] .core-state .wave { display: none; }
+/* Or only while there is a voice: then it stands where the caption was, so nothing moves. */
+html[data-wave="voice"] .core-state .wave { display: none; height: 12px; }
+html[data-wave="voice"]:is([data-voice="listening"], [data-voice="speaking"]) .core-state .wave { display: block; }
+html[data-wave="voice"]:is([data-voice="listening"], [data-voice="speaking"]) .core-state .sub { display: none; }
+.gutter { flex: none; height: 38px; width: 100%; }
+
+/* ---------- the words of a turn: what was asked, and the answer as far as the voice has got ---------- */
+.words { position: relative; z-index: 5; flex: none; width: min(55rem, 100%); height: 0; display: grid; align-content: center; transition: height 0.42s var(--ease); }
+/* Folded by hand, the panel has no body to lend them: their room is kept free, so a turn moves nothing. */
+html[data-dock="min"] .words { height: var(--words-h); }
+/* With the panel open they take the room its body had, to the pixel. */
+html[data-dock="open"][data-words="on"] .words { height: var(--body-h, var(--words-h)); }
+html.setup .words, html.setup .dock-body { transition: none; }
+.say { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 14px; row-gap: 0.5rem; align-items: baseline; padding: 0 16px; opacity: 0; pointer-events: none; transition: opacity 0.6s ease; }
+/* They come in once the room is there, and leave before it closes. */
+html[data-words="on"]:not(.say-out) .say { opacity: 1; transition: opacity 0.3s ease 0.16s; }
+.say .who { color: var(--ink-3); }
+.say .who.me { color: hsla(var(--vh, 200), 90%, 80%, 0.95); }
+.say .asked { font: 400 var(--t-body)/1.45 var(--font); color: var(--ink-2); min-height: 1.45em; }
+/* Two lines, and the end of the answer when it is longer than that. */
+.say .said { font: 400 var(--t-title)/1.4 var(--font); color: var(--ink); height: 2.8em; overflow: hidden; }
+
+/* ---------- the overlap link: its own gutter, above the panel layer ---------- */
+.trace { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: 7; pointer-events: none; }
+.trace .lap { fill: none; stroke: var(--lap); stroke-width: 1.25; stroke-dasharray: 5 4; }
+/* A lead moves away from a session that is at work. One that is finished is at rest, and so is its lead. */
+.trace .lap.live { animation: dash 1.1s linear infinite; }
+.trace .lap-glow { fill: none; stroke: var(--lap); stroke-width: 5; opacity: 0.14; }
+.trace .lap-node { fill: var(--bg); stroke: var(--lap); stroke-width: 1.25; }
+.trace .lap-node.src { fill: var(--lap); }
+@keyframes dash { to { stroke-dashoffset: -18; } }
+.lap-chip {
+  position: absolute; z-index: 9; transform: translate(-50%, -50%); pointer-events: none;
+  display: inline-flex; align-items: center; gap: 8px; height: 22px; padding: 0 10px; border-radius: 999px;
+  color: var(--lap); background: var(--bg); border: 1px solid hsla(343, 100%, 69%, 0.55); white-space: nowrap;
+  box-shadow: 0 0 14px -2px hsla(343, 100%, 65%, 0.45);
+}
+.lap-chip span { color: #ffc4d4; font: 400 var(--t-meta)/1 var(--mono); letter-spacing: 0.02em; text-transform: none; }
+.dia { display: inline-block; width: 6px; height: 6px; background: var(--lap); transform: rotate(45deg); flex: none; }
+
+/* ---------- the dock ---------- */
+.dock { position: relative; z-index: 5; flex: none; width: min(55rem, 100%); container: dock / inline-size; }
+html[data-state="wait"] .dock { box-shadow: inset 0 1px 0 hsla(22, 100%, 80%, 0.12), 0 0 0 1px hsla(22, 100%, 60%, 0.55), 0 0 34px -6px hsla(22, 100%, 55%, 0.35), 0 18px 40px -18px rgba(0, 0, 0, 0.8); }
+.dock .ph { padding: 10px 16px 9px; gap: 16px; }
+.dock .stats { display: flex; gap: 14px; color: var(--ink-3); white-space: nowrap; }
+.dock .stats b { color: var(--ink-2); font-weight: 500; }
+.dock .stats .w b, .dock .stats .w { color: var(--wait); }
+.ph-r { margin-left: auto; display: flex; align-items: center; gap: 14px; flex: none; }
+.keys { display: flex; align-items: center; gap: 6px; color: var(--ink-3); white-space: nowrap; }
+/* The keys are a courtesy: where the header is short of room they go, whole, rather than wrap. */
+@container dock (max-width: 46rem) { .keys { display: none; } }
+.keys kbd + span { margin-right: 8px; }
+.keys span:last-child { margin-right: 0; }
+/* Folding the panel: one line stays, and the swarm gets the room. */
+.fold { display: inline-flex; align-items: center; gap: 8px; height: 24px; padding: 0 3px 0 10px; border-radius: 3px; border: 1px solid var(--hair-2); background: none; color: var(--ink-2); cursor: pointer; white-space: nowrap; }
+.fold:hover { border-color: var(--hair-hot); color: var(--cyan-hi); }
+.fold::before { content: ""; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-2px) rotate(45deg); transition: transform 0.4s var(--ease); }
+html[data-dock="min"] .fold::before { transform: translateY(1px) rotate(225deg); }
+.dock-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.42s var(--ease); }
+.dock-body > .dock-grid { min-height: 0; overflow: hidden; }
+html[data-dock="min"] .dock-body { grid-template-rows: 0fr; }
+html[data-dock="min"] .dock .ph::after { opacity: 0; }
+html[data-dock="min"] .dock .keys { display: none; }
+/* Folded while a session waits: the one line says who, and for what. */
+.dock-call { display: none; flex: 0 1 auto; color: #ffc49a; }
+.dock-call b { color: var(--wait); font-weight: 600; letter-spacing: 0.08em; }
+html[data-dock="min"][data-state="wait"] .dock-call { display: block; }
+/* While the words are up the panel is its one line, whether it was folded or not. */
+html[data-words="on"] .dock-body { grid-template-rows: 0fr; }
+html[data-words="on"] .dock .ph::after { opacity: 0; }
+html[data-words="on"] .dock .keys { display: none; }
+html[data-words="on"] .fold::before { transform: translateY(1px) rotate(225deg); }
+html[data-words="on"][data-state="wait"] .dock-call { display: block; }
+kbd {
+  display: inline-block; min-width: 20px; padding: 3px 5px; text-align: center; border-radius: 3px; white-space: nowrap;
+  font: 500 var(--t-label)/1 var(--mono); letter-spacing: 0; text-transform: none;
+  color: var(--ink-2); background: hsla(var(--hue), 80%, 60%, 0.07); border: 1px solid var(--hair-2); border-bottom-color: hsla(var(--hue), 95%, 72%, 0.5);
+}
+.dock-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(17rem, 1fr); }
+.alist { padding: 8px 8px 10px; display: grid; gap: 1px; align-content: start; }
+.arow {
+  position: relative; width: 100%; height: 28px; padding: 0 10px; border: 0; border-radius: 3px; background: none; cursor: pointer; text-align: left;
+  display: grid; grid-template-columns: 8px 10px 3.9rem minmax(0, 1fr) auto 6.6rem; gap: 10px; align-items: center; white-space: nowrap;
+}
+.arow > i { width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+.arow .k { color: var(--ink-3); }
+.arow .what { color: var(--ink-2); }
+.arow .repo { color: var(--ink-3); display: inline-flex; align-items: center; gap: 6px; }
+.arow .repo .dia { width: 5px; height: 5px; }
+.arow.lap .repo { color: #ff9db6; }
+@media (max-width: 1440px) { .arow .repo .rt { display: none; } }
+.arow .st { text-align: right; color: var(--cyan); }
+.arow:hover { background: hsla(var(--hue), 100%, 65%, 0.05); }
+.arow.sel { background: linear-gradient(90deg, hsla(var(--hue), 100%, 65%, 0.16), hsla(var(--hue), 100%, 65%, 0.04)); }
+.arow.sel::before { content: ""; position: absolute; left: 0; top: 5px; bottom: 5px; width: 2px; border-radius: 1px; background: var(--cyan-hi); box-shadow: 0 0 8px var(--cyan); }
+.arow.done > i { background: var(--done); box-shadow: none; }
+.arow.done .st { color: var(--done); }
+.arow.wait { background: linear-gradient(90deg, hsla(22, 100%, 60%, 0.18), hsla(22, 100%, 60%, 0.05)); }
+.arow.wait::before { background: var(--wait); box-shadow: 0 0 8px var(--wait); }
+.arow.wait > i { background: var(--wait); box-shadow: 0 0 8px var(--wait); }
+.arow.wait b, .arow.wait .st { color: var(--wait); }
+.arow.idle > i { background: none; border: 1px solid var(--ink-3); box-shadow: none; }
+.arow.idle b, .arow.idle .what, .arow.idle .st { color: var(--ink-3); }
+
+.detail { min-width: 0; padding: 12px 16px 12px; border-left: 1px solid var(--hair); display: flex; flex-direction: column; gap: 6px; }
+.d-head { display: flex; align-items: center; gap: 10px; }
+.d-head h3 { letter-spacing: 0.12em; }
+.badge { margin-left: auto; display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 3px; color: var(--cyan); border: 1px solid var(--hair-2); white-space: nowrap; }
+.badge.done { color: var(--done); border-color: hsla(150, 78%, 62%, 0.4); background: hsla(150, 78%, 50%, 0.08); }
+.badge.wait { color: var(--wait); border-color: hsla(22, 100%, 60%, 0.55); background: hsla(22, 100%, 55%, 0.1); }
+.d-cmd { padding: 6px 10px; border-left: 2px solid var(--wait); background: hsla(22, 100%, 55%, 0.08); color: #ffc49a; }
+.d-lap { display: flex; align-items: center; gap: 8px; color: #ff9db6; }
+/* The action row is a row of the layout, so there is nothing for it to fall out of. */
+.d-actions { margin-top: auto; padding-top: 6px; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.d-actions .btn { flex: none; }
+.btn {
+  display: inline-flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px 0 14px; border-radius: 3px; cursor: pointer; white-space: nowrap;
+  color: var(--cyan-hi); border: 1px solid hsla(var(--hue), 100%, 78%, 0.55);
+  background: linear-gradient(180deg, hsla(var(--hue), 100%, 65%, 0.18), hsla(var(--hue), 100%, 60%, 0.07));
+  box-shadow: inset 0 1px 0 hsla(var(--hue), 100%, 90%, 0.16), 0 0 18px -6px hsla(var(--hue), 100%, 60%, 0.7);
+}
+.btn.wait { color: #1d0d02; background: var(--wait); border-color: var(--wait); box-shadow: 0 0 18px hsla(22, 100%, 60%, 0.5); }
+.btn.wait kbd { color: #1d0d02; border-color: rgba(29, 13, 2, 0.45); background: rgba(29, 13, 2, 0.08); }
+
+/* ---------- footer ---------- */
+.footer {
+  position: relative; z-index: 2; height: 56px; border-top: 1px solid var(--hair);
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 20px;
+}
+.metrics { display: flex; gap: 20px; }
+.metric { display: grid; gap: 4px; width: 92px; }
+.metric .top { display: flex; justify-content: space-between; align-items: baseline; color: var(--ink-3); }
+.metric .top span { color: var(--cyan); }
+.metric svg { width: 100%; height: 14px; display: block; }
+.metric .bar { height: 3px; border-radius: 2px; background: hsla(var(--hue), 40%, 30%, 0.4); margin: 5px 0 6px; overflow: hidden; }
+.metric .bar i { display: block; height: 100%; width: 25%; background: linear-gradient(90deg, hsla(var(--hue), 100%, 55%, 0.5), var(--cyan)); }
+.ask {
+  width: min(28rem, 36vw); height: 34px; padding: 0 14px; display: flex; align-items: center; gap: 10px;
+  color: var(--ink-3); border: 1px solid var(--hair-2); border-radius: 3px; background: hsla(calc(var(--hue) + 10), 45%, 8%, 0.6);
+}
+.ask::before { content: "›"; color: var(--cyan); font: 600 var(--t-title)/1 var(--mono); }
+.foot-r { position: relative; justify-self: end; display: flex; gap: 8px; }
+.btn.ghost { box-shadow: none; background: none; border-color: var(--hair-2); color: var(--ink-2); height: 28px; padding: 0 12px; }
+
+/* ---------- carousel ---------- */
+.car { display: none; }
+html[data-view="car"] .stage { grid-template-columns: minmax(0, 1fr); }
+html[data-view="car"] .stage > :not(.car) { display: none; }
+html[data-view="car"] .car { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
+/* In the carousel the words stand between the panel and the pager, as wide as the panel. */
+#say-car { position: absolute; left: 0; right: 0; margin: 0 auto; padding: 0; z-index: 6; }
+.deck { position: relative; min-height: 0; perspective: 1600px; perspective-origin: 50% 46%; }
+/* Light on the floor under the panel that has the floor. */
+.deck::after {
+  content: ""; position: absolute; left: 50%; top: calc(var(--cy, 48%) + var(--fh, 430px) / 2 + 6px); width: calc(var(--fw, 760px) * 1.1); height: 70px;
+  transform: translateX(-50%); pointer-events: none;
+  background: radial-gradient(ellipse 50% 50% at 50% 0, hsla(var(--hue), 100%, 60%, 0.22), transparent 70%);
+}
+.card {
+  position: absolute; left: var(--cx, 50%); top: var(--cy, 48%); width: var(--sw, 300px); height: var(--sh, 250px); overflow: hidden;
+  /* Nearly opaque here: a neighbour must not show the panel behind it through itself. */
+  background: linear-gradient(180deg, hsla(calc(var(--hue) + 8), 58%, 11%, 0.97), hsla(calc(var(--hue) + 12), 60%, 5.5%, 0.98));
+  --x: 0px; --z: 0px; --ry: 0deg;
+  transform: translate(-50%, -50%) translate3d(var(--x), 0, var(--z)) rotateY(var(--ry));
+  transition: transform 0.75s var(--ease), opacity 0.5s ease, filter 0.6s ease, width 0.75s var(--ease), height 0.75s var(--ease), box-shadow 0.5s ease;
+  cursor: pointer;
+}
+.card.p0 {
+  width: var(--fw, 760px); height: var(--fh, 430px); z-index: 5; cursor: default;
+  box-shadow: inset 0 1px 0 hsla(var(--hue), 100%, 88%, 0.12), 0 0 0 1px hsla(var(--hue), 100%, 80%, 0.1), 0 0 70px -18px hsla(var(--hue), 100%, 60%, 0.45), 0 30px 70px -30px rgba(0, 0, 0, 0.9);
+}
+.card.pl1 { --x: calc(-1 * var(--x1, 580px)); --z: -80px; --ry: 24deg; z-index: 4; filter: brightness(0.62) saturate(0.85); }
+.card.pr1 { --x: var(--x1, 580px); --z: -80px; --ry: -24deg; z-index: 4; filter: brightness(0.62) saturate(0.85); }
+.card.pl2 { --x: calc(-1 * var(--x2, 740px)); --z: -260px; --ry: 40deg; z-index: 3; opacity: 0.7; filter: brightness(0.32) saturate(0.7); }
+.card.pr2 { --x: var(--x2, 740px); --z: -260px; --ry: -40deg; z-index: 3; opacity: 0.7; filter: brightness(0.32) saturate(0.7); }
+.card.ph { --z: -520px; z-index: 1; opacity: 0; pointer-events: none; }
+.card:not(.p0)::after { opacity: 0.35; }
+.face { position: absolute; left: 0; top: 0; transition: opacity 0.3s ease; }
+.face-s { width: var(--sw, 300px); height: var(--sh, 250px); }
+.face-f { width: var(--fw, 760px); height: var(--fh, 430px); opacity: 0; display: flex; flex-direction: column; }
+.card.p0 .face-s { opacity: 0; }
+.card.p0 .face-f { opacity: 1; transition-delay: 0.3s; }
+.face-f .ph { padding: 16px 24px 13px; }
+.face-f .ph::after { left: 24px; right: 24px; }
+.face-f .pb { padding: 18px 24px 20px; flex: 1; display: flex; flex-direction: column; }
+/* A neighbour melts into the room at its outer edge instead of being cut by the screen. */
+.shade { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.5s ease; background: linear-gradient(90deg, var(--bg), transparent 46%); }
+.card.pl1 .shade, .card.pl2 .shade { opacity: 0.85; }
+.card.pr1 .shade, .card.pr2 .shade { opacity: 0.85; transform: scaleX(-1); }
+
+/* focus-face content */
+.f-top { display: flex; align-items: flex-end; gap: 16px; padding-bottom: 14px; }
+.f-top .t-hero { color: #fff; text-shadow: 0 0 26px hsla(var(--hue), 100%, 70%, 0.35); }
+.f-top .t-hero sup { font-size: var(--t-figure); color: var(--cyan-hi); vertical-align: top; position: relative; top: 0.08em; }
+.f-top .cap { display: grid; gap: 4px; padding-bottom: 4px; }
+.f-top .right { margin-left: auto; display: flex; gap: 28px; padding-bottom: 4px; }
+.stat { display: grid; gap: 5px; }
+.frows li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 11px 0; border-top: 1px solid var(--hair); }
+.frows .mid { display: grid; gap: 3px; min-width: 0; }
+.frows .end { display: flex; gap: 6px; align-items: center; }
+.frows .lead { color: var(--cyan); min-width: 3.2rem; }
+.f-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--hair); display: flex; justify-content: space-between; color: var(--ink-3); }
+.hours { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; padding: 14px 0; border-top: 1px solid var(--hair); }
+.hours > div { display: grid; gap: 6px; justify-items: start; }
+.hours .rain { width: 100%; height: 3px; border-radius: 2px; background: hsla(var(--hue), 40%, 30%, 0.4); overflow: hidden; }
+.hours .rain i { display: block; height: 100%; background: var(--cyan); }
+.days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding-top: 14px; border-top: 1px solid var(--hair); }
+.days > div { display: flex; align-items: baseline; gap: 10px; }
+.checks { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
+.checks > div { display: grid; grid-template-columns: auto 5.4rem minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 11px 0; border-top: 1px solid var(--hair); }
+
+.car-bottom { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 24px; padding-top: 6px; min-height: 96px; }
+.mini { display: flex; align-items: center; gap: 14px; position: relative; }
+.mini canvas { flex: none; }
+.mini .txt { display: grid; gap: 8px; justify-items: start; }
+.mini .state { color: hsla(var(--hue), 90%, 80%, 0.95); letter-spacing: 0.28em; }
+.mini .chip { height: 24px; border-radius: 999px; padding: 0 10px; background: hsla(var(--hue), 40%, 20%, 0.25); cursor: pointer; }
+.mini .chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--done); }
+html[data-state="wait"] .mini .chip { color: var(--wait); border-color: var(--wait); }
+html[data-state="wait"] .mini .chip i { background: var(--wait); box-shadow: 0 0 8px var(--wait); }
+.pager { display: grid; justify-items: center; gap: 10px; position: relative; }
+.pager .name { display: flex; align-items: baseline; gap: 10px; color: var(--cyan-hi); letter-spacing: 0.3em; }
+.pager .name span { color: var(--ink-3); letter-spacing: 0.02em; }
+.pager .bar { display: flex; align-items: center; gap: 14px; }
+.pg { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--hair-2); background: none; color: var(--cyan-hi); cursor: pointer; font: 400 var(--t-title)/1 var(--font); }
+.pg:hover { background: hsla(var(--hue), 100%, 60%, 0.12); border-color: var(--hair-hot); }
+.ticks { display: flex; gap: 6px; align-items: center; }
+.ticks li { width: 18px; height: 2px; border-radius: 1px; background: hsla(var(--hue), 80%, 70%, 0.25); transition: width 0.5s var(--ease), background 0.3s; cursor: pointer; }
+.ticks li.on { width: 40px; background: var(--cyan-hi); box-shadow: 0 0 8px var(--cyan); }
+.hints { justify-self: end; display: flex; align-items: center; gap: 6px; color: var(--ink-3); padding-bottom: 6px; }
+.hints kbd + span { margin-right: 10px; }
+
+/* Variant B: no neighbours in the room; all six stand in a rail under the panel. */
+.rail { display: none; grid-template-columns: repeat(6, minmax(0, 9.6rem)); gap: 8px; }
+.rail button {
+  position: relative; text-align: left; padding: 9px 12px 10px; border-radius: 3px; cursor: pointer; display: grid; gap: 5px;
+  border: 1px solid var(--hair); background: hsla(calc(var(--hue) + 10), 55%, 9%, 0.6); color: var(--ink-3);
+  transition: border-color 0.3s, background 0.3s;
+}
+.rail button .t-body { color: var(--ink-2); }
+.rail button.on { border-color: hsla(var(--hue), 100%, 78%, 0.6); background: linear-gradient(180deg, hsla(var(--hue), 100%, 65%, 0.16), hsla(var(--hue), 100%, 60%, 0.05)); color: var(--cyan); }
+.rail button.on .t-body { color: var(--ink); }
+.rail button.on::before { content: ""; position: absolute; left: 50%; top: -9px; width: 1px; height: 8px; background: var(--cyan-hi); }
+html[data-car="b"] .rail { display: grid; }
+html[data-car="b"] .pager .bar, html[data-car="b"] .pager .name { display: none; }
+html[data-car="b"] .card:not(.p0) { opacity: 0; pointer-events: none; }
+
+/* ---------- orbit C: the swarm is projected from the platform ---------- */
+.orbit .cone { animation: glow 4.6s ease-in-out infinite; }
+.orbit .cone-edge { stroke-width: 1; }
+.orbit .ray { stroke-width: 1; opacity: 0.1; animation: ray 3.7s ease-in-out infinite; }
+.orbit .lens { filter: drop-shadow(0 0 5px hsla(195, 100%, 78%, 0.9)); animation: glow 2.4s ease-in-out infinite; }
+.orbit .slab { fill: none; stroke: hsla(var(--hue), 100%, 82%, 0.38); stroke-width: 1; }
+@keyframes glow { 50% { opacity: 0.7; } }
+@keyframes ray { 0%, 100% { opacity: 0.04; } 50% { opacity: 0.2; } }
+/* What a projector draws is made of lines, and it is never perfectly steady. */
+html[data-orbit="c"] .orb-zone::after {
+  content: ""; position: absolute; left: 50%; top: var(--orb-top, 0px); width: var(--orb, 0px); height: var(--orb, 0px); transform: translateX(-50%); pointer-events: none;
+  background: repeating-linear-gradient(180deg, rgba(5, 11, 21, 0) 0 2px, rgba(5, 11, 21, 0.22) 2px 3px);
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 60%, transparent 92%); mask-image: radial-gradient(circle closest-side, #000 60%, transparent 92%);
+}
+html[data-orbit="c"] #orb { animation: holo 7.3s steps(1, end) infinite; }
+@keyframes holo { 0%, 100% { opacity: 1; } 31% { opacity: 0.9; } 32% { opacity: 1; } 58% { opacity: 0.94; } 58.8% { opacity: 1; } 59.6% { opacity: 0.88; } 60.4% { opacity: 1; } 87% { opacity: 0.95; } 88% { opacity: 1; } }
+
+/* ---------- start-up: the order the desk has today, with the new parts in it ---------- */
+html.booting .header, html.booting .footer, html.booting .col .panel, html.booting .core-state, html.booting .you, html.booting .dock,
+html.booting .orbit, html.booting #trace, html.booting #lap-chip, html.booting .words { opacity: 0; }
+html.booting .in { animation: chrome-in 0.38s ease-out both; }
+html.booting .col .panel.in { animation: panel-in 0.42s var(--ease) both; }
+html.booting .orbit.in { animation: ring-in 0.8s ease-out both; }
+html.booting .orbit .post.in { animation: none; }
+/* A session keeps the depth the ring gives it: only where it comes from is said here. */
+html.booting .tok-layer .tok:not(.in), html.booting .orbit .post:not(.in) { visibility: hidden; }
+html.booting .tok-layer .tok.in { animation: tok-in 0.45s ease-out; }
+@keyframes chrome-in { from { opacity: 0; filter: blur(2px); } to { opacity: 1; filter: blur(0); } }
+@keyframes panel-in { from { opacity: 0; filter: blur(2px); translate: 0 8px; } to { opacity: 1; filter: blur(0); translate: 0 0; } }
+@keyframes ring-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tok-in { from { opacity: 0; filter: blur(3px); } }
+
+/* ---------- notes: numbered pins that say what changed ---------- */
+.pin {
+  position: absolute; z-index: 30; width: 20px; height: 20px; border-radius: 50%; display: none; place-items: center;
+  font: 700 11px/1 system-ui, sans-serif; letter-spacing: 0; text-transform: none; font-style: normal;
+  color: #0b1220; background: #ffd166; box-shadow: 0 0 0 3px rgba(255, 209, 102, 0.25); cursor: help; pointer-events: auto;
+}
+html[data-notes="1"] .pin { display: grid; }
+.pin::after {
+  content: attr(data-tip); position: absolute; left: 50%; top: 26px; transform: translateX(-50%); width: 250px; padding: 9px 11px; border-radius: 6px;
+  font: 400 12px/1.45 system-ui, "Segoe UI", sans-serif; color: #e8eef6; background: #111a26; border: 1px solid #33425a; text-align: left;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); opacity: 0; pointer-events: none; transition: opacity 0.15s; white-space: normal;
+}
+.pin.up::after { top: auto; bottom: 26px; }
+.pin:hover { z-index: 40; }
+.pin:hover::after { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* A short window: the dock gives height back to the orb. */
+@media (max-height: 860px) {
+  .arow { height: 24px; }
+  .gutter { height: 32px; }
+  .stage { padding: 14px 0 12px; }
+}
+
+/* The orbit switch belongs to the desk: in the carousel there is no orbit to switch. */
+html[data-view="car"] #orbit-sw { display: none; }
