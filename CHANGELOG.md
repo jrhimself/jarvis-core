@@ -15,6 +15,49 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.9.0] - 2026-12-11
+
+The second of three changes that bring the HUD to the design in
+[docs/mockups/2026-12-11-hud-polish](docs/mockups/2026-12-11-hud-polish/index.html): the coding
+agents round the orb. The carousel follows.
+
+### Added
+
+- **A ring round the orb, or a projector under it.** Sessions stand on a ring that passes behind
+  the orb and in front of it, grouped by what they are doing, with the name of each kind of work on
+  the ring itself. `O`, or the orbit button in the footer, switches to a projector instead: a
+  platform with a lens and a cone of light, out of which the swarm rises at start-up. The choice is
+  remembered on the device, and the projector is drawn with or without sessions.
+- **The words of a turn under the state line.** What was asked and what Jarvis is saying stand
+  flat under the state line: who speaks as a label, the question on one line and the answer on
+  two, as far as the voice has got. They go six seconds after the last word. On the desk they
+  replace the chip and the caption under the stage.
+- **`F` folds the agents panel to one line**, as does the button in its header, and the choice is
+  remembered. A session that starts waiting opens a folded panel, and the panel folds back once it
+  has been answered. Folded by hand while one waits, the line says who is waiting and for what.
+  While the words of a turn show, the panel is its one line, so nothing else moves.
+
+### Changed
+
+- **The centre is laid out, not drawn over.** Swarm, state line, pack windows, the sessions that
+  wait for you, the words of a turn and the agents panel stand in one column, and the swarm takes
+  the room that is left.
+- **Sessions that wait for you, or are done, stand beside the state line**, counted on each side.
+  The selected session wears a one-pixel reticle.
+- **An overlap's link no longer runs through anything.** It leaves a session downwards and keeps
+  clear of every caption, the sessions beside the state line, the state line itself, the panel and
+  the side columns, whatever the two sessions are doing and on either orbit.
+- **The agents panel is flat**, with fixed columns, the selection as a bar and the action in a row
+  of its own. Its text uses the six type roles, so on the wall tablet it is as large as the rest.
+- **Pack windows have a row of their own** under the state line, there only when a pack has a
+  window to show. The pack contract is unchanged.
+- **Agents pass behind the orb again.** 2.7.0 kept them to the two sides of the orbit; on the ring
+  they stand by what they are doing, and the ring runs behind the swarm as well as in front of it.
+  The session titles, the scrolling list and the folded count stay as 2.7.0 made them.
+- **On the wall tablet** the ring holds dots round the selected session, the sessions beside the
+  state line keep their names, rows and buttons are a finger high, and nothing in the agents layer
+  moves without end.
+
 ## [2.8.0] - 2026-12-11
 
 The first of three changes that bring the HUD to the design in

@@ -1,154 +1,531 @@
-/* Coding agents around the orb (agents.js).
+/* The centre column and the coding agents round the orb (agents.js).
 
-   Everything here is called ag-* and draws on top of the desk, so nothing of
-   the HUD itself is restyled except the side beams while a session waits.
+   Everything here is called ag-*. On the wide desk the middle of the stage is
+   one column, laid out rather than overlaid: the swarm, the state line with
+   whoever waits for the user beside it, a row for pack windows, a gutter, the
+   words of a turn, and the agents panel. The swarm takes what room is left.
+
+   One stacking order for all of it, written once, inside the stage:
+
+     floor            the room itself, behind the stage
+     orbit (back)  5  the half of the ring that passes behind the orb
+     orb           6  .orb-wrap: the swarm and its state line
+     orbit (front) 7  the half that passes in front, and the sector names
+     sessions      8
+     panels       50  the six panels, and this column
+     links       110  an overlap link is above a panel, never behind one
+     toasts           above the HUD
+
    Colours: cyan is busy (the desk's own), orange waits for the user (the
    HUD's --orange; amber already means "thinking"), green is done, pink is two
-   sessions on the same file. */
+   sessions on the same file. Every size is one of the six in styles.css. */
 :root {
   --ag-wait: var(--orange, #ff8a3d);
   --ag-wait-glow: rgba(255, 138, 61, 0.55);
-  --ag-done: hsl(150, 80%, 62%);
-  --ag-lap: #ff5f8a;
+  --ag-done: var(--done, hsl(150, 78%, 62%));
+  --ag-lap: var(--lap, #ff5f8a);
+  /* Room for a question and two lines of answer: 5.9rem at the desk's sizes. */
+  --ag-words-h: calc(var(--t-body) * 1.45 + var(--t-title) * 2.8 + 1.92rem);
+  /* What a side column of panels takes, and so where the centre column begins. */
+  --ag-col: clamp(250px, 19vw, 20rem);
+  --ag-inset: calc(var(--ag-col) + 24px);
+  /* The state line's place in the bay. Fixed, so that a longer word in it does
+     not push the sessions beside it sideways in the middle of a turn. */
+  --ag-core-w: 13.5rem;
 }
+/* The HUD's own margin is 8 px narrower here; the column keeps its width. */
+@media (max-width: 1360px) {
+  :root { --ag-inset: calc(var(--ag-col) + 32px); }
+}
+/* The tablet's panels are wider and stand closer in: what is left is this. */
+html.tablet { --ag-inset: calc(50% - 20.5rem); }
 
-#ag-layer { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
-#ag-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-#ag-svg .sec { font: 600 9px var(--font); letter-spacing: 0.32em; fill: hsla(var(--hue), 90%, 80%, 0.7); }
-#ag-svg .near { font: 600 9px var(--font); letter-spacing: 0.36em; fill: var(--ag-wait); }
-#ag-svg path.lap { fill: none; stroke: var(--ag-lap); stroke-width: 1.3; stroke-dasharray: 5 4; animation: ag-dash 1s linear infinite; filter: drop-shadow(0 0 4px var(--ag-lap)); }
-#ag-svg text.lap { font: 600 8.5px var(--font); letter-spacing: 0.24em; fill: var(--ag-lap); }
-@keyframes ag-dash { to { stroke-dashoffset: -18; } }
+/* ---------- the layers ---------- */
+.ag-orbit, .ag-trace { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; color: var(--cyan-bright); }
+.ag-orbit-back { z-index: 5; }
+.ag-orbit-front { z-index: 7; }
+.ag-toks { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+.ag-trace { z-index: 110; color: var(--ag-lap); }
+/* The name is cut out of whatever drifts behind it. */
+.ag-orbit .sec { font: 600 var(--t-label) var(--font); letter-spacing: var(--caps); fill: hsla(var(--hue), 90%, 84%, 0.85); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+.ag-orbit .sec .n { fill: hsla(var(--hue), 60%, 80%, 0.5); }
+.ag-orbit .sec-arc { fill: none; stroke: var(--cyan-bright); stroke-width: 2; stroke-linecap: round; filter: drop-shadow(0 0 5px hsla(var(--hue), 100%, 70%, 0.9)); }
+.ag-orbit .comet { fill: none; stroke: #fff; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 46 954; filter: drop-shadow(0 0 4px hsla(var(--hue), 100%, 75%, 1)); animation: ag-comet 18s linear infinite; }
+@keyframes ag-comet { from { stroke-dashoffset: 1000; } to { stroke-dashoffset: 0; } }
 
-/* A small orb per session. */
-.ag-orb { display: inline-block; --c: var(--cyan); --g: var(--cyan-glow); width: var(--s, 30px); height: var(--s, 30px); position: relative; flex: none; }
+/* The projector: the swarm is thrown up from a platform under it. */
+.ag-orbit .cone { animation: ag-glow 4.6s ease-in-out infinite; }
+.ag-orbit .cone-edge { stroke-width: 1; }
+.ag-orbit .ray { stroke-width: 1; opacity: 0.1; animation: ag-ray 3.7s ease-in-out infinite; }
+.ag-orbit .lens { filter: drop-shadow(0 0 5px hsla(calc(var(--hue) - 5), 100%, 78%, 0.9)); animation: ag-glow 2.4s ease-in-out infinite; }
+.ag-orbit .slab { fill: none; stroke: hsla(var(--hue), 100%, 82%, 0.38); stroke-width: 1; }
+@keyframes ag-glow { 50% { opacity: 0.7; } }
+@keyframes ag-ray { 0%, 100% { opacity: 0.04; } 50% { opacity: 0.2; } }
+/* What a projector draws is made of lines, and it is never perfectly steady. */
+.ag-scan {
+  display: none; position: absolute; left: var(--ag-sx, 0); top: var(--ag-sy, 0); width: var(--ag-ss, 0); height: var(--ag-ss, 0); z-index: 7; pointer-events: none;
+  background: repeating-linear-gradient(180deg, rgba(7, 14, 26, 0) 0 2px, rgba(7, 14, 26, 0.22) 2px 3px);
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 60%, transparent 92%); mask-image: radial-gradient(circle closest-side, #000 60%, transparent 92%);
+}
+html[data-ag-orbit="projector"] .ag-scan { display: block; }
+html[data-ag-orbit="projector"][data-ag-desk="1"] #orb { animation: ag-holo 7.3s steps(1, end) infinite; }
+@keyframes ag-holo { 0%, 100% { opacity: 1; } 31% { opacity: 0.9; } 32% { opacity: 1; } 58% { opacity: 0.94; } 58.8% { opacity: 1; } 59.6% { opacity: 0.88; } 60.4% { opacity: 1; } 87% { opacity: 0.95; } 88% { opacity: 1; } }
+
+/* ---------- a session ---------- */
+.ag-tok {
+  --c: var(--cyan); --g: hsla(var(--hue), 100%, 70%, 0.55);
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  background: none; border: 0; padding: 0; cursor: pointer; color: var(--ink); font: inherit;
+}
+.ag-toks > .ag-tok { position: absolute; left: 0; top: 0; pointer-events: auto; will-change: transform, opacity; }
+.ag-tok[hidden] { display: none; }
+.ag-orb { position: relative; width: 26px; height: 26px; margin-bottom: 4px; flex: none; }
 .ag-orb i { position: absolute; border-radius: 50%; }
 .ag-orb .c {
-  inset: 26%;
-  background: radial-gradient(circle at 38% 32%, #fff 0, color-mix(in srgb, var(--c) 55%, #fff) 20%, var(--c) 45%, color-mix(in srgb, var(--c) 30%, #000) 80%);
-  box-shadow: 0 0 calc(var(--s, 30px) * 0.3) var(--g), 0 0 calc(var(--s, 30px) * 0.7) var(--g);
+  inset: 27%;
+  background: radial-gradient(circle at 36% 30%, #fff, color-mix(in srgb, var(--c) 60%, #fff) 22%, var(--c) 50%, color-mix(in srgb, var(--c) 35%, #000) 85%);
+  box-shadow: 0 0 8px var(--g), 0 0 20px var(--g);
 }
-.ag-orb .r { inset: 0; border: 1px solid var(--c); border-left-color: transparent; border-bottom-color: transparent; opacity: 0.75; animation: ag-spin 2.4s linear infinite; }
-.ag-orb .r2 { inset: 13%; border: 1px dashed var(--c); opacity: 0.4; animation: ag-spin 5s linear infinite reverse; }
-.ag-orb.wait { --c: var(--ag-wait); --g: var(--ag-wait-glow); }
-.ag-orb.wait::after { content: ""; position: absolute; inset: -12%; border-radius: 50%; border: 2px solid var(--ag-wait); animation: ag-ping 1.4s ease-out infinite; }
-.ag-orb.wait .r { animation-play-state: paused; }
-.ag-orb.done { --c: var(--ag-done); --g: rgba(92, 242, 168, 0.3); }
-.ag-orb.done .r, .ag-orb.idle .r { animation: none; opacity: 0.3; }
-.ag-orb.idle { --c: hsla(var(--hue), 30%, 70%, 0.7); --g: transparent; }
-.ag-orb.fast .r { animation-duration: 1s; }
-.ag-orb.slow .r { animation-duration: 4.5s; }
-@keyframes ag-spin { to { transform: rotate(360deg); } }
-@keyframes ag-ping { from { transform: scale(0.85); opacity: 0.9; } to { transform: scale(1.9); opacity: 0; } }
-
-/* A session on the orbit. */
-.ag-tok {
-  position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer;
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  background: none; border: 0; padding: 0; color: var(--text); font: inherit; will-change: transform, opacity;
+.ag-orb .r { inset: 0; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+.ag-tok.busy .ag-orb .r {
+  border: 0; background: conic-gradient(from 0deg, transparent 0 55%, var(--c) 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1.5px));
+  animation: ag-spin 2.2s linear infinite;
 }
-.ag-tok[hidden] { display: none; }
-.ag-tok b { font-size: 9.5px; letter-spacing: 0.3em; font-weight: 600; text-shadow: 0 0 6px #000, 0 0 12px #000; }
-.ag-tok span:not(.ag-orb) { font-family: var(--mono); font-size: 8.5px; color: var(--text-muted); white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 0 6px #000; }
-.ag-tok.wait b { color: var(--ag-wait); }
-.ag-tok.wait span:not(.ag-orb) { color: #ffc49a; }
+.ag-tok.busy.fast .ag-orb .r { animation-duration: 1.1s; }
+.ag-tok.busy.slow .ag-orb .r { animation-duration: 4.4s; }
+.ag-tok.busy .ag-orb { animation: ag-bob 4.2s ease-in-out infinite; }
+.ag-tok.done { --c: var(--ag-done); --g: hsla(150, 80%, 60%, 0.35); }
 .ag-tok.done b { color: var(--ag-done); }
-.ag-tok.sel .ag-orb::before { content: ""; position: absolute; inset: -8px; border: 1px solid var(--cyan-bright); transform: rotate(45deg); opacity: 0.8; }
-.ag-tok.wait.sel .ag-orb::before { border-color: var(--ag-wait); }
-.ag-tok.dot > b, .ag-tok.dot > span:not(.ag-orb) { display: none; }
+.ag-tok.wait { --c: var(--ag-wait); --g: hsla(22, 100%, 60%, 0.6); }
+.ag-tok.wait b { color: var(--ag-wait); }
+.ag-tok.wait em { color: #ffc49a; }
+.ag-tok.wait .ag-orb .r { border: 1.5px solid var(--ag-wait); animation: ag-ping 1.5s ease-out infinite; }
+.ag-tok.idle { --c: hsla(var(--hue), 30%, 70%, 0.7); --g: transparent; }
+.ag-txt { display: contents; }
+.ag-tok b { font: 600 var(--t-label)/1.2 var(--font); letter-spacing: var(--caps); text-transform: uppercase; white-space: nowrap; }
+.ag-tok em { font: 400 var(--t-meta)/1.35 var(--mono); letter-spacing: 0.02em; font-style: normal; color: var(--ink-3); white-space: nowrap; max-width: calc(var(--t-meta) * 16); overflow: hidden; text-overflow: ellipsis; }
+.ag-tok b, .ag-tok em { text-shadow: 0 0 2px var(--bg), 0 0 4px var(--bg), 0 0 8px var(--bg), 0 0 12px var(--bg); }
+.ag-tok.dot .ag-orb { width: 12px; height: 12px; margin: 0; }
+.ag-tok.dot b, .ag-tok.dot em { display: none; }
+/* Selected: a reticle. Four corners, one pixel. */
+.ag-tok.sel .ag-orb::before {
+  content: ""; position: absolute; inset: -9px; --k: var(--cyan-bright);
+  background:
+    linear-gradient(var(--k), var(--k)) 0 0 / 7px 1px, linear-gradient(var(--k), var(--k)) 0 0 / 1px 7px,
+    linear-gradient(var(--k), var(--k)) 100% 0 / 7px 1px, linear-gradient(var(--k), var(--k)) 100% 0 / 1px 7px,
+    linear-gradient(var(--k), var(--k)) 0 100% / 7px 1px, linear-gradient(var(--k), var(--k)) 0 100% / 1px 7px,
+    linear-gradient(var(--k), var(--k)) 100% 100% / 7px 1px, linear-gradient(var(--k), var(--k)) 100% 100% / 1px 7px;
+  background-repeat: no-repeat; animation: ag-reticle 2.6s ease-in-out infinite;
+}
+.ag-tok.wait.sel .ag-orb::before { --k: var(--ag-wait); }
+/* On the platform a session stands beside its name, not above it. */
+.ag-tok.row { flex-direction: row; gap: 10px; align-items: center; text-align: left; }
+.ag-tok.row.rev { flex-direction: row-reverse; text-align: right; }
+.ag-tok.row .ag-orb { margin: 0; }
+/* A caption on a post stands in front of the platform: what runs behind it gives way. */
+.ag-tok.row .ag-txt { display: grid; gap: 3px; border-radius: 4px; background: rgba(7, 14, 26, 0.68); box-shadow: 0 0 9px 5px rgba(7, 14, 26, 0.68); }
+@keyframes ag-spin { to { transform: rotate(360deg); } }
+@keyframes ag-bob { 50% { transform: translateY(-3px); } }
+@keyframes ag-ping { from { transform: scale(0.9); opacity: 0.95; } to { transform: scale(1.9); opacity: 0; } }
+@keyframes ag-reticle { 50% { inset: -11px; opacity: 0.7; } }
 
-/* The panel under the orb, tilted into the room like the desk's own. */
+/* ---------- the centre column ---------- */
+.ag-centre {
+  position: absolute; z-index: 50; top: var(--ag-top, 24px);
+  /* Never under a side panel: agents.js measures where the six of them end. */
+  left: max(var(--ag-inset), var(--ag-clear, 0px)); right: max(var(--ag-inset), var(--ag-clear, 0px));
+  /* Down to the footer: the row under the stage is the column's as well. */
+  bottom: calc(20px - var(--ag-under, 0px));
+  display: flex; flex-direction: column; align-items: center; min-height: 0; pointer-events: none;
+}
+.ag-zone { flex: 1 1 0; min-height: 0; width: 100%; }
+
+/* The bay: who is waiting for the user, on one baseline with the state line.
+   A session's place is kept by a twin that is not shown; the session itself
+   travels to it. */
+.ag-bay {
+  position: relative; flex: none; width: 100%;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; column-gap: clamp(22px, 2.6vw, 44px); padding-top: 6px;
+}
+.ag-you { position: relative; grid-row: 1; display: flex; align-items: flex-start; gap: clamp(16px, 1.8vw, 30px); padding-top: calc(var(--t-label) * 1.2 + 12px); }
+.ag-you .ag-tok.dot { margin-top: 7px; }
+.ag-you.l { grid-column: 1; justify-self: end; }
+.ag-you.r { grid-column: 3; justify-self: start; }
+.ag-you:empty { display: none; }
+.ag-you .ag-tok { visibility: hidden; pointer-events: none; }
+/* Centred on the group even where the caption is the wider of the two. */
+.ag-you-cap {
+  position: absolute; left: 50%; top: 0; width: max-content; min-width: calc(100% + 12px); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; color: var(--ag-wait); white-space: nowrap;
+  font: 600 var(--t-label)/1.2 var(--font); letter-spacing: var(--caps); text-transform: uppercase;
+}
+.ag-you-cap::before, .ag-you-cap::after { content: ""; flex: 1; height: 1px; min-width: 8px; }
+.ag-you-cap::before { background: linear-gradient(90deg, transparent, hsla(22, 100%, 60%, 0.6)); }
+.ag-you-cap::after { background: linear-gradient(270deg, transparent, hsla(22, 100%, 60%, 0.6)); }
+.ag-you-cap b { font-weight: 600; opacity: 0.6; }
+.ag-core-slot { grid-column: 2; grid-row: 1; justify-self: center; width: max(var(--ag-core-w), var(--ag-label-w, 0px)); height: var(--ag-label-h, 2.4rem); }
+/* Pack windows: a row of their own under the state line, there only when a
+   pack has a window. It is in the bay's middle column, so the sessions beside
+   the state line stand clear of it and their leads pass it by. */
+.ag-packs { grid-column: 2; grid-row: 2; justify-self: center; width: var(--ag-packs-w, 0px); height: var(--ag-packs-h, 0px); }
+.ag-gutter { flex: none; height: 38px; width: 100%; }
+
+/* ---------- the words of a turn: what was asked, and the answer as far as the voice has got ---------- */
+.ag-words { position: relative; flex: none; width: min(55rem, 100%); height: 0; display: grid; align-content: center; transition: height 0.42s var(--ease); }
+/* Folded by hand, or without a panel at all, there is no body to lend them
+   room: theirs is kept free, so a turn moves nothing. */
+html:is([data-ag-dock="min"], [data-ag-dock="none"]) .ag-words { height: var(--ag-words-h); }
+/* With the panel open they take the room its body had, to the pixel. */
+html[data-ag-dock="open"][data-ag-words="on"] .ag-words { height: var(--ag-body-h, var(--ag-words-h)); }
+.ag-say { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 14px; row-gap: 0.5rem; align-items: baseline; padding: 0 16px; opacity: 0; transition: opacity 0.6s ease; }
+/* They come in once the room is there, and leave before it closes. */
+html[data-ag-words="on"]:not(.ag-say-out) .ag-say { opacity: 1; transition: opacity 0.3s ease 0.16s; }
+.ag-say .who { font: 600 var(--t-label)/1.2 var(--font); letter-spacing: var(--caps); text-transform: uppercase; color: var(--ink-3); }
+.ag-say .who.me { color: hsla(var(--hue), 90%, 80%, 0.95); }
+.ag-say .who.off { visibility: hidden; }
+.ag-say .asked { font: 400 var(--t-body)/1.45 var(--font); color: var(--ink-2); min-height: 1.45em; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Two lines, and the end of the answer when it is longer than that. */
+.ag-say .said { font: 400 var(--t-title)/1.4 var(--font); color: var(--ink); height: 2.8em; overflow: hidden; }
+/* On the desk the words stand here, so the two chips under the stage are not
+   drawn, nor the row that names a panel: the agents panel would cover both. */
+html[data-ag-desk="1"] .stage-foot > * { visibility: hidden; }
+/* That row lies over the foot of the column; only its nav takes a hand. */
+@media (min-width: 1101px) { .stage-foot { pointer-events: none; } }
+
+/* ---------- the overlap link: its own gutter, above the panel layer ---------- */
+.ag-trace .lap { fill: none; stroke: var(--ag-lap); stroke-width: 1.25; stroke-dasharray: 5 4; }
+/* A lead moves away from a session that is at work. One that is finished is at rest, and so is its lead. */
+.ag-trace .lap.live { animation: ag-dash 1.1s linear infinite; }
+.ag-trace .lap-glow { fill: none; stroke: var(--ag-lap); stroke-width: 5; opacity: 0.14; }
+.ag-trace .lap-node { fill: var(--bg); stroke: var(--ag-lap); stroke-width: 1.25; }
+.ag-trace .lap-node.src { fill: var(--ag-lap); }
+.ag-trace text { font: 600 var(--t-label) var(--font); letter-spacing: var(--caps); fill: var(--ag-lap); }
+@keyframes ag-dash { to { stroke-dashoffset: -18; } }
+.ag-lap-chip {
+  position: absolute; z-index: 111; transform: translate(-50%, -50%); pointer-events: none;
+  display: inline-flex; align-items: center; gap: 8px; height: 22px; padding: 0 10px; border-radius: 999px;
+  font: 600 var(--t-label)/1.2 var(--font); letter-spacing: var(--caps); text-transform: uppercase;
+  color: var(--ag-lap); background: var(--bg); border: 1px solid hsla(343, 100%, 69%, 0.55); white-space: nowrap;
+  box-shadow: 0 0 14px -2px hsla(343, 100%, 65%, 0.45);
+}
+.ag-lap-chip[hidden] { display: none; }
+.ag-lap-chip span:not(.ag-dia) { color: #ffc4d4; font: 400 var(--t-meta)/1 var(--mono); letter-spacing: 0.02em; text-transform: none; max-width: calc(var(--t-meta) * 23); overflow: hidden; text-overflow: ellipsis; }
+.ag-lap-chip span:empty { display: none; }
+.ag-dia { display: inline-block; width: 6px; height: 6px; background: var(--ag-lap); transform: rotate(45deg); flex: none; }
+
+/* ---------- the agents panel: flat, so its text is sharp ---------- */
 .ag-panel {
-  position: fixed; z-index: 45; left: 50%; bottom: 64px; width: min(900px, 58vw); overflow: hidden;
-  transform: translateX(-50%) perspective(1000px) rotateX(10deg); transform-origin: 50% 100%;
-  background: var(--panel); border: 1px solid var(--panel-border); border-radius: 4px;
-  backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  padding: 12px 14px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35); color: var(--text); font-family: var(--font);
+  position: relative; flex: none; width: min(55rem, 100%); border-radius: 3px; pointer-events: auto; color: var(--ink); font-family: var(--font);
+  container: ag-panel / inline-size;
+  background: linear-gradient(180deg, var(--glass-top), var(--glass-bot));
+  box-shadow: inset 0 1px 0 hsla(var(--hue), 100%, 88%, 0.09), 0 18px 40px -18px rgba(0, 0, 0, 0.8);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
 }
 .ag-panel[hidden] { display: none; }
-html.ag-wait .ag-panel { border-color: var(--ag-wait); box-shadow: 0 0 26px rgba(255, 138, 61, 0.18), 0 8px 32px rgba(0, 0, 0, 0.35); }
-.ag-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 7px; margin-bottom: 8px; border-bottom: 1px solid hsla(var(--hue), 50%, 50%, 0.12); }
-.ag-title h2 { font-size: 10px; font-weight: 600; letter-spacing: 0.28em; text-transform: uppercase; color: var(--cyan); margin: 0; }
-.ag-title em { font-style: normal; font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ag-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 16px; }
-.ag-col { min-width: 0; display: flex; flex-direction: column; }
-/* Scrolls past the rows that fit; scrollbar kept thin so it does not shout. */
-.ag-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; min-width: 0; position: relative; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: hsla(var(--hue), 60%, 60%, 0.35) transparent; }
-.ag-row {
-  width: 100%; display: grid; grid-template-columns: 8px 12px 62px minmax(0, 1fr) auto; gap: 8px; align-items: center;
-  font: inherit; font-size: 10.5px; padding: 3px 4px; border: 0; border-radius: 2px; background: none; color: var(--text); text-align: left; cursor: pointer;
+/* A hairline that is lit from the top left, instead of one flat colour. */
+.ag-panel::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(165deg, hsla(var(--hue), 100%, 82%, 0.5), hsla(var(--hue), 90%, 65%, 0.12) 38%, hsla(var(--hue), 90%, 65%, 0.22));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
 }
-.ag-row i { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
-.ag-row .k { font-family: var(--mono); font-size: 9px; color: var(--text-muted); }
-.ag-row b { font-size: 9.5px; letter-spacing: 0.2em; font-weight: 600; }
-/* The session's own name first, then its repository; the repository gives way first. */
-.ag-row .wr { display: flex; gap: 8px; min-width: 0; align-items: baseline; }
-.ag-row .ti { flex: 0 1 auto; min-width: 0; font-size: 10px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Two brackets, top left and bottom right: the desk's signature. */
+.ag-panel::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.85;
+  background:
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 0 0 / 12px 1px,
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 0 0 / 1px 12px,
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 100% 100% / 12px 1px,
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 100% 100% / 1px 12px;
+  background-repeat: no-repeat;
+}
+html.ag-wait .ag-panel { box-shadow: inset 0 1px 0 hsla(22, 100%, 80%, 0.12), 0 0 0 1px hsla(22, 100%, 60%, 0.55), 0 0 34px -6px hsla(22, 100%, 55%, 0.35), 0 18px 40px -18px rgba(0, 0, 0, 0.8); }
+.ag-ph { position: relative; display: flex; align-items: center; gap: 16px; padding: 10px 16px 9px; }
+.ag-ph::after {
+  content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 1px;
+  background: linear-gradient(90deg, var(--hair-2), var(--hair) 45%, transparent);
+}
+.ag-ph h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--cyan); font: 600 var(--t-label)/1.2 var(--font); letter-spacing: var(--caps); text-transform: uppercase; }
+.ag-ph h2::before { content: ""; width: 8px; height: 2px; background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+.ag-stats { display: flex; gap: 14px; color: var(--ink-3); white-space: nowrap; font: 400 var(--t-meta)/1.35 var(--mono); letter-spacing: 0.02em; }
+.ag-stats b { color: var(--ink-2); font-weight: 500; }
+.ag-stats .w, .ag-stats .w b { color: var(--ag-wait); }
+.ag-ph-r { margin-left: auto; display: flex; align-items: center; gap: 14px; flex: none; }
+.ag-keys { display: flex; align-items: center; gap: 6px; color: var(--ink-3); white-space: nowrap; font: 400 var(--t-meta)/1.35 var(--mono); letter-spacing: 0.02em; }
+/* The keys are a courtesy: where the header is short of room they go, whole, rather than wrap. */
+@container ag-panel (max-width: 46rem) { .ag-keys { display: none; } }
+.ag-keys kbd + span { margin-right: 8px; }
+.ag-keys span:last-child { margin-right: 0; }
+.ag-panel kbd {
+  display: inline-block; min-width: 20px; padding: 3px 5px; text-align: center; border-radius: 3px; white-space: nowrap;
+  font: 500 var(--t-label)/1 var(--mono); letter-spacing: normal; text-transform: none;
+  color: var(--ink-2); background: hsla(var(--hue), 80%, 60%, 0.07); border: 1px solid var(--hair-2); border-bottom-color: hsla(var(--hue), 95%, 72%, 0.5);
+}
+/* Folding the panel: one line stays, and the swarm gets the room. */
+.ag-fold {
+  display: inline-flex; align-items: center; gap: 8px; height: 24px; padding: 0 3px 0 10px; border-radius: 3px; border: 1px solid var(--hair-2); background: none; color: var(--ink-2); cursor: pointer; white-space: nowrap;
+  font: 600 var(--t-label)/1.2 var(--font); letter-spacing: var(--caps); text-transform: uppercase;
+}
+.ag-fold:hover { border-color: var(--hair-hot); color: var(--cyan-bright); }
+.ag-fold::before { content: ""; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-2px) rotate(45deg); transition: transform 0.4s var(--ease); }
+.ag-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.42s var(--ease); }
+.ag-body > .ag-grid { min-height: 0; overflow: hidden; }
+/* Folded while a session waits: the one line says who, and for what. */
+.ag-call { display: none; flex: 0 1 auto; min-width: 0; color: #ffc49a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 400 var(--t-meta)/1.35 var(--mono); letter-spacing: 0.02em; }
+.ag-call b { color: var(--ag-wait); font-weight: 600; }
+/* While the words are up the panel is its one line, whether it was folded or not. */
+html:is([data-ag-dock="min"], [data-ag-words="on"]) .ag-body { grid-template-rows: 0fr; }
+html:is([data-ag-dock="min"], [data-ag-words="on"]) .ag-ph::after { opacity: 0; }
+html:is([data-ag-dock="min"], [data-ag-words="on"]) .ag-keys { display: none; }
+html:is([data-ag-dock="min"], [data-ag-words="on"]) .ag-fold::before { transform: translateY(1px) rotate(225deg); }
+html.ag-wait:is([data-ag-dock="min"], [data-ag-words="on"]) .ag-call { display: block; }
+
+.ag-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(17rem, 1fr); }
+.ag-col { min-width: 0; display: flex; flex-direction: column; padding: 8px 8px 10px; }
+/* Scrolls past the rows that fit; the bar is kept thin so it does not shout. */
+.ag-list {
+  position: relative; list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; align-content: start; min-width: 0;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: hsla(var(--hue), 60%, 60%, 0.35) transparent;
+}
+/* The columns are fixed, and sized from the type that stands in them. */
+.ag-row {
+  position: relative; width: 100%; height: 28px; padding: 0 10px; border: 0; border-radius: 3px; background: none; cursor: pointer; text-align: left; color: var(--ink); font: inherit;
+  display: grid; grid-template-columns: 8px calc(var(--t-meta) * 0.9) calc(var(--t-label) * 6.25) minmax(0, 1fr) calc(var(--t-meta) * 9.6); gap: 10px; align-items: center; white-space: nowrap;
+}
+.ag-row > i { width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+.ag-row .k { color: var(--ink-3); font: 400 var(--t-meta)/1.35 var(--mono); }
+.ag-row b { font: 600 var(--t-label)/1.2 var(--font); letter-spacing: var(--caps); text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
+/* What the session is about, then where it works; the repository gives way first. */
+.ag-row .wr { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.ag-row .ti { flex: 0 1 auto; min-width: 0; color: var(--ink-2); font: 400 var(--t-body)/1.45 var(--font); overflow: hidden; text-overflow: ellipsis; }
 .ag-row .ti[hidden] { display: none; }
-.ag-row .rp { flex: 0 4 auto; min-width: 3.5em; color: var(--text-muted); font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ag-row.quiet { opacity: 0.55; }
-.ag-row.quiet i { background: var(--text-muted); box-shadow: none; }
-.ag-row.quiet .st { color: var(--text-muted); }
-.ag-row .st { font-family: var(--mono); font-size: 9px; color: var(--cyan); white-space: nowrap; }
-.ag-row.sel { outline: 1px solid hsla(var(--hue), 100%, 75%, 0.45); }
-.ag-row.wait { background: rgba(255, 138, 61, 0.1); }
-.ag-row.wait i { background: var(--ag-wait); box-shadow: 0 0 8px var(--ag-wait); }
-.ag-row.wait .st, .ag-row.wait b { color: var(--ag-wait); }
-.ag-row.done i { background: var(--ag-done); box-shadow: none; }
+.ag-row .rp { flex: 0 4 auto; min-width: 3.5em; color: var(--ink-3); font: 400 var(--t-meta)/1.35 var(--mono); letter-spacing: 0.02em; overflow: hidden; text-overflow: ellipsis; }
+.ag-row .wr .ag-dia { display: none; align-self: center; width: 5px; height: 5px; }
+.ag-row.lap .wr .ag-dia { display: inline-block; }
+.ag-row.lap .rp { color: #ff9db6; }
+.ag-row .st { text-align: right; color: var(--cyan); font: 400 var(--t-meta)/1.35 var(--mono); letter-spacing: 0.02em; overflow: hidden; text-overflow: ellipsis; }
+.ag-row:hover { background: hsla(var(--hue), 100%, 65%, 0.05); }
+/* Selection is a bar, not an outline. */
+.ag-row.sel { background: linear-gradient(90deg, hsla(var(--hue), 100%, 65%, 0.16), hsla(var(--hue), 100%, 65%, 0.04)); }
+.ag-row.sel::before { content: ""; position: absolute; left: 0; top: 5px; bottom: 5px; width: 2px; border-radius: 1px; background: var(--cyan-bright); box-shadow: 0 0 8px var(--cyan); }
+.ag-row.done > i { background: var(--ag-done); box-shadow: none; }
 .ag-row.done .st { color: var(--ag-done); }
-.ag-row.idle i { background: var(--text-muted); box-shadow: none; }
-.ag-row.idle .st { color: var(--text-muted); }
-.ag-row.lap .rp { color: var(--ag-lap); }
-.ag-more { align-self: flex-start; font-family: var(--mono); font-size: 9.5px; color: var(--text-muted); padding: 3px 4px 0 32px; border: 0; background: none; cursor: pointer; }
+.ag-row.wait { background: linear-gradient(90deg, hsla(22, 100%, 60%, 0.18), hsla(22, 100%, 60%, 0.05)); }
+.ag-row.wait::before { background: var(--ag-wait); box-shadow: 0 0 8px var(--ag-wait); }
+.ag-row.wait > i { background: var(--ag-wait); box-shadow: 0 0 8px var(--ag-wait); }
+.ag-row.wait b, .ag-row.wait .st { color: var(--ag-wait); }
+.ag-row.idle > i { background: none; border: 1px solid var(--ink-3); box-shadow: none; }
+.ag-row.idle b, .ag-row.idle .ti, .ag-row.idle .st { color: var(--ink-3); }
+/* Folded away as quiet: still listed, last and dimmed. */
+.ag-row.quiet { opacity: 0.55; }
+.ag-row.quiet > i { background: var(--ink-3); box-shadow: none; border: 0; }
+.ag-row.quiet .st { color: var(--ink-3); }
+.ag-more {
+  flex: none; align-self: flex-start; height: 20px; padding: 0 10px 0 38px; border: 0; background: none; cursor: pointer;
+  display: flex; align-items: center; color: var(--ink-3); font: 400 var(--t-meta)/1.35 var(--mono); letter-spacing: 0.02em;
+}
 .ag-more:hover { color: var(--cyan); }
 .ag-more[hidden] { display: none; }
-.ag-det { min-width: 0; font-size: 11px; display: flex; flex-direction: column; }
-.ag-det[hidden], .ag-det .lapw[hidden] { display: none; }
-.ag-det h3 { font-size: 12.5px; font-weight: 500; margin: 0 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ag-det .ti { font-size: 11px; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ag-det .ti[hidden] { display: none; }
-.ag-det .wh { color: var(--text-muted); font-size: 10px; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ag-det code { font-family: var(--mono); font-size: 10px; padding: 5px 8px; border-left: 2px solid var(--cyan); background: hsla(var(--hue), 80%, 50%, 0.06); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 6px; }
-.ag-det.wait code { border-color: var(--ag-wait); background: rgba(255, 138, 61, 0.08); color: #ffc49a; }
-.ag-det .lapw { font-size: 10px; color: #ffc4d4; margin-bottom: 6px; }
-.ag-btn {
-  margin-top: auto; align-self: flex-start; min-height: 32px;
-  font: inherit; font-size: 9px; letter-spacing: 0.24em; text-transform: uppercase; padding: 7px 12px; border-radius: 3px; cursor: pointer; white-space: nowrap;
-  color: hsla(var(--hue), 90%, 85%, 0.95); background: hsla(var(--hue), 80%, 50%, 0.1); border: 1px solid hsla(var(--hue), 100%, 75%, 0.5);
-}
-.ag-btn.wait { color: #1d0d02; background: var(--ag-wait); border-color: var(--ag-wait); font-weight: 600; box-shadow: 0 0 16px var(--ag-wait-glow); }
-.ag-btn:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
-.ag-panel button:focus-visible, .ag-pill:focus-visible { outline: 2px solid var(--cyan-bright); outline-offset: 2px; }
 
-/* The pill in the header, and the side beams while somebody waits. */
-.pill.ag-pill { cursor: pointer; font: inherit; }
+.ag-det { min-width: 0; padding: 12px 16px; border-left: 1px solid var(--hair); display: flex; flex-direction: column; gap: 6px; }
+.ag-det[hidden], .ag-det [hidden] { display: none; }
+.ag-det p { margin: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 400 var(--t-meta)/1.35 var(--mono); letter-spacing: 0.02em; }
+.ag-d-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ag-d-head h3 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 var(--t-title)/1.3 var(--font); letter-spacing: var(--caps); }
+.ag-badge {
+  margin-left: auto; flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 3px; color: var(--cyan); border: 1px solid var(--hair-2); white-space: nowrap;
+  font: 600 var(--t-label)/1.2 var(--font); letter-spacing: var(--caps); text-transform: uppercase;
+}
+.ag-badge.done { color: var(--ag-done); border-color: hsla(150, 78%, 62%, 0.4); background: hsla(150, 78%, 50%, 0.08); }
+.ag-badge.wait { color: var(--ag-wait); border-color: hsla(22, 100%, 60%, 0.55); background: hsla(22, 100%, 55%, 0.1); }
+.ag-badge.idle { color: var(--ink-3); }
+.ag-det .ag-d-ti { color: var(--ink-2); font: 400 var(--t-body)/1.45 var(--font); letter-spacing: normal; }
+.ag-det .ag-d-meta { color: var(--ink-3); }
+.ag-det .ag-d-cmd { padding: 6px 10px; border-left: 2px solid var(--ag-wait); background: hsla(22, 100%, 55%, 0.08); color: #ffc49a; }
+.ag-det .ag-d-lap { display: flex; align-items: center; gap: 8px; color: #ff9db6; }
+.ag-det .ag-d-lap span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The action row is a row of the layout, so there is nothing for it to fall out of. */
+.ag-d-actions { margin-top: auto; padding-top: 6px; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ag-d-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font: 400 var(--t-meta)/1.35 var(--mono); letter-spacing: 0.02em; }
+.ag-btn {
+  flex: none; display: inline-flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px 0 14px; border-radius: 3px; cursor: pointer; white-space: nowrap;
+  font: 600 var(--t-label)/1.2 var(--font); letter-spacing: var(--caps); text-transform: uppercase;
+  color: var(--cyan-bright); border: 1px solid hsla(var(--hue), 100%, 78%, 0.55);
+  background: linear-gradient(180deg, hsla(var(--hue), 100%, 65%, 0.18), hsla(var(--hue), 100%, 60%, 0.07));
+  box-shadow: inset 0 1px 0 hsla(var(--hue), 100%, 90%, 0.16), 0 0 18px -6px hsla(var(--hue), 100%, 60%, 0.7);
+}
+.ag-btn.wait { color: #1d0d02; background: var(--ag-wait); border-color: var(--ag-wait); box-shadow: 0 0 18px hsla(22, 100%, 60%, 0.5); }
+.ag-btn.wait kbd { color: #1d0d02; border-color: rgba(29, 13, 2, 0.45); background: rgba(29, 13, 2, 0.08); }
+.ag-btn:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
+.ag-panel button:focus-visible, .ag-pill:focus-visible, .ag-tok:focus-visible { outline: 2px solid var(--cyan-bright); outline-offset: 2px; }
+
+/* ---------- the pill in the header, the orbit switch, the side beams ---------- */
+/* A button does not take the page's font by itself; given all of it, it would
+   also take the page's size and stand larger than the pills beside it. */
+.pill.ag-pill { cursor: pointer; font-family: inherit; line-height: inherit; }
 .pill.ag-pill[hidden] { display: none; }
 .pill.ag-pill .dot { background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
 .pill.ag-pill.wait { color: var(--ag-wait); border-color: var(--ag-wait); }
 .pill.ag-pill.wait .dot { background: var(--ag-wait); box-shadow: 0 0 8px var(--ag-wait); animation: ag-blink 1s steps(2) infinite; }
 @keyframes ag-blink { 50% { opacity: 0.2; } }
+.footer-spacer { gap: 8px; }
+/* The orbit switch belongs to the desk: away from it there is no orbit to switch. */
+html:not([data-ag-desk="1"]) #btn-orbit { display: none; }
 html.ag-wait .side-beam { background: linear-gradient(to bottom, transparent, var(--ag-wait), transparent) !important; box-shadow: 0 0 22px var(--ag-wait-glow) !important; animation: ag-beam 1.8s ease-in-out infinite; }
 @keyframes ag-beam { 50% { opacity: 0.35; } }
 
 #ag-toast {
   position: fixed; left: 50%; bottom: 250px; z-index: 60; transform: translate(-50%, 12px); opacity: 0; transition: 0.3s; pointer-events: none;
-  max-width: calc(100vw - 32px); padding: 9px 16px; font-size: 11.5px; letter-spacing: 0.05em; color: var(--text);
+  max-width: calc(100vw - 32px); padding: 9px 16px; font: 400 var(--t-body)/1.45 var(--font); color: var(--ink);
   background: rgba(7, 18, 32, 0.95); border: 1px solid hsla(var(--hue), 100%, 75%, 0.5); border-radius: 3px;
 }
 #ag-toast.on { opacity: 1; transform: translate(-50%, 0); }
 
-/* Below the 3D stage the desk stacks; the panel then sits in the flow of the
-   bottom edge, flat and full width, and the orbit keeps only its dots. */
-@media (max-width: 1100px) {
-  .ag-panel.in-flow { position: relative; left: auto; bottom: auto; width: auto; transform: none; order: -1; z-index: auto; margin: 0 0 12px; }
-  .ag-grid { grid-template-columns: 1fr; gap: 8px; }
-  .ag-det h3, .ag-det .ti, .ag-det .wh { display: none; }
-  .ag-tok > b, .ag-tok > span:not(.ag-orb) { display: none; }
-  .ag-tok.sel .ag-orb::before { inset: -4px; }
-  .ag-title .ag-keys { display: none; }
+/* ---------- away from the desk ----------
+   The carousel, a card or a camera feed has the floor: the orb is on its way
+   to the corner and nothing of this layer goes with it. */
+.ag-orbit, .ag-scan, .ag-toks, .ag-trace, .ag-lap-chip, .ag-centre { transition: opacity 0.3s ease; }
+html[data-ag-desk="0"] :is(.ag-orbit, .ag-scan, .ag-toks, .ag-trace, .ag-lap-chip, .ag-centre) {
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.25s ease, visibility 0s linear 0.25s;
+}
+/* The carousel (stage.js marks the root): a panel is being read at the centre
+   and the sessions are one chip beside the orb. The agents panel stays, as its
+   one line on top of the pager; opened, for a session that starts waiting or
+   by hand, it stands on the foot's own line and may cover the pager, but
+   reaches no higher than the panel at the centre comes down. While something
+   is said there the words have that place, and the line waits. */
+html[data-stage="car"] :is(.ag-orbit, .ag-scan, .ag-toks, .ag-trace, .ag-lap-chip) { opacity: 0; visibility: hidden; pointer-events: none; }
+html[data-stage="car"] .ag-centre { opacity: 1; visibility: visible; transition: none; }
+html[data-stage="car"] .ag-centre > :not(.ag-panel) { visibility: hidden; }
+html[data-stage="car"] .ag-panel {
+  max-width: var(--deck-w, 100%); translate: 0 calc(-1 * var(--ag-car-lift, 62px));
+  transition: translate 0.3s var(--ease), opacity 0.25s ease, visibility 0s;
+}
+html[data-stage="car"][data-ag-dock="open"] .ag-panel { translate: 0 14px; max-height: calc(var(--deck-below, 0px) + 154px); overflow: hidden; }
+html[data-stage="car"][data-ag-words="on"] .ag-panel { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.25s ease, visibility 0s linear 0.25s; }
+
+/* A panel enlarged in place dims the desk behind it, and this layer is desk. */
+html.is-focusing :is(.ag-orbit, .ag-scan, .ag-toks, .ag-trace, .ag-lap-chip, .ag-centre) { filter: brightness(0.55) saturate(0.85); }
+/* It is enlarged over the middle, so the column and its links step down under
+   the panel layer for as long as that lasts; a pack window, which lives with
+   the state line, is lifted over them the same way. */
+html.is-focusing :is(.ag-centre, .ag-trace, .ag-lap-chip) { z-index: 9; }
+html.is-focusing .orb-wrap:has(.pack-card.is-focused) { z-index: 10; }
+
+/* ---------- start-up: the desk's own order, with the new parts in it ---------- */
+html.ag-booting :is(.ag-orbit, .ag-you, .ag-panel, .ag-words, .ag-trace, .ag-lap-chip) { opacity: 0; }
+html.ag-booting .ag-in { animation: ag-chrome-in 0.38s ease-out both; }
+html.ag-booting .ag-orbit.ag-in { animation: ag-ring-in 0.8s ease-out both; }
+/* A session keeps the depth the ring gives it: only where it comes from is said here. */
+html.ag-booting .ag-toks > .ag-tok:not(.ag-in), html.ag-booting .ag-orbit .post:not(.ag-in) { visibility: hidden; }
+html.ag-booting .ag-toks > .ag-tok.ag-in { animation: ag-tok-in 0.45s ease-out; }
+@keyframes ag-chrome-in { from { opacity: 0; filter: blur(2px); } to { opacity: 1; filter: blur(0); } }
+@keyframes ag-ring-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ag-tok-in { from { opacity: 0; filter: blur(3px); } }
+
+/* ---------- the wide desk: the orb stands where the column puts it ---------- */
+@media (min-width: 1101px) {
+  /* Only the swarm itself takes a hand: the box it travels in is larger. */
+  .orb-core { pointer-events: none !important; }
+  /* The canvas is laid out at the size the swarm is drawn at, so it is sharp;
+     under a projector it is taller below the cloud than above it. */
+  #orb {
+    position: absolute; left: 50%; top: 50%; max-width: none; max-height: none; pointer-events: auto;
+    width: var(--ag-orb, 560px); height: var(--ag-orb-h, var(--ag-orb, 560px));
+    margin: calc(var(--ag-orb, 560px) / -2) 0 0 calc(var(--ag-orb, 560px) / -2);
+  }
+}
+/* Where motion is not welcome the stage is a grid, not a room. The orb and its
+   state line are anchored as the room anchors them, so that the column has one
+   set of rules to place them by. */
+@media (min-width: 1101px) and (prefers-reduced-motion: reduce) {
+  .stage { grid-template-columns: var(--ag-col) minmax(0, 1fr) var(--ag-col); gap: 24px; isolation: isolate; }
+  .stage > .col { z-index: 50; }
+  .stage > .col.has-focus { z-index: 51; }
+  .stage > .col-right { grid-column: 3; }
+  .orb-wrap { position: absolute; inset: 0; display: block; min-height: 0; height: auto; pointer-events: none; z-index: 6; }
+  .orb-wrap::before { display: none; }
+  .orb-core { position: absolute; left: 50%; top: 50%; margin: -280px 0 0 -280px; width: 560px; height: 560px; }
+  .orb-dock { position: absolute; left: 50%; top: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: auto; }
+  .orb-dock .orb-label { position: static; transform: none; left: auto; bottom: auto; }
 }
 
+/* A short window: the panel gives height back to the orb. */
+@media (max-height: 860px) {
+  .ag-row { height: 24px; }
+  .ag-gutter { height: 32px; }
+}
+
+/* ---------- below the wide desk ----------
+   The desk stacks and scrolls. The panel joins the column straight under the
+   orb, flat and full width; the sessions are dots round the orb, as before. */
+@media (max-width: 1100px) {
+  .ag-centre { display: contents; }
+  .ag-centre > :not(.ag-panel), .ag-orbit-front, .ag-scan, .ag-lap-chip { display: none !important; }
+  .ag-panel { order: -1; width: auto; margin: 0 0 12px; }
+  .ag-grid { grid-template-columns: minmax(0, 1fr); }
+  .ag-det { border-left: 0; border-top: 1px solid var(--hair); }
+  .ag-d-head, .ag-det .ag-d-ti, .ag-det .ag-d-meta, .ag-d-hint { display: none; }
+  .ag-tok b, .ag-tok em { display: none; }
+  .ag-tok .ag-orb { width: 22px; height: 22px; margin: 0; }
+  .ag-tok.dot .ag-orb { width: 12px; height: 12px; }
+  .ag-tok.sel .ag-orb::before { inset: -5px; }
+  .ag-keys, .ag-stats > span:nth-child(2) { display: none; }
+  .ag-trace .lap { animation: ag-dash 1.1s linear infinite; filter: drop-shadow(0 0 4px var(--ag-lap)); }
+}
+
+/* ---------- the wall tablet ----------
+   Read from a few metres and touched, on a machine with a paint budget: no
+   blur behind the panel, nothing that moves without end (the busy ring, the
+   comet, the projector's light all hold still), and whatever a finger has to
+   find is 48 px. Its middle is narrow, so the panel is one column: the list,
+   and under it what the selected session asks. Sizes come from the six type
+   roles, which tablet mode redefines; none is named here. */
+html.tablet .ag-panel {
+  -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(5, 15, 25, 0.88);
+  box-shadow: inset 0 0 0 1px var(--hair-2), 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+html.tablet .ag-panel::before { content: none; }
+html.tablet .ag-panel::after { opacity: 1; }
+html.tablet.ag-wait .ag-panel { box-shadow: inset 0 0 0 1px hsla(22, 100%, 60%, 0.7), 0 2px 8px rgba(0, 0, 0, 0.35); }
+html.tablet :is(.ag-orbit *, .ag-tok, .ag-tok *, .ag-trace *, #orb, .pill.ag-pill.wait .dot, .ag-in),
+html.tablet.ag-wait .side-beam { animation: none !important; }
+/* A pseudo-element cannot stand inside :is(), so the reticle is stilled on its own. */
+html.tablet .ag-tok .ag-orb::before { animation: none !important; }
+/* Beside the state line there is room for a name, not for a name and what it waits for: the colour
+   says which of the two it is, and the panel says the rest. */
+html.tablet :is(.ag-you, .ag-toks) > .ag-tok:is(.wait, .done) em { display: none; }
+/* And no "for you" over them: at the tablet's size it reaches the edge of the column, where the
+   lead of an overlap comes down, and the colour and the panel already say whose turn it is. */
+html.tablet .ag-you-cap { display: none; }
+html.tablet .ag-grid { grid-template-columns: minmax(0, 1fr); }
+html.tablet .ag-row { height: 48px; }
+html.tablet .ag-more { height: 48px; }
+html.tablet .ag-det { border-left: 0; border-top: 1px solid var(--hair); }
+html.tablet :is(.ag-d-head, .ag-det .ag-d-ti, .ag-det .ag-d-meta, .ag-det .ag-d-lap, .ag-d-hint, .ag-keys, .ag-panel kbd, .ag-stats > span:nth-child(2)) { display: none; }
+html.tablet .ag-fold { min-width: 48px; height: 48px; padding: 0; justify-content: center; }
+html.tablet .ag-fold span { display: none; }
+html.tablet .ag-fold::before { width: 9px; height: 9px; border-width: 0 2px 2px 0; }
+html.tablet .ag-btn { height: 48px; padding: 0 18px; }
+html.tablet .ag-badge, html.tablet .ag-lap-chip { height: calc(var(--t-label) * 2.2); }
+html.tablet .ag-gutter { height: 56px; }
+/* A dot is twelve pixels; the hand that wants it gets forty-eight. */
+html.tablet .ag-toks > .ag-tok.dot::after { content: ""; position: absolute; inset: -18px; }
+
 @media (prefers-reduced-motion: reduce) {
-  .ag-orb .r, .ag-orb .r2, .ag-orb.wait::after, #ag-svg path.lap, .pill.ag-pill.wait .dot, html.ag-wait .side-beam { animation: none !important; }
+  .ag-orbit *, .ag-trace *, .ag-tok, .ag-tok *, .ag-tok .ag-orb::before, .ag-panel *, .ag-panel *::before, .ag-words, .ag-say, .ag-in,
+  .ag-orbit, .ag-scan, .ag-toks, .ag-trace, .ag-lap-chip, .ag-centre, #orb, .pill.ag-pill.wait .dot, html.ag-wait .side-beam {
+    animation: none !important; transition: none !important;
+  }
   #ag-toast { transition: none; }
 }
+/* A page that is not animating (a frozen frame for a screenshot) is laid out
+   once per change: nothing may still be easing when it is drawn, and nothing
+   turns or blinks in it either. */
+html[data-live="0"] :is(.ag-orbit *, .ag-tok, .ag-tok *, .ag-trace *, #orb, .pill.ag-pill.wait .dot, .ag-in),
+html[data-live="0"] .ag-tok .ag-orb::before,
+html[data-live="0"].ag-wait .side-beam { animation: none !important; }
+html[data-live="0"] :is(.ag-words, .ag-body, .ag-say, .ag-panel, .ag-orbit, .ag-scan, .ag-toks, .ag-trace, .ag-lap-chip, .ag-centre),
+html[data-live="0"] .ag-fold::before { transition: none !important; }

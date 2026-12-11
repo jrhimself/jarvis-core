@@ -16,7 +16,8 @@
    put it anywhere on a canvas of any shape, and the canvas rectangle is read
    for nothing but their defaults. That matters most on boot. A swarm that
    gathers out of the edges of its canvas shows the canvas, so the arrival is
-   laid out round the cloud instead, and comes out of a haze. */
+   laid out round the cloud instead: out of a haze (`env.origin` 'round'), or
+   up from a projector's lens beneath it ('base', the lens at `env.base`). */
 
 /* A wall tablet gets a sparser shell: the same golden-angle sphere, so the
    shape reads the same, at a point count its GPU can carry. */
@@ -56,6 +57,18 @@ const SWARM_BOOT_SWIRL = 0.9;
    it happens in and no canvas that holds the glow can cut it. */
 const SWARM_HAZE_OUT = 1.08;
 const SWARM_HAZE_IN = 0.8;
+
+/* The other arrival, up from a lens under the cloud. `DROP` is how far below
+   the centre the lens sits when the caller does not say, in cloud radii.
+   `FLIGHT` is the share of the boot one point's way up takes. It is short on
+   purpose: with few points in the air at once they are a beam, and the cloud
+   is finished below a rising line and absent above it. Given the whole boot
+   to rise in, they are a bag being inflated.
+   `FADE` is the share of its way up over which a point comes to full light, so
+   that nothing pops at the lens. */
+const SWARM_BASE_DROP = 1.16;
+const SWARM_BASE_FLIGHT = 0.18;
+const SWARM_BASE_FADE = 0.12;
 
 /* Three brightnesses of resting point. Saturation and lightness are the
    design's; the hue comes from the voice state at draw time. */
@@ -136,6 +149,16 @@ const SWARM_POINTS = (() => {
       z,
       swirl: SWARM_BOOT_SWIRL * (0.6 + rnd() * 0.8),
     };
+  }
+
+  /* A fourth pass: where a point leaves the lens, for the arrival from below.
+     A small disc seen nearly edge-on, as a lens on a platform is. It is a pass
+     of its own, after the ring's, so that the ring arrival keeps the draws it
+     was tuned with. */
+  for (const p of pts) {
+    const la = rnd() * Math.PI * 2;
+    const lr = Math.sqrt(rnd()) * 0.05;
+    p.bl = { x: Math.cos(la) * lr, y: Math.sin(la) * lr * 0.3 };
   }
 
   return pts;
@@ -289,6 +312,11 @@ function drawSwarmOrb(ctx, W, H, t, env) {
   const pull = 1 + spread * 0.45;
   const unit = (Rpx * 0.78) / pull;
   const colours = swarmColours(ctx, hue);
+  /* The lens in the points' own units, at the depth of the cloud's centre, so
+     that it projects to exactly the pixel the caller drew it on. */
+  const fromBase = env.origin === 'base';
+  const lensX = ((env.base ? env.base.x : cx) - cx) / unit;
+  const lensY = (cy - (env.base ? env.base.y : cy + Rpx * SWARM_BASE_DROP)) / unit;
 
   ctx.clearRect(0, 0, W, H);
   if (reveal <= 0.01) return;
@@ -340,13 +368,23 @@ function drawSwarmOrb(ctx, W, H, t, env) {
 
     /* On boot a point flies in from its own place on the ring, the near face
        first. Eased, so it crosses the distance and then settles rather than
-       stopping dead on arrival. */
+       stopping dead on arrival. From the lens the cascade runs the other way,
+       lowest first, so the cloud is drawn from the bottom up. */
     let travelled = 1;
     if (reveal < 1) {
-      const order = 1 - (i / SWARM_N) * SWARM_BOOT_STAGGER;
-      const k = Math.max(0, Math.min(1, (reveal - (1 - order)) / order));
+      let k;
+      if (fromBase) {
+        const leaves = ((SWARM_N - 1 - i) / SWARM_N) * (1 - SWARM_BASE_FLIGHT);
+        k = (reveal - leaves) / SWARM_BASE_FLIGHT;
+      } else {
+        const order = 1 - (i / SWARM_N) * SWARM_BOOT_STAGGER;
+        k = (reveal - (1 - order)) / order;
+      }
+      k = Math.max(0, Math.min(1, k));
       if (k <= 0) continue;
-      travelled = 1 - Math.pow(1 - k, 2.2);
+      /* Up from the lens a point keeps its speed for longer, as light would,
+         which also leaves enough of them low in the beam for it to be seen. */
+      travelled = 1 - Math.pow(1 - k, fromBase ? 1.5 : 2.2);
     }
     /* A point on its way does not breathe or wobble: while it travels the
        flight is the only movement, and the shell starts living as it lands. */
@@ -374,24 +412,37 @@ function drawSwarmOrb(ctx, W, H, t, env) {
     z = y * st + z * ct;
     y = ry;
 
+    /* How far from the centre a point from the lens will land, in cloud radii.
+       The fade below wants it, and after the flight it can no longer be had. */
+    let dest = 0;
+
     /* The flight is laid out as the camera sees it, after the turn rather than
-       before it: the ring is then a ring on the screen, however far a hand has
-       turned the cloud. */
+       before it: the ring is then a ring on the screen and the lens stays where
+       it was drawn, however far a hand has turned the cloud. */
     if (travelled < 1) {
       const back = 1 - travelled;
-      /* `pull` gives the ring back what the camera's pull-back took, so it
-         stays outside the haze whatever the cloud is doing. */
-      x += (p.bs.x * pull - x) * back;
-      y += (p.bs.y * pull - y) * back;
-      z += (p.bs.z - z) * back;
-      /* Carried round the centre by as much as is left of the journey: the
-         path curves in and has straightened out by the time it lands. */
-      const a = p.bs.swirl * back;
-      const ca = Math.cos(a);
-      const sa = Math.sin(a);
-      const qx = x * ca - y * sa;
-      y = x * sa + y * ca;
-      x = qx;
+      if (fromBase) {
+        dest = (Math.hypot(x, y) * unit * SWARM_CAMERA) / (SWARM_CAMERA - z) / Rpx;
+        /* Straight from the lens to its place. Every point's line starts at
+           the one spot, so together they are the projector's cone. */
+        x += (lensX + p.bl.x - x) * back;
+        y += (lensY + p.bl.y - y) * back;
+        z -= z * back;
+      } else {
+        /* `pull` gives the ring back what the camera's pull-back took, so it
+           stays outside the haze whatever the cloud is doing. */
+        x += (p.bs.x * pull - x) * back;
+        y += (p.bs.y * pull - y) * back;
+        z += (p.bs.z - z) * back;
+        /* Carried round the centre by as much as is left of the journey: the
+           path curves in and has straightened out by the time it lands. */
+        const a = p.bs.swirl * back;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        const qx = x * ca - y * sa;
+        y = x * sa + y * ca;
+        x = qx;
+      }
     }
 
     const persp = SWARM_CAMERA / (SWARM_CAMERA - z);
@@ -409,10 +460,14 @@ function drawSwarmOrb(ctx, W, H, t, env) {
        active point keeps most of its light, so a wave shows through the body. */
     const dz = Math.max(0, Math.min(1, (z + 1) / 2));
     /* Sized before it is lit, because the haze has to know how far a point's
-       light reaches. */
+       light reaches. A point fresh out of the lens is a speck of light, and
+       grows into a point of the cloud on its way up. `beam` is how much of
+       that way is still ahead of it. */
+    const beam = fromBase && travelled < 1 ? 1 - travelled : 0;
+    const grow = 1 - beam * 0.55;
     const rad = Math.max(
       0.4,
-      (SWARM_TIERS[p.tier].size / SWARM_R) * unit * persp * (1 + w * 0.5),
+      (SWARM_TIERS[p.tier].size / SWARM_R) * unit * persp * (1 + w * 0.5) * grow,
     );
     const haloed = p.tier === 2 || w > 0.55;
 
@@ -423,12 +478,20 @@ function drawSwarmOrb(ctx, W, H, t, env) {
        included, is inside the haze. The cloud in flight is then round, and
        nothing is left for the canvas to clip. The light hands over to the
        settled fade as the point lands, or the last step of the flight would be
-       a jump in brightness. */
+       a jump in brightness.
+       From the lens a point is lit by how far it has risen instead, and by the
+       fade of the place it is rising to: its line runs from the lens to that
+       place, so a place inside the frame keeps the whole flight inside it. */
     const edge = Math.hypot(sx - cx, sy - cy) / Rpx;
     let fade = 1;
     if (travelled >= 1) {
       if (edge > 1.06) continue;
       if (edge > 0.88) fade = 1 - (edge - 0.88) / 0.18;
+    } else if (fromBase) {
+      if (dest > 1.06) continue;
+      const u = Math.min(1, travelled / SWARM_BASE_FADE);
+      fade = u * u * (3 - 2 * u);
+      if (dest > 0.88) fade *= 1 - (dest - 0.88) / 0.18;
     } else {
       const reach = (haloed ? rad * 3.4 : rad) / Rpx;
       const u = Math.max(
@@ -456,6 +519,32 @@ function drawSwarmOrb(ctx, W, H, t, env) {
       const k2 = rad * 3.4;
       ctx.globalAlpha = alpha * (0.3 + w * 0.3);
       ctx.fillStyle = active ? colours.stepGlow[step] : colours.tierGlow[p.tier];
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(k2, k2);
+      ctx.beginPath();
+      ctx.arc(0, 0, 1, 0, 7);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /* What a projector sends up is light, not points, and most of the cloud is
+       the dark tier: in their own colours the beam would not show. So a point
+       in it carries light as well, from the top of the ramp at the lens down
+       to the bottom as it rises. Laid over the point rather than swapped in
+       for it, because then it can dim out, and the point reaches its place as
+       exactly the resting point it is going to be, with no step on the way. */
+    if (beam > 0) {
+      const kb = Math.max(0, Math.min(SWARM_K - 1, Math.floor(beam * SWARM_K * 1.1) - 1));
+      const light = fade * Math.min(1, beam * 4);
+      ctx.globalAlpha = light;
+      ctx.fillStyle = colours.steps[kb];
+      ctx.beginPath();
+      ctx.arc(sx, sy, rad, 0, 7);
+      ctx.fill();
+      const k2 = rad * 3.4;
+      ctx.globalAlpha = light * beam * 0.6;
+      ctx.fillStyle = colours.stepGlow[kb];
       ctx.save();
       ctx.translate(sx, sy);
       ctx.scale(k2, k2);

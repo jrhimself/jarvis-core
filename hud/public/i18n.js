@@ -88,6 +88,20 @@
     'Brain offline': 'Brein offline',
     'That did not work.': 'Dat lukte niet.',
     'Type once in that session first': 'Typ eerst één keer iets in die sessie',
+    'for you': 'voor jou',
+    'your turn': 'jouw beurt',
+    'needs approval': 'goedkeuring nodig',
+    'select': 'kies',
+    'open': 'open',
+    'next waiting': 'volgende die wacht',
+    'Minimise': 'Inklappen',
+    'Expand': 'Uitklappen',
+    'Answer in window': 'Antwoord in venster',
+    'Open window': 'Open venster',
+    'double-click also opens': 'dubbelklik opent ook',
+    'Orbit': 'Baan',
+    'Orbit · Ring': 'Baan · Ring',
+    'Orbit · Projector': 'Baan · Projector',
   };
   const DICTS = { nl: NL };
   const LOCALES = { en: 'en-GB', nl: 'nl-NL' };
