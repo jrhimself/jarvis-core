@@ -929,10 +929,12 @@ html[data-live="0"] .orb-wrap::before { animation: none; }
   border-top: 1px solid hsla(var(--hue), 60%, 50%, 0.12);
 }
 
+/* From the top, not the middle: the disk has a bar where the other two have a trace, so it is
+   shorter, and centred it hung half a line under its neighbours. */
 .metrics {
   display: flex;
   gap: 18px;
-  align-items: center;
+  align-items: flex-start;
 }
 .metric {
   display: flex;
@@ -947,6 +949,7 @@ html[data-live="0"] .orb-wrap::before { animation: none; }
   color: var(--text-muted);
   display: flex;
   justify-content: space-between;
+  gap: 0.7em;
 }
 .metric .m-label span { color: var(--cyan); font-family: var(--mono); letter-spacing: 0.02em; }
 .spark {
@@ -2527,6 +2530,12 @@ html.tablet .free-card-close { position: absolute; top: 8px; right: 8px; }
   pointer-events: none;
 }
 html.tablet .offline-banner { font-size: var(--t-body); padding: 14px 22px; }
+/* Where the header has pills, the banner hangs under the header instead of over them: the brain
+   pill it covered says the same thing, and the two side by side read as one fault, not two. */
+@media (min-width: 1101px) {
+  .offline-banner { top: 5.25rem; }
+  html.tablet .offline-banner { top: 7.75rem; }
+}
 
 .stale-note {
   flex: 1 1 100%;
