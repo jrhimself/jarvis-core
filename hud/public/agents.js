@@ -19,8 +19,10 @@
   const TOPIC = 'agents';
   /* Where on the orbit each kind of work sits; the front (pi/2) stays free for
      the sessions that wait for the user. */
-  const ANGLE = { think: -Math.PI / 2, read: -0.3, write: 0.75, term: Math.PI - 0.75, web: Math.PI + 0.3 };
-  const ACTS = ['think', 'read', 'write', 'term', 'web'];
+  /* Sessions sit on the two sides of the orbit, where it runs beside the orb
+     rather than behind or across it: a session is never hidden by the orb.
+     Busy ones grouped by what they do, idle ones last, as dots. */
+  const ARC = ['read', 'write', 'think', 'term', 'web'];
   const ACT_LABEL = { think: 'thinking', read: 'reading', write: 'writing', term: 'terminal', web: 'web' };
   const SPEED = { think: 'slow', write: 'fast', term: 'fast' };
   const HOST_LABEL = { desktop: 'desktop app', terminal: 'terminal', tmux: 'tmux', background: 'background', runner: 'runner' };
@@ -30,6 +32,7 @@
      ones that need the user keep their names. */
   const DOTS_FROM = 8;
   const ROWS = 7;
+  const ROW_HEIGHT = 22;
   const TAU = Math.PI * 2;
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -55,8 +58,11 @@
   const shown = () => agents.filter((a) => !a.quiet);
   const waiting = () => agents.filter((a) => a.state === 'wait').sort((x, y) => (x.waitSince || 0) - (y.waitSince || 0));
   const forYou = (a) => a.state === 'wait' || a.state === 'done';
-  const actOf = (a) => (ACTS.indexOf(a.act) >= 0 ? a.act : 'think');
+  const actOf = (a) => (ARC.indexOf(a.act) >= 0 ? a.act : 'think');
   const selected = () => agents.find((a) => a.id === selectedId) || waiting()[0] || shown()[0] || null;
+  /* The panel's order: the active ones, then the ones folded away as quiet,
+     so that everything the panel counts can also be found in it. */
+  const inPanel = () => [...shown(), ...agents.filter((a) => a.quiet)];
   const lapOf = (a) => laps.find((l) => l.a === a.id || l.b === a.id) || null;
   const byId = (id) => agents.find((a) => a.id === id) || null;
 
@@ -73,6 +79,7 @@
     return t(ACT_LABEL[actOf(a)]);
   }
   const where = (a) => [a.repo, a.branch].filter(Boolean).join(' · ') || t('no repository');
+  const titleOf = (a) => (typeof a.title === 'string' ? a.title : '');
   const hostLine = (a) => t(HOST_LABEL[a.host] || 'session') + (a.os === 'wsl' ? ' (WSL)' : '');
 
   /* Elements are made once and then only changed: a panel rebuilt on every
@@ -220,12 +227,18 @@
     em.appendChild(document.createTextNode(' · '));
     setText(el('span', 'ag-keys', em), '1–9 · ↵ · G');
     const grid = el('div', 'ag-grid', panel);
-    const list = el('ul', 'ag-list', grid);
-    const more = el('li', 'ag-more');
+    const col = el('div', 'ag-col', grid);
+    const list = el('ul', 'ag-list', col);
+    const more = el('button', 'ag-more', col);
+    more.type = 'button';
+    more.hidden = true;
+    list.addEventListener('scroll', updateMore, { passive: true });
+    more.addEventListener('click', () => list.scrollBy({ top: list.clientHeight, behavior: still.matches ? 'auto' : 'smooth' }));
     const det = el('div', 'ag-det', grid);
     parts = {
       h2, count, list, more, rows: [], det,
       h3: el('h3', '', det),
+      ti: el('div', 'ti', det),
       wh: el('div', 'wh', det),
       code: el('code', '', det),
       lap: el('div', 'lapw', det),
@@ -242,7 +255,10 @@
       const button = el('button', 'ag-row', li);
       button.type = 'button';
       el('i', '', button);
-      p.rows[i] = { li, button, key: el('span', 'k', button), name: el('b', '', button), where: el('span', 'rp', button), state: el('span', 'st', button) };
+      const key = el('span', 'k', button);
+      const name = el('b', '', button);
+      const mid = el('span', 'wr', button);
+      p.rows[i] = { li, button, key, name, title: el('span', 'ti', mid), repo: el('span', 'rp', mid), state: el('span', 'st', button) };
     }
     return p.rows[i];
   }
@@ -254,27 +270,29 @@
     if (sel && selectedId === null) selectedId = sel.id;
     panel.hidden = agents.length === 0;
     const p = panelParts();
-    const shownRows = list.slice(0, rowsFit);
-    const more = list.length - shownRows.length + quiet;
+    const rows = inPanel();
 
     setText(p.h2, t('Agents'));
-    setText(p.count, list.length + ' ' + t(list.length === 1 ? 'session' : 'sessions') + ' · ' + waiting().length + ' ' + t('waiting'));
+    setText(p.count, list.length + ' ' + t(list.length === 1 ? 'session' : 'sessions') + ' · ' + waiting().length + ' ' + t('waiting') +
+      (quiet > 0 ? ' · ' + quiet + ' ' + t('folded') : ''));
 
-    shownRows.forEach((a, i) => {
+    rows.forEach((a, i) => {
       const r = row(i);
       if (r.li.parentElement !== p.list || p.list.children[i] !== r.li) p.list.insertBefore(r.li, p.list.children[i] || null);
-      setClass(r.button, 'ag-row ' + a.state + (lapOf(a) ? ' lap' : '') + (sel && a.id === sel.id ? ' sel' : ''));
+      setClass(r.button, 'ag-row ' + a.state + (a.quiet ? ' quiet' : '') + (lapOf(a) ? ' lap' : '') + (sel && a.id === sel.id ? ' sel' : ''));
       r.button.dataset.ag = a.id;
-      setText(r.key, String(i + 1));
+      setText(r.key, i < 9 ? String(i + 1) : '');
       setText(r.name, a.callsign);
-      setText(r.where, (lapOf(a) ? '▲ ' : '') + where(a));
-      setText(r.state, stateShort(a));
+      setText(r.title, titleOf(a));
+      r.title.hidden = titleOf(a) === '';
+      setText(r.repo, (lapOf(a) ? '▲ ' : '') + (a.repo || t('no repository')));
+      setText(r.state, a.quiet ? t('folded') : stateShort(a));
     });
-    for (let i = shownRows.length; i < p.rows.length; i++) p.rows[i].li.remove();
-    if (more > 0) {
-      setText(p.more, '+ ' + more + ' ' + t('more'));
-      p.list.appendChild(p.more);
-    } else p.more.remove();
+    for (let i = rows.length; i < p.rows.length; i++) p.rows[i].li.remove();
+    // The list scrolls; this many rows fit before it does.
+    const height = rowsFit * ROW_HEIGHT + 'px';
+    if (p.list.style.maxHeight !== height) p.list.style.maxHeight = height;
+    updateMore();
 
     p.det.hidden = !sel;
     if (!sel) return;
@@ -282,6 +300,8 @@
     const other = lap ? byId(lap.a === sel.id ? lap.b : lap.a) : null;
     setClass(p.det, 'ag-det ' + sel.state);
     setText(p.h3, sel.callsign + ' · ' + hostLine(sel));
+    setText(p.ti, titleOf(sel));
+    p.ti.hidden = titleOf(sel) === '';
     setText(p.wh, where(sel));
     setText(p.code, (sel.state === 'wait' ? '▲ ' : '') + stateLine(sel) + (sel.tool ? ' · ' + sel.tool : ''));
     p.lap.hidden = !other;
@@ -292,6 +312,18 @@
     if (sel.canFocus === false) p.button.title = t('Type once in that session first');
     else p.button.removeAttribute('title');
     setText(p.button, '↵ ' + t('To window'));
+  }
+
+  /* "+N more" counts the rows below the visible part of the list, and
+     scrolls to them; nothing is counted that cannot be reached. */
+  function updateMore() {
+    if (!parts) return;
+    const { list, more } = parts;
+    const bottom = list.scrollTop + list.clientHeight + 1;
+    let below = 0;
+    for (const li of list.children) if (li.offsetTop + li.offsetHeight > bottom) below++;
+    more.hidden = below === 0;
+    if (below > 0) setText(more, '+ ' + below + ' ' + t('more'));
   }
 
   /* ---------- the orbit, every frame while something moves ---------- */
@@ -311,19 +343,33 @@
       const reach = narrow.matches ? 24 + step * 34 : 56 + step * 96;
       return { free: true, x: g.cx + side * (g.half + reach), y: g.front };
     }
-    if (a.state === 'idle') {
-      // Open but doing nothing: small, at the back, out of the way.
-      const idle = list.filter((x) => x.state === 'idle');
-      const i = idle.indexOf(a);
-      return { t: -Math.PI / 2 + (i - (idle.length - 1) / 2) * 0.32, rx: g.rx * 1.18, ry: g.ry * 1.18 };
-    }
-    const act = actOf(a);
-    const same = list.filter((x) => x.state === 'busy' && actOf(x) === act);
-    const i = same.indexOf(a);
-    const n = same.length;
-    // Two lanes side by side, so that names do not fall on top of each other.
-    const k = n > 1 && i % 2 ? 1.14 : 1;
-    return { t: ANGLE[act] + (i - (n - 1) / 2) * 0.5, rx: g.rx * k, ry: g.ry * k };
+    // Alternately right and left, each side filled from the front upwards,
+    // within the part of the orbit that is clear of the orb.
+    const line = onArc(list);
+    const i = line.indexOf(a);
+    const right = i % 2 === 0;
+    const n = right ? Math.ceil(line.length / 2) : Math.floor(line.length / 2);
+    const j = Math.floor(i / 2);
+    const step = (2 * g.side) / n;
+    // A crowded side staggers its names over a second, slightly wider lane,
+    // as far as the screen allows; on a narrow screen there are only dots.
+    const lane = !narrow.matches && n > 3 && j % 2 === 1 ? Math.min(1.12, g.edge / g.rx) : 1;
+    const t = right ? g.side - (j + 0.5) * step : Math.PI - g.side + (j + 0.5) * step;
+    return { t, rx: g.rx * lane, ry: g.ry * lane };
+  }
+
+  function onArc(list) {
+    const busy = ARC.flatMap((act) => list.filter((x) => x.state === 'busy' && actOf(x) === act));
+    return [...busy, ...list.filter((x) => x.state === 'idle')];
+  }
+
+  /* An angle on the orbit, kept between the back (-90 degrees) and once round:
+     moving from one side to the other then always passes in front of the orb. */
+  function around(t) {
+    let x = t % TAU;
+    if (x <= -Math.PI / 2) x += TAU;
+    if (x > 1.5 * Math.PI) x -= TAU;
+    return x;
   }
 
   function frame(time) {
@@ -340,12 +386,18 @@
     const label = dock ? dock.getBoundingClientRect() : null;
     const cx = box.left + box.width / 2;
     // Never wider than the screen: on a phone the orb fills it already.
-    const rx = Math.min(box.width * 0.62, cx - 20, window.innerWidth - cx - 20);
+    // The visible sphere is a little smaller than the orb's box. The orbit is
+    // wide enough to leave room beside it, but never wider than the screen.
+    const sphere = box.width * 0.46;
+    const rx = Math.min(Math.max(box.width * 0.62, sphere * 1.6), cx - 20, window.innerWidth - cx - 20);
     const g = {
       cx,
       cy: box.top + box.height / 2,
       rx,
       ry: rx * 0.44,
+      edge: Math.min(cx - 16, window.innerWidth - cx - 16),
+      // How far up and down a side reaches while staying clear of the sphere.
+      side: Math.max(0.25, Math.acos(Math.min(0.97, (sphere + 14) / rx))),
       half: label && label.width > 0 ? label.width / 2 : 90,
       front: label && label.height > 0 ? label.top - 2 : box.bottom,
     };
@@ -356,13 +408,6 @@
       '<stop offset="1" stop-color="hsl(200,100%,75%)" stop-opacity=".45"/></linearGradient></defs>');
     out.push('<ellipse cx="' + g.cx + '" cy="' + g.cy + '" rx="' + g.rx + '" ry="' + g.ry + '" fill="none" stroke="url(#ag-grad)" stroke-width="1.2"/>');
     out.push('<ellipse cx="' + g.cx + '" cy="' + g.cy + '" rx="' + g.rx * 1.1 + '" ry="' + g.ry * 1.1 + '" fill="none" stroke="url(#ag-grad)" stroke-dasharray="2 7"/>');
-    for (const act of narrow.matches ? [] : ACTS) {
-      const n = list.filter((x) => x.state === 'busy' && actOf(x) === act).length;
-      if (n === 0) continue;
-      const a = ANGLE[act];
-      out.push('<text class="sec" x="' + (g.cx + g.rx * 1.24 * Math.cos(a)) + '" y="' + (g.cy + g.ry * 1.5 * Math.sin(a) + (Math.sin(a) < 0 ? -6 : 14)) +
-        '" text-anchor="middle">' + esc(t(ACT_LABEL[act]).toUpperCase()) + ' · ' + n + '</text>');
-    }
     const near = list.filter(forYou).length;
     if (near > 0 && !narrow.matches) {
       const caption = esc(t('For you').toUpperCase());
@@ -391,17 +436,18 @@
       } else {
         if (p.mode !== 'polar') {
           p.mode = 'polar';
-          p.t = Math.atan2((p.sy - g.cy) / (q.ry / q.rx), p.sx - g.cx);
+          p.t = around(Math.atan2((p.sy - g.cy) / (q.ry / q.rx), p.sx - g.cx));
           p.rx = Math.hypot(p.sx - g.cx, (p.sy - g.cy) * q.rx / q.ry);
           p.ry = p.rx * q.ry / q.rx;
         }
-        const d = ((q.t - p.t) % TAU + TAU * 1.5) % TAU - Math.PI;
-        p.t += d * (snap ? 1 : 0.045);
+        const d = around(q.t) - around(p.t);
+        p.t = around(p.t) + d * (snap ? 1 : 0.045);
         p.rx += (q.rx - p.rx) * ease;
         p.ry += (q.ry - p.ry) * ease;
         p.sx = g.cx + p.rx * Math.cos(p.t);
         p.sy = g.cy + p.ry * Math.sin(p.t);
-        p.depth = (Math.sin(p.t) + 1) / 2;
+        // Front half only, so nearer the sides is only a little further away.
+        p.depth = 1;
         if (Math.abs(d) > 0.002 || Math.abs(q.rx - p.rx) > 0.5) moving = true;
       }
       const bob = a.state === 'busy' && !snap ? Math.sin(time / 700 + index * 1.7) * 2.5 : 0;
@@ -534,6 +580,8 @@
     selectedId = a.id;
     render();
     queueFrame();
+    const r = parts && parts.rows.find((x) => x.button.dataset.ag === a.id && x.li.isConnected);
+    if (r) r.li.scrollIntoView({ block: 'nearest' });
   }
 
   function onClick(e) {
@@ -556,7 +604,7 @@
     if (!built || agents.length === 0 || e.ctrlKey || e.metaKey || e.altKey) return;
     const el = e.target;
     if (el && (/^(input|textarea|select)$/i.test(el.tagName) || el.isContentEditable)) return;
-    const list = shown().slice(0, 9);
+    const list = inPanel().slice(0, 9);
     const n = Number.parseInt(e.key, 10);
     let used = true;
     if (n >= 1 && n <= list.length) select(list[n - 1]);

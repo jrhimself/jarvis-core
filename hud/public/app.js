@@ -16,9 +16,28 @@
 
    Single WebSocket owned by CoreLink (live-bridge.js). ?usage= still overrides gauges.
    ?t= / ?live=0 skip boot to resting. ?boot=replay / B. ?focus= after boot.
-   Keys: Space talk (CoreLink) · 1-4 voice test only with ?dev=1|?live=0 ·
+   Keys: Space or a tap on the orb talks (CoreLink) · 1-4 voice test only with ?dev=1|?live=0 ·
          B boot · W/A/N/M/P/S focus · Esc unfocus.
 */
+
+/* Tablet mode: a lighter HUD for a low-end wall tablet. Opt-in only, by
+   ?mode=tablet, or by a Fully Kiosk user agent as backup if the start URL
+   dropped the query. Never persisted, and any leftover jarvisMode is cleared
+   so a laptop on the same origin keeps the full desk. The flag is also set
+   in the head of index.html, before orb-swarm.js and core-link.js read it. */
+try { localStorage.removeItem('jarvisMode'); } catch (e) { /* storage may be unavailable */ }
+const TABLET = (() => {
+  try {
+    if (new URLSearchParams(location.search).get('mode') === 'tablet') return true;
+  } catch (e) { /* ignore a bad query and fall through */ }
+  try { return /Fully/i.test(navigator.userAgent || ''); } catch (e) { return false; }
+})();
+if (TABLET) document.documentElement.classList.add('tablet');
+else document.documentElement.classList.remove('tablet');
+window.JARVIS_TABLET = TABLET;
+/* Device pixels per CSS pixel for the canvases: the tablet's GPU fill rate is
+   the bottleneck, so it draws at one. */
+const DPR_CAP = TABLET ? 1 : 2;
 
 /* The orb's hue follows the voice state like the desk's --hue does (styles.css),
    eased along the shorter way round the colour wheel. */
@@ -66,7 +85,58 @@ const STATUS_COPY = {
   speaking:  { label: 'SPEAKING',  sub: 'TTS · through-orb waveform' },
 };
 
+/* A mic failure, a cancel, or the offline line. Cleared when the voice
+   actually changes, and on a short timer so a cue does not stay up. */
+let stateNotice = '';
+let stateHeadline = '';
+let stateNoticeTimer = 0;
+
+function offlineLine() {
+  const conn = document.documentElement.getAttribute('data-conn');
+  if (!conn || conn === 'online') return '';
+  if (document.documentElement.getAttribute('data-live') === '0') return 'Brain offline';
+  return 'Brain offline, reconnecting…';
+}
+
+function paintStateCopy() {
+  const copy = STATUS_COPY[voiceState] || STATUS_COPY.idle;
+  const orbState = document.getElementById('orb-state');
+  const orbSub = document.getElementById('orb-sub');
+  const label = document.querySelector('.orb-label');
+  let sub = copy.sub;
+  let headline = copy.label;
+  if (stateNotice && (voiceState === 'idle' || voiceState === 'listening')) {
+    sub = stateNotice;
+    if (stateHeadline) headline = stateHeadline;
+  } else if (voiceState === 'idle') {
+    const offline = offlineLine();
+    if (offline) sub = offline;
+  }
+  if (orbState) orbState.textContent = headline;
+  if (orbSub) orbSub.textContent = sub;
+  if (label) label.classList.toggle('is-cue', !!stateNotice);
+}
+
+function setStateNotice(text, headline) {
+  stateNotice = text || '';
+  stateHeadline = headline || '';
+  clearTimeout(stateNoticeTimer);
+  paintStateCopy();
+  if (!stateNotice) return;
+  stateNoticeTimer = setTimeout(() => {
+    stateNotice = '';
+    stateHeadline = '';
+    paintStateCopy();
+  }, 2400);
+}
+
 function applyVoicePreset(state) {
+  if (TABLET) markActivity();
+  if (state !== 'idle') {
+    stateNotice = '';
+    stateHeadline = '';
+    clearTimeout(stateNoticeTimer);
+  }
   voiceState = state;
   const p = VOICE_PRESETS[state] || VOICE_PRESETS.idle;
   ringSpeedMul = p.ring;
@@ -74,12 +144,7 @@ function applyVoicePreset(state) {
   bloomMul = p.bloom;
   presetWave = p.wave;
   document.documentElement.setAttribute('data-voice', state);
-
-  const copy = STATUS_COPY[state] || STATUS_COPY.idle;
-  const orbState = document.getElementById('orb-state');
-  const orbSub = document.getElementById('orb-sub');
-  if (orbState) orbState.textContent = copy.label;
-  if (orbSub) orbSub.textContent = copy.sub;
+  paintStateCopy();
 }
 
 
@@ -122,7 +187,7 @@ const SWARM_BOOT_MS = 2400;
 const PARTICLES = (() => {
   const rnd = seeded(0x4a525649); /* JARV */
   const list = [];
-  for (let i = 0; i < 160; i++) {
+  for (let i = 0; i < (TABLET ? 48 : 160); i++) {
     const a = rnd() * Math.PI * 2;
     const rr = Math.pow(rnd(), 0.55); /* denser toward rim for plasma disk */
     list.push({
@@ -205,6 +270,26 @@ function drawSoftCore(ctx, cx, cy, R, hue, energy, t) {
   return coreR;
 }
 
+/* Tablet: the nebula washes are one soft blob each, so they are drawn from a
+   sprite rendered once per hue instead of five new gradients a frame. */
+const nebulaSprite = { hue: null, canvas: null };
+function getNebulaSprite(hue) {
+  const h = Math.round(hue);
+  if (nebulaSprite.hue === h && nebulaSprite.canvas) return nebulaSprite.canvas;
+  const c = nebulaSprite.canvas || document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d');
+  x.clearRect(0, 0, 64, 64);
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, `hsla(${h},100%,70%,1)`);
+  g.addColorStop(1, `hsla(${h},100%,50%,0)`);
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 64);
+  nebulaSprite.hue = h;
+  nebulaSprite.canvas = c;
+  return c;
+}
+
 /* ---------- Plasma / particle texture inside the disk ---------- */
 function drawPlasma(ctx, cx, cy, coreR, hue, energy, t) {
   ctx.save();
@@ -220,8 +305,15 @@ function drawPlasma(ctx, cx, cy, coreR, hue, energy, t) {
     const px = cx + Math.cos(ang) * rr * 0.55;
     const py = cy + Math.sin(ang * 0.9) * rr * 0.4;
     const rad = coreR * (0.35 + (i % 2) * 0.15);
-    const g = ctx.createRadialGradient(px, py, 0, px, py, rad);
     const a = (0.04 + energy * 0.05) * (0.7 + 0.3 * Math.sin(t * 1.2 + i));
+    if (TABLET) {
+      const prevA = ctx.globalAlpha;
+      ctx.globalAlpha = prevA * a;
+      ctx.drawImage(getNebulaSprite(hue), px - rad, py - rad, rad * 2, rad * 2);
+      ctx.globalAlpha = prevA;
+      continue;
+    }
+    const g = ctx.createRadialGradient(px, py, 0, px, py, rad);
     g.addColorStop(0, `hsla(${hue + i * 3},100%,70%,${a})`);
     g.addColorStop(1, `hsla(${hue},100%,50%,0)`);
     ctx.fillStyle = g;
@@ -401,12 +493,12 @@ function drawSweep(ctx, cx, cy, R, hue, energy, t) {
   ctx.fill();
 
   /* Always-on hairline leading sweep — ~1 CSS px, no tip dot */
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP);
   ctx.strokeStyle = `hsla(${hue},100%,94%,0.95)`;
   ctx.lineWidth = Math.max(1, dpr); /* device-space: 1 CSS px */
   ctx.lineCap = 'butt';
   ctx.shadowColor = `hsla(${hue},100%,80%,0.45)`;
-  ctx.shadowBlur = 2.5;
+  ctx.shadowBlur = TABLET ? 0 : 2.5;
   ctx.beginPath();
   ctx.moveTo(cx, cy);
   ctx.lineTo(cx + Math.cos(ang) * sweepR, cy + Math.sin(ang) * sweepR);
@@ -415,6 +507,19 @@ function drawSweep(ctx, cx, cy, R, hue, energy, t) {
   ctx.restore();
 }
 
+
+let waveformCanvas = null;
+function waveformLayer(w, h) {
+  if (!waveformCanvas) waveformCanvas = document.createElement('canvas');
+  if (waveformCanvas.width !== w || waveformCanvas.height !== h) {
+    waveformCanvas.width = w;
+    waveformCanvas.height = h;
+  }
+  const o = waveformCanvas.getContext('2d');
+  o.setTransform(1, 0, 0, 1, 0, 0);
+  o.clearRect(0, 0, w, h);
+  return waveformCanvas;
+}
 
 function drawThroughWaveform(ctx, cx, cy, R, coreR, hue, energy, t) {
   const amp = waveAmp;
@@ -428,11 +533,10 @@ function drawThroughWaveform(ctx, cx, cy, R, coreR, hue, energy, t) {
   const steps = Math.max(180, Math.floor(halfW * 2.6));
   const padY = baseAmp * 2.8 + 24;
 
-  const off = document.createElement('canvas');
-  off.width = canvasW;
-  off.height = canvasH;
+  /* One layer for the life of the page. A new canvas every frame is a full-size
+     allocation, and the ring orb is already the heavier of the two. */
+  const off = waveformLayer(canvasW, canvasH);
   const o = off.getContext('2d');
-  o.clearRect(0, 0, canvasW, canvasH);
   o.globalCompositeOperation = 'lighter';
 
   function sampleY(u, layer) {
@@ -507,13 +611,23 @@ function drawThroughWaveform(ctx, cx, cy, R, coreR, hue, energy, t) {
 
 
 
-/* Mini status waveform under the orb */
+/* Mini status waveform under the orb. The box is measured on resize: reading
+   it every frame, after the stage has written style, lays the page out again. */
+const waveBox = { w: 0, h: 0, dpr: 0 };
+function measureWave(canvas) {
+  waveBox.w = 0;
+  if (!canvas) return;
+  waveBox.dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP);
+  waveBox.w = canvas.clientWidth || 100;
+  waveBox.h = canvas.clientHeight || 18;
+}
 function drawStatusWave(canvas, t) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = canvas.clientWidth || 100;
-  const h = canvas.clientHeight || 18;
+  const dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP);
+  if (!waveBox.w || waveBox.dpr !== dpr) measureWave(canvas);
+  const w = waveBox.w || 100;
+  const h = waveBox.h || 18;
   const tw = Math.round(w * dpr), th = Math.round(h * dpr);
   if (canvas.width !== tw || canvas.height !== th) {
     canvas.width = tw;
@@ -525,7 +639,8 @@ function drawStatusWave(canvas, t) {
   const speaking = voiceState === 'speaking';
   const amp = Math.max(0.15, waveAmp * (speaking ? 1 : 0.55));
   const mid = h / 2;
-  const hue = speaking ? 355 : HUE;
+  /* The same hue as the desk. Red reads as a fault, and speaking is not one. */
+  const hue = HUE;
 
   ctx.beginPath();
   for (let x = 0; x < w; x++) {
@@ -537,14 +652,10 @@ function drawStatusWave(canvas, t) {
     if (x === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   }
-  ctx.strokeStyle = speaking
-    ? `hsla(${hue},95%,65%,0.95)`
-    : `hsla(${hue},100%,72%,0.85)`;
+  ctx.strokeStyle = `hsla(${hue},100%,72%,0.9)`;
   ctx.lineWidth = 1.3;
-  ctx.shadowColor = speaking
-    ? `hsla(${hue},100%,55%,0.55)`
-    : `hsla(${hue},100%,70%,0.45)`;
-  ctx.shadowBlur = 5;
+  ctx.shadowColor = `hsla(${hue},100%,70%,0.45)`;
+  ctx.shadowBlur = TABLET ? 0 : 5;
   ctx.stroke();
   ctx.shadowBlur = 0;
 }
@@ -586,7 +697,7 @@ function drawOrb(ctx, W, H, t) {
 
   drawSweep(ctx, cx, cy, R, HUE, energy, t);
   drawRings(ctx, cx, cy, R, HUE, energy, t);
-  if (orbBoot.rings > 0) drawCrosshairs(ctx, cx, cy, R, HUE, energy, t);
+  if (orbBoot.rings > 0 && !TABLET) drawCrosshairs(ctx, cx, cy, R, HUE, energy, t);
 
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, orbBoot.core));
@@ -615,55 +726,6 @@ function drawOrb(ctx, W, H, t) {
   }
 }
 
-
-function drawSpark(canvas, seed, t) {
-  const ctx = canvas.getContext('2d');
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = canvas.clientWidth;
-  const h = canvas.clientHeight;
-  if (!w || !h) return;
-  const tw = Math.round(w * dpr),
-    th = Math.round(h * dpr);
-  if (canvas.width !== tw || canvas.height !== th) {
-    canvas.width = tw;
-    canvas.height = th;
-  }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-
-  const rnd = seeded(seed);
-  const pts = 32;
-  const values = [];
-  let v = 0.4 + rnd() * 0.2;
-  for (let i = 0; i < pts; i++) {
-    v += (rnd() - 0.48) * 0.18 + Math.sin(t * 1.6 + i * 0.45 + seed) * 0.035;
-    v = Math.max(0.08, Math.min(0.95, v));
-    values.push(v);
-  }
-
-  ctx.beginPath();
-  values.forEach((val, i) => {
-    const x = (i / (pts - 1)) * w;
-    const y = h - val * (h - 2) - 1;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  });
-  ctx.strokeStyle = `hsla(${HUE},100%,70%,0.8)`;
-  ctx.lineWidth = 1.2;
-  ctx.shadowColor = `hsla(${HUE},100%,70%,0.5)`;
-  ctx.shadowBlur = 5;
-  ctx.stroke();
-  ctx.shadowBlur = 0;
-
-  ctx.lineTo(w, h);
-  ctx.lineTo(0, h);
-  ctx.closePath();
-  const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, `hsla(${HUE},100%,60%,0.28)`);
-  g.addColorStop(1, `hsla(${HUE},100%,50%,0)`);
-  ctx.fillStyle = g;
-  ctx.fill();
-}
 
 /* ---------- Waveform (pin-style oscilloscope) ---------- */
 /* ---------- Plan usage gauges (session / week) ----------
@@ -748,6 +810,7 @@ function syncGaugeDom() {
 }
 
 function applyUsage(u) {
+  if (TABLET) markActivity();
   if (!u) {
     usageView.status = null;
     usageView.binding = null;
@@ -799,7 +862,7 @@ function easeUsageDisplays() {
 function drawAccentRing(canvas, winKey) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP);
   const size = Math.min(canvas.clientWidth || 52, canvas.clientHeight || 52);
   const tw = Math.round(size * dpr);
   const th = Math.round(size * dpr);
@@ -836,7 +899,7 @@ function drawAccentRing(canvas, winKey) {
     ctx.lineWidth = 2.5;
     ctx.lineCap = 'round';
     ctx.shadowColor = `hsla(${hue},100%,50%,0.5)`;
-    ctx.shadowBlur = 6;
+    ctx.shadowBlur = TABLET ? 0 : 6;
     ctx.beginPath();
     ctx.arc(cx, cy, r, -Math.PI / 2, end);
     ctx.stroke();
@@ -1019,6 +1082,53 @@ function maybeFlashHero(t) {
   });
 }
 
+/* ---------- Tablet paint cadence ----------
+   30 frames a second while anything is happening, and after ten quiet seconds
+   an ambient 8: the sweep keeps turning and the orb keeps breathing, only less
+   often. Anything that happens brings the full rate back on the next frame. */
+const TABLET_ACTIVE_MS = 33;
+const TABLET_IDLE_MS = 125;
+const TABLET_IDLE_AFTER_MS = 10000;
+var lastActivityAt = performance.now();
+var wakePaint = null; /* set by the tablet loop: cut an idle wait short */
+function markActivity() {
+  const wasIdle = tabletIsIdle(performance.now());
+  lastActivityAt = performance.now();
+  if (wasIdle && wakePaint) wakePaint();
+}
+function tabletIsIdle(now) {
+  if (voiceState !== 'idle') return false;
+  if (now - liveAudioAt < 1000) return false;
+  return now - lastActivityAt > TABLET_IDLE_AFTER_MS;
+}
+function watchTabletActivity() {
+  ['pointerdown', 'pointermove', 'touchstart', 'keydown', 'wheel'].forEach((ev) =>
+    window.addEventListener(ev, markActivity, { passive: true, capture: true }),
+  );
+  /* Panel content and connection pills are written by live-bridge.js; any change
+     there is activity. The clock is excluded or it would never go idle, and
+     style is excluded because the paint loop itself writes it. */
+  if (typeof MutationObserver === 'function') {
+    const quiet = (n) => {
+      const el = n && n.nodeType === 1 ? n : n && n.parentElement;
+      return !!(el && el.closest && el.closest('#clock-time, #clock-date'));
+    };
+    const observer = new MutationObserver((list) => {
+      for (const m of list) {
+        if (!quiet(m.target)) { markActivity(); return; }
+      }
+    });
+    /* The clock and the paint loop write the rest of the document. Watching
+       only the desk and the pills keeps the idle timer honest without a
+       second observer on every text node in the page. */
+    const stage = document.querySelector('.stage');
+    const pills = document.querySelector('.status-pills');
+    const opts = { subtree: true, childList: true, characterData: true };
+    if (stage) observer.observe(stage, opts);
+    if (pills) observer.observe(pills, opts);
+  }
+}
+
 /* ---------- Boot ---------- */
 const params = new URLSearchParams(location.search);
 const hasT = params.has('t');
@@ -1035,23 +1145,23 @@ const animate =
   liveParam === '0' ? false : liveParam === '1' ? true : !hasT || demoBriefing;
 
 const canvas = document.getElementById('orb');
-const sparkIds = ['spark-cpu', 'spark-net'];
 
 function sizeOrb() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (!canvas) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP);
   /* The layout box, not the painted one: on the stage the orb is scaled by a
-     transform, and a measured width would shrink the backing store with it and
-     reallocate the canvas on every frame of the journey to the corner. */
-  const rect = canvas.getBoundingClientRect();
-  const cw = canvas.offsetWidth || rect.width;
-  const ch = canvas.offsetHeight || rect.height;
+     transform, and a measured width would shrink the backing store with it.
+     Called on resize, not per frame: a read here after the stage writes style
+     would lay the page out on every tick. */
+  const cw = canvas.offsetWidth;
+  const ch = canvas.offsetHeight;
+  if (!cw || !ch) return;
   const tw = Math.round(cw * dpr);
   const th = Math.round(ch * dpr);
   if (canvas.width !== tw || canvas.height !== th) {
     canvas.width = tw;
     canvas.height = th;
   }
-  return { tw, th };
 }
 
 /* Rotation is integrated rather than t × speed: with t × speed, a voice state
@@ -1099,25 +1209,14 @@ function advanceMotion(t) {
 function paintFrame(t) {
   if (window.JarvisStage) JarvisStage.frame(t, animate);
   advanceMotion(t);
-  sizeOrb();
   const ctx = canvas.getContext('2d');
   drawOrb(ctx, canvas.width, canvas.height, t);
-  sparkIds.forEach((id, i) => {
-    const el = document.getElementById(id);
-    if (el) drawSpark(el, 900 + i * 17, t);
-  });
   drawStatusWave(document.getElementById('status-wave'), t);
   easeUsageDisplays();
   drawAccentRing(document.getElementById('ring-a'), 'session');
   drawAccentRing(document.getElementById('ring-b'), 'week');
-  maybeFlashHero(t);
-
-  /* breathe IO bar */
-  const fill = document.querySelector('.bar-fill');
-  if (fill) {
-    const w = 28 + (Math.sin(t * 1.3) * 0.5 + 0.5) * 22;
-    fill.style.width = `${w}%`;
-  }
+  /* The flash forces a layout and a filter animation every few seconds. */
+  if (!TABLET) maybeFlashHero(t);
 }
 
 
@@ -1322,6 +1421,37 @@ let bootRunning = false;
    them, so the footer can say how far through it is. Empty outside one. */
 let briefingRoute = [];
 
+/* localStorage is same-origin, and it is still a markup sink. Drop the tags and
+   handlers a panel does not need; the live bridge draws the real panels. */
+function sanitizeHtml(html) {
+  let doc;
+  try {
+    doc = new DOMParser().parseFromString(String(html), 'text/html');
+  } catch (e) {
+    return '';
+  }
+  if (!doc.body) return '';
+  const drop = { SCRIPT: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, LINK: 1, META: 1, STYLE: 1, BASE: 1, FORM: 1 };
+  const all = doc.body.querySelectorAll('*');
+  for (let i = all.length - 1; i >= 0; i--) {
+    const el = all[i];
+    if (drop[el.tagName]) {
+      el.remove();
+      continue;
+    }
+    for (let a = el.attributes.length - 1; a >= 0; a--) {
+      const name = el.attributes[a].name;
+      const lower = name.toLowerCase();
+      const value = el.attributes[a].value || '';
+      if (lower.indexOf('on') === 0 || lower === 'srcdoc') el.removeAttribute(name);
+      else if ((lower === 'href' || lower === 'src' || lower === 'xlink:href') && /^\s*(javascript|data):/i.test(value)) {
+        el.removeAttribute(name);
+      }
+    }
+  }
+  return doc.body.innerHTML;
+}
+
 /* ---------- Per-panel data layer ---------- */
 const Panels = {
   meta: {
@@ -1333,8 +1463,10 @@ const Panels = {
     system: { wsKind: 'metrics|health', note: 'metrics/health — no briefing focus yet' },
     usage: { wsKind: 'usage', note: 'wired live' },
   },
+  /* Not the live bridge's key. That one holds view models; this one held a
+     copy of the panel's HTML, and the bridge was rendering it as figures. */
   cacheKey(id) {
-    return 'jarvis.v2.panel.' + id;
+    return 'jarvis.v2.mock.' + id;
   },
   load(id) {
     try {
@@ -1375,7 +1507,7 @@ const Panels = {
     const el = this.el(id);
     if (!el || !data) return;
     if (typeof data.html === 'string' && data.html.length) {
-      el.innerHTML = data.html;
+      el.innerHTML = sanitizeHtml(data.html);
     }
     /* Future: structured data → DOM. WS kinds get plugged in per panel later. */
   },
@@ -2119,7 +2251,10 @@ function boot() {
     const voiceMap = { '1': 'idle', '2': 'listening', '3': 'thinking', '4': 'speaking' };
     const allowVoiceTest = params.get('dev') === '1' || params.get('live') === '0';
     if (voiceMap[e.key] && allowVoiceTest) { applyVoicePreset(voiceMap[e.key]); return; }
-    if (e.key === 'b' || e.key === 'B') { runBootSequence().then(afterBootHooks); return; }
+    /* Boot replay is a development gesture. A wall tablet in production has a
+       keyboard only by accident, and B must not restart the arrival. */
+    const allowBootReplay = params.get('dev') === '1' || params.get('live') === '0' || params.get('boot') === 'replay';
+    if ((e.key === 'b' || e.key === 'B') && allowBootReplay) { runBootSequence().then(afterBootHooks); return; }
     if (e.key === 'Escape') { unfocusPanel({ user: true }); return; }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       if (window.JarvisStage && JarvisStage.enabled() && JarvisStage.view() === 'car') {
@@ -2141,6 +2276,7 @@ function boot() {
   /* A click on a panel gives it the floor; a click on nothing gives it back.
      Buttons inside a panel keep their own meaning. */
   document.addEventListener('click', (e) => {
+    if (swallowClick) { swallowClick = false; e.preventDefault(); e.stopPropagation(); return; }
     const target = e.target instanceof Element ? e.target : null;
     if (!target || target.closest('button, a')) return;
     /* The orb is a thing in the room, not the background behind it: turning it
@@ -2164,43 +2300,172 @@ function boot() {
 
   /* The swarm can be turned by hand. It is the one thing on the desk that is
      an object rather than a readout, and a shell of points only reads as a
-     sphere once you have moved it yourself. */
+     sphere once you have moved it yourself. A short tap on that same surface
+     talks, in every mode: it unlocks audio and toggles listen. Anything that
+     moves or is held is still a turn, and does not talk. */
+  const TAP_MAX_MS = 350;
+  const TAP_MAX_MOVE_PX = 10;
+  const TAP_DEBOUNCE_MS = 400;
+  let lastOrbTap = 0;
   if (canvas && window.JarvisSwarm) {
     let dragging = null;
     canvas.addEventListener('pointerdown', (e) => {
-      dragging = { id: e.pointerId, x: e.clientX, y: e.clientY };
-      canvas.setPointerCapture(e.pointerId);
+      if (e.isPrimary === false || (e.button != null && e.button !== 0)) return;
+      dragging = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        t0: performance.now(),
+        moved: 0,
+        dx: 0,
+        dy: 0,
+      };
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* already captured, or gone */ }
       canvas.classList.add('is-turning');
     });
     canvas.addEventListener('pointermove', (e) => {
       if (!dragging || e.pointerId !== dragging.id) return;
-      JarvisSwarm.drag(e.clientX - dragging.x, e.clientY - dragging.y);
+      const dx = e.clientX - dragging.x;
+      const dy = e.clientY - dragging.y;
+      dragging.moved += Math.hypot(dx, dy);
+      dragging.dx += dx;
+      dragging.dy += dy;
       dragging.x = e.clientX;
       dragging.y = e.clientY;
+      JarvisSwarm.drag(dx, dy);
     });
     const letGo = (e) => {
       if (!dragging || e.pointerId !== dragging.id) return;
+      const g = dragging;
       dragging = null;
       canvas.classList.remove('is-turning');
+      /* Capture can be taken back by the browser without a pointerup. That is
+         not a tap, and it must not leave the shell in the turning state. */
+      if (e.type === 'pointercancel' || e.type === 'lostpointercapture') return;
+      g.moved += Math.hypot(e.clientX - g.x, e.clientY - g.y);
+      const nowTap = performance.now();
+      if (nowTap - g.t0 > TAP_MAX_MS || g.moved >= TAP_MAX_MOVE_PX) return;
+      if (nowTap - lastOrbTap < TAP_DEBOUNCE_MS) return;
+      lastOrbTap = nowTap;
+      /* The pixels inside the tap slop already turned the shell. Put them back
+         so a tap talks without leaving a nudge. */
+      if (g.dx || g.dy) JarvisSwarm.drag(-g.dx, -g.dy);
+      const link = window.JarvisCoreLink;
+      if (!link || typeof link.toggleListen !== 'function') {
+        setStateNotice('Brain offline');
+        return;
+      }
+      if (typeof link.resumeAudio === 'function') link.resumeAudio();
+      link.toggleListen();
     };
     canvas.addEventListener('pointerup', letGo);
     canvas.addEventListener('pointercancel', letGo);
+    canvas.addEventListener('lostpointercapture', letGo);
   }
+
+  /* A horizontal swipe on a panel walks the carousel. Text selection would
+     take the gesture, which is why the panels do not select. */
+  let panelSwipe = null;
+  let swallowClick = false;
+  document.addEventListener('pointerdown', (e) => {
+    if (!window.JarvisStage || !JarvisStage.enabled()) return;
+    if (e.isPrimary === false) return;
+    const t = e.target instanceof Element ? e.target : null;
+    if (!t || t.closest('button, a, input, textarea') || !t.closest('.panel[data-panel]')) return;
+    panelSwipe = { id: e.pointerId, x: e.clientX, y: e.clientY, t0: performance.now() };
+  }, { passive: true });
+  document.addEventListener('pointerup', (e) => {
+    if (!panelSwipe || e.pointerId !== panelSwipe.id) return;
+    const g = panelSwipe;
+    panelSwipe = null;
+    const dx = e.clientX - g.x;
+    const dy = e.clientY - g.y;
+    if (performance.now() - g.t0 > 700) return;
+    if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    swallowClick = true;
+    stageStep(dx < 0 ? 1 : -1);
+  }, { passive: true });
+  document.addEventListener('pointercancel', () => { panelSwipe = null; }, { passive: true });
 
   const stepPrev = document.getElementById('stage-prev');
   const stepNext = document.getElementById('stage-next');
+  const stepBack = document.getElementById('stage-back');
   if (stepPrev) stepPrev.addEventListener('click', () => stageStep(-1));
   if (stepNext) stepNext.addEventListener('click', () => stageStep(1));
+  if (stepBack) stepBack.addEventListener('click', () => unfocusPanel({ user: true }));
 
   if (demoBriefing) runBriefingDemo();
 
   /* Start paint loop first so orb boot frames are visible */
-  if (animate) {
+  sizeOrb();
+  measureWave(document.getElementById('status-wave'));
+  if (animate && TABLET) {
+    const t0 = performance.now();
+    let last = -Infinity;
+    let pending = 0; /* rAF id or timeout id, whichever is armed */
+    let pendingIsTimer = false;
+    const cancel = () => {
+      if (!pending) return;
+      if (pendingIsTimer) clearTimeout(pending); else cancelAnimationFrame(pending);
+      pending = 0;
+    };
+    let lastFrameAt = performance.now();
+    /* No test of document.hidden here: the browser already holds rAF back on a
+       page that is really hidden, and an Android WebView (Fully Kiosk) can call
+       a page on screen hidden, or never send the visibilitychange that would
+       start the loop again. A loop that stops itself on that word stops the
+       stage with it, and the briefing carousel never turns. */
+    const schedule = () => {
+      cancel();
+      const now = performance.now();
+      if (tabletIsIdle(now)) {
+        /* Idle: do not wake the GPU on every vsync just to skip it. */
+        pendingIsTimer = true;
+        pending = setTimeout(() => {
+          pendingIsTimer = false;
+          pending = requestAnimationFrame(frame);
+        }, Math.max(0, TABLET_IDLE_MS - (now - last)));
+      } else {
+        pendingIsTimer = false;
+        pending = requestAnimationFrame(frame);
+      }
+    };
+    function frame(now) {
+      pending = 0;
+      lastFrameAt = performance.now();
+      const gap = tabletIsIdle(now) ? TABLET_IDLE_MS : TABLET_ACTIVE_MS;
+      /* A little slack so a 60 Hz display lands on every second vsync. */
+      if (now - last >= gap - 4) {
+        last = now;
+        paintFrame((now - t0) / 1000);
+      }
+      schedule();
+    }
+    wakePaint = schedule;
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) { markActivity(); schedule(); }
+    });
+    /* Watchdog: a frame that was asked for and never came (a WebView that
+       dropped it) is asked for again rather than ending the loop. */
+    setInterval(() => {
+      if (performance.now() - lastFrameAt > 1500) schedule();
+    }, 1000);
+    watchTabletActivity();
+    updateClock(new Date());
+    setInterval(() => updateClock(new Date()), 1000);
+    schedule();
+  } else if (animate) {
     let t0 = performance.now();
+    let clockMinute = -1;
     function frame(now) {
       const t = (now - t0) / 1000;
       paintFrame(t);
-      if (now % 2000 < 20) updateClock(new Date());
+      const d = new Date();
+      const minute = d.getHours() * 60 + d.getMinutes();
+      if (minute !== clockMinute) {
+        clockMinute = minute;
+        updateClock(d);
+      }
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
@@ -2220,9 +2485,15 @@ function boot() {
   }
 }
 
+let resizeTimer = 0;
 window.addEventListener('resize', () => {
-  const t = animate ? (performance.now() / 1000) % 1000 : freezeT;
-  paintFrame(t);
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    waveBox.w = 0;
+    sizeOrb();
+    const t = animate ? (performance.now() / 1000) % 1000 : freezeT;
+    paintFrame(t);
+  }, 80);
 });
 
 if (document.readyState === 'loading') {
@@ -2234,8 +2505,9 @@ if (document.readyState === 'loading') {
 window.JarvisV2 = {
   applyVoicePreset, paintFrame, freezeT, animate, applyUsage, usageView,
   Panels, focusPanel, unfocusPanel, runBootSequence, orbBoot,
-  setLiveAudioLevel, noteDeskSlots,
+  setLiveAudioLevel, noteDeskSlots, setStateNotice, paintStateCopy,
   hue: () => HUE,
+  tablet: TABLET,
   /* aliases used by live-bridge */
   applyVoicePreset,
   focusPanel,

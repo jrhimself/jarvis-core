@@ -15,6 +15,58 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.7.0] - 2026-12-11
+
+Most of this release has been running on a wall display for some weeks, as a build of its own
+beside `main`. It lands here in one piece so that what is released and what is running are the
+same thing again.
+
+### Added
+
+- **A tablet mode for a low-end wall tablet.** `?mode=tablet` in the address, or a kiosk browser
+  that names itself as one, draws the same desk on a budget such a screen can carry: thirty frames
+  a second and eight when nothing has happened for ten seconds, nothing drawn while the page is
+  hidden, a swarm of 250 points instead of 900, no backdrop blur and no animation that never ends.
+  Type is larger there, to be read from across a room, and the buttons a finger has to find are at
+  least 48 px. The mode is never remembered, so a laptop on the same address is not locked into it,
+  and every other screen is unchanged.
+- **A swipe turns the carousel**, and a panel that has the floor shows a Back button.
+
+### Security
+
+- **The HUD websocket refuses a browser whose `Origin` is not this server.** Same-origin is
+  allowed, including the public host a reverse proxy names in `X-Forwarded-Host` or `Forwarded`
+  (and `X-Forwarded-Proto` when the public scheme is not the socket's). Further origins can be
+  listed in `JARVIS_WS_ALLOWED_ORIGINS`. A client that sends no Origin, such as a local script, is
+  still accepted when `JARVIS_WS_TOKEN` is unset. When that token is set, every connection has to
+  present it before any panel data is sent: the HUD reads it from `/api/config` and sends it as
+  the first frame, and a script may send that frame or a `token` query parameter.
+
+### Changed
+
+- **A panel with nothing to show says so.** The sparklines no longer draw invented noise and the
+  disk bar no longer breathes: without a sample the footer reads "no data". An empty panel says
+  "Waiting for Jarvis core"; one that is showing what it last heard is dimmed and says when that
+  was. Offline, the brain pill and the state line say so, and the command field stays where it is
+  and says the command was not sent instead of reloading the page.
+- **The link to the brain comes back more gently.** Retries are spread out rather than in step, and
+  a socket that stays open but silent is closed and opened again.
+- **A microphone that fails leaves the orb on standby** with the reason on the state line, and only
+  a refusal counts as blocked: a later tap asks again.
+- **Each coding agent's own name in the panel.** A row reads call sign, then the session's title,
+  then its repository; the selected one shows the title in its details too. The title comes from
+  the pack (`title` on an agent) and is shown, never spoken.
+- **Agents never pass behind the orb.** They sit on the two sides of the orbit, where it runs
+  beside the orb instead of behind or across it, and moving from one side to the other goes round
+  the front. A crowded side staggers its names; on a phone they stay dots. The activity labels on
+  the orbit are gone: each agent says what it is doing under its own name.
+
+### Fixed
+
+- **"+N more" counts only what the list can show.** The list now scrolls, "+N more" counts the
+  rows below it and scrolls to them, and sessions folded away as quiet are listed last, dimmed,
+  and counted in the header ("1 folded") instead of being counted where they could not be found.
+
 ## [2.6.1] - 2026-12-11
 
 ### Fixed
