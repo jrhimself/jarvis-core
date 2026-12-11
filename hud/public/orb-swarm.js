@@ -10,7 +10,13 @@
    Colour stays the desk's: the state hue arrives eased in `env.hue`, every
    point sits on it, and activity moves a point up a ramp of that same hue
    towards white. So the swarm turns violet while listening and amber while
-   thinking along with the rest of the screen. */
+   thinking along with the rest of the screen.
+
+   Where the cloud sits is the caller's to say: `env.centre` and `env.radius`
+   put it anywhere on a canvas of any shape, and the canvas rectangle is read
+   for nothing but their defaults. That matters most on boot. A swarm that
+   gathers out of the edges of its canvas shows the canvas, so the arrival is
+   laid out round the cloud instead, and comes out of a haze. */
 
 const SWARM_N = 900;
 /* The design's world radius. Point sizes below are in the same units, so what
@@ -29,13 +35,25 @@ const SWARM_IDLE_SPIN = 0.17;
 /* A thought breaking into speech throws the shell outwards for this long. */
 const SWARM_BURST_S = 1.4;
 
-/* The boot arrival. `FROM` is the half-width of the square ring the points come
-   in from, in shell radii: a square canvas reaches 1.43 of them to its edge, so
-   this starts them off the frame and they fly into it rather than appear on it.
+/* The boot arrival. `FROM` is the radius of the ring the points come in from,
+   in shell radii as the screen shows them: the haze below ends at 1.38 of
+   them, so a point sets off unseen and flies into the light rather than
+   appearing in it.
    `STAGGER` is the share of the boot the cascade spans -- the arrival is not one
-   move but a near face landing while the far side is still travelling. */
+   move but a near face landing while the far side is still travelling.
+   `SWIRL` is how far round the centre a point is carried on its way in, in
+   radians: enough that the paths curve, not enough that the swarm seems to
+   spin up. */
 const SWARM_BOOT_FROM = 1.5;
 const SWARM_BOOT_STAGGER = 0.72;
+const SWARM_BOOT_SWIRL = 0.9;
+
+/* The haze an arriving point comes out of, in cloud radii from the centre:
+   unseen at `OUT` and beyond, at full light by `IN`. `OUT` stays inside the
+   1.1 where the atmosphere ends, so the arrival is never wider than the glow
+   it happens in and no canvas that holds the glow can cut it. */
+const SWARM_HAZE_OUT = 1.08;
+const SWARM_HAZE_IN = 0.8;
 
 /* Three brightnesses of resting point. Saturation and lightness are the
    design's; the hue comes from the voice state at draw time. */
@@ -96,20 +114,25 @@ const SWARM_POINTS = (() => {
   }
 
   /* A third pass: where a point comes in from on boot. Starts are spread over a
-     square ring outside the canvas, not over a sphere, so the swarm gathers out
-     of the frame's own corners and edges rather than shrinking inwards from
-     everywhere at once. The ring is the frame of this canvas and no wider --
-     the desk's panels are beside it, and the arrival must not reach over them. */
+     ring round the cloud, facing the camera, and are not tied to where each
+     point will land: the flights cross, so the swarm gathers rather than
+     shrinking inwards from everywhere at once. A ring, because any other shape
+     can be seen -- points that set off from the edges of a square draw the
+     square. It is wider than the cloud's glow, but a point is unseen until it
+     is inside the haze, so the arrival still does not reach over the desk's
+     panels beside it. */
   for (const p of pts) {
-    const side = Math.floor(rnd() * 4);
-    const u = rnd() * 2 - 1;
-    /* Pushed towards the ends of its edge, which are the corners. */
-    const along = Math.sign(u) * Math.pow(Math.abs(u), 0.6);
-    const half = SWARM_BOOT_FROM * (1 + rnd() * 0.45);
+    const phi = rnd() * Math.PI * 2;
+    const ring = SWARM_BOOT_FROM * (1 + rnd() * 0.45);
+    const z = (rnd() - 0.5) * 1.2;
+    /* Undoes the perspective the start will be drawn with, so that depth moves
+       a start towards the camera or away and never off the ring. */
+    const flat = (SWARM_CAMERA - z) / SWARM_CAMERA;
     p.bs = {
-      x: side === 0 ? half : side === 1 ? -half : along * half,
-      y: side === 2 ? half : side === 3 ? -half : along * half,
-      z: (rnd() - 0.5) * 1.2,
+      x: Math.cos(phi) * ring * flat,
+      y: Math.sin(phi) * ring * flat,
+      z,
+      swirl: SWARM_BOOT_SWIRL * (0.6 + rnd() * 0.8),
     };
   }
 
@@ -237,14 +260,17 @@ function drawSwarmOrb(ctx, W, H, t, env) {
     (0.55 + 0.25 * Math.sin(t * 2.1) + 0.2 * Math.sin(t * 5.3 + 1)) * lv.listening;
   const spread = burst * 1.6 + Math.max(0, envSpeak - 0.55) * 1.4;
 
-  const cx = W / 2;
-  const cy = H / 2;
-  const Rpx = (Math.min(W, H) / 2) * 0.9;
+  /* A caller with a wide canvas, or one that is taller below the cloud than
+     above it, says where the cloud is. Without that it fills a square one. */
+  const cx = env.centre ? env.centre.x : W / 2;
+  const cy = env.centre ? env.centre.y : H / 2;
+  const Rpx = env.radius ?? (Math.min(W, H) / 2) * 0.9;
   const reveal = Math.max(0, Math.min(1, env.boot ?? 1));
   /* A burst throws points to nearly twice the shell radius, which runs off a
      square canvas and reads as the cloud being cut to a box. The camera pulls
      back instead, by exactly as much as the cloud has grown. */
-  const unit = (Rpx * 0.78) / (1 + spread * 0.45);
+  const pull = 1 + spread * 0.45;
+  const unit = (Rpx * 0.78) / pull;
   const colours = swarmColours(ctx, hue);
 
   ctx.clearRect(0, 0, W, H);
@@ -296,7 +322,7 @@ function drawSwarmOrb(ctx, W, H, t, env) {
       Math.pow(0.5 + 0.5 * Math.sin(p.theta * 3 + dir.y * 5 - t * 3.2), 4) *
       (0.6 + 0.4 * Math.sin(t * 7 + p.ph));
 
-    /* On boot a point flies in from its own place on the frame, the near face
+    /* On boot a point flies in from its own place on the ring, the near face
        first. Eased, so it crosses the distance and then settles rather than
        stopping dead on arrival. */
     let travelled = 1;
@@ -323,13 +349,6 @@ function drawSwarmOrb(ctx, W, H, t, env) {
     let y = (swarmTmp.y * r + p.sc.y * out) / SWARM_R;
     let z = (swarmTmp.z * r + p.sc.z * out) / SWARM_R;
 
-    if (travelled < 1) {
-      const back = 1 - travelled;
-      x += (p.bs.x - x) * back;
-      y += (p.bs.y - y) * back;
-      z += (p.bs.z - z) * back;
-    }
-
     /* Spin about y, then the thinking roll about z, then the fixed tilt. */
     const rx = x * cs + z * ss;
     z = z * cs - x * ss;
@@ -338,6 +357,26 @@ function drawSwarmOrb(ctx, W, H, t, env) {
     const ry = y * ct - z * st;
     z = y * st + z * ct;
     y = ry;
+
+    /* The flight is laid out as the camera sees it, after the turn rather than
+       before it: the ring is then a ring on the screen, however far a hand has
+       turned the cloud. */
+    if (travelled < 1) {
+      const back = 1 - travelled;
+      /* `pull` gives the ring back what the camera's pull-back took, so it
+         stays outside the haze whatever the cloud is doing. */
+      x += (p.bs.x * pull - x) * back;
+      y += (p.bs.y * pull - y) * back;
+      z += (p.bs.z - z) * back;
+      /* Carried round the centre by as much as is left of the journey: the
+         path curves in and has straightened out by the time it lands. */
+      const a = p.bs.swirl * back;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const qx = x * ca - y * sa;
+      y = x * sa + y * ca;
+      x = qx;
+    }
 
     const persp = SWARM_CAMERA / (SWARM_CAMERA - z);
     const sx = cx + x * unit * persp;
@@ -353,27 +392,43 @@ function drawSwarmOrb(ctx, W, H, t, env) {
     /* Depth reads as brightness, which additive compositing gives for free. An
        active point keeps most of its light, so a wave shows through the body. */
     const dz = Math.max(0, Math.min(1, (z + 1) / 2));
+    /* Sized before it is lit, because the haze has to know how far a point's
+       light reaches. */
+    const rad = Math.max(
+      0.4,
+      (SWARM_TIERS[p.tier].size / SWARM_R) * unit * persp * (1 + w * 0.5),
+    );
+    const haloed = p.tier === 2 || w > 0.55;
+
     /* Whatever the camera does, a settled point near the edge of the frame fades
        out rather than meeting the canvas border, so the cloud never has a
-       corner. An arriving one is the opposite: the corners are where it comes
-       from, so it is kept at full light and simply clipped by the canvas. */
+       corner. An arriving one must not have one either, and it comes from
+       further out, so it is lit by where it is: unseen until all of it, halo
+       included, is inside the haze. The cloud in flight is then round, and
+       nothing is left for the canvas to clip. The light hands over to the
+       settled fade as the point lands, or the last step of the flight would be
+       a jump in brightness. */
     const edge = Math.hypot(sx - cx, sy - cy) / Rpx;
     let fade = 1;
     if (travelled >= 1) {
       if (edge > 1.06) continue;
       if (edge > 0.88) fade = 1 - (edge - 0.88) / 0.18;
-    } else if (sx < 0 || sx > W || sy < 0 || sy > H) {
-      continue;
+    } else {
+      const reach = (haloed ? rad * 3.4 : rad) / Rpx;
+      const u = Math.max(
+        0,
+        Math.min(1, (SWARM_HAZE_OUT - reach - edge) / (SWARM_HAZE_OUT - SWARM_HAZE_IN)),
+      );
+      const lit = u * u * (3 - 2 * u);
+      const rest = edge > 0.88 ? Math.max(0, 1 - (edge - 0.88) / 0.18) : 1;
+      fade = lit + (rest - lit) * Math.pow(travelled, 6);
+      if (fade <= 0) continue;
     }
     const alpha = fade * (active ? 0.6 + 0.4 * dz : 0.3 + 0.7 * dz);
     const step = active ? Math.min(SWARM_K - 1, k) : -1;
     ctx.globalAlpha = alpha;
     ctx.fillStyle = active ? colours.steps[step] : colours.tiers[p.tier];
 
-    const rad = Math.max(
-      0.4,
-      (SWARM_TIERS[p.tier].size / SWARM_R) * unit * persp * (1 + w * 0.5),
-    );
     ctx.beginPath();
     ctx.arc(sx, sy, rad, 0, 7);
     ctx.fill();
@@ -381,7 +436,7 @@ function drawSwarmOrb(ctx, W, H, t, env) {
     /* One soft halo on the brightest points and on anything riding a wave:
        cheaper than a blur, and it is what makes the shell glow rather than
        speckle. */
-    if (p.tier === 2 || w > 0.55) {
+    if (haloed) {
       const k2 = rad * 3.4;
       ctx.globalAlpha = alpha * (0.3 + w * 0.3);
       ctx.fillStyle = active ? colours.stepGlow[step] : colours.tierGlow[p.tier];

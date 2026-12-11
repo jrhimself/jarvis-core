@@ -15,6 +15,19 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.6.1] - 2026-12-11
+
+### Fixed
+
+- **The swarm no longer arrives inside a square.** At start-up its points flew in from a square
+  ring outside the canvas, at full brightness, and were cut off at the canvas edge: for two seconds
+  the outline of the box the orb is drawn in was visible. They now set off from a round ring and
+  come out of a haze, lit by where they are, so the arrival is round and nothing reaches the edge
+  of the canvas. The swarm at rest is unchanged, pixel for pixel.
+- **The swarm can be told where it sits.** `drawSwarmOrb` takes an optional centre and radius, so
+  a canvas of any shape can hold it; without them it fills a square one as before. Nothing uses
+  this yet.
+
 ## [2.6.0] - 2026-12-10
 
 ### Added
