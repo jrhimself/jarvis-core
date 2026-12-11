@@ -1498,7 +1498,8 @@
       const q = rc(y);
       if (q.r - q.l < 1) return;
       const c = y.querySelector('.ag-you-cap');
-      const cq = c ? rc(c) : q;
+      /* A caption that is not shown (the wall tablet's) has no box to keep clear. */
+      const cq = c && c.getClientRects().length ? rc(c) : q;
       bay.push({ l: Math.min(q.l, cq.l) - 6, t: Math.min(q.t, cq.t), r: Math.max(q.r, cq.r) + 6, b: q.b + 8 });
     });
     const cs = rc(ui.label);
@@ -1564,15 +1565,45 @@
       }
       let x = e.x;
       if (!e.bay) {
-        const s = e.x >= g.cx ? 1 : -1;
-        const jog = e.foot + 14;
         const others = texts.concat(orbs).filter((q) => q.id !== e.id);
-        x = clearX(e.x, s, jog, level, level === gy ? others.concat(bay) : others);
-        x = past(x, x >= at ? 1 : -1);
-        if (Math.abs(x - e.x) > 3) {
-          paths.push({ d: route([F, [e.x, jog], [x, jog], [x, level], [into(x), level]], 9), live: e.busy });
+        const rects = level === gy ? others.concat(bay) : others;
+        /* The lead steps sideways before it drops, and the step itself must
+           pass under nothing: a dot beside a session with a caption (on the
+           wall tablet the ring is dots round the selected one) would otherwise
+           step straight through that caption. So the step rises above what it
+           would cross while there is room under the session, and failing that
+           it goes the other way round. */
+        const beyond = (v) => past(v, v >= at ? 1 : -1);
+        const aside = (s) => {
+          let jog = e.foot + 14;
+          let to = beyond(clearX(e.x, s, jog, level, rects));
+          for (let i = 0; i < 4; i++) {
+            if (Math.abs(to - e.x) <= 3) return { x: e.x, jog: null };
+            const lo = Math.min(e.x, to);
+            const hi = Math.max(e.x, to);
+            const hit = rects.filter((q) => hi > q.l - 4 && lo < q.r + 4 && jog > q.t - 4 && jog < q.b + 4);
+            if (!hit.length) return { x: to, jog };
+            jog = Math.min.apply(null, hit.map((q) => q.t)) - 6;
+            if (jog < e.foot + 2) return null;
+            to = beyond(clearX(to, s, jog, level, rects));
+          }
+          return null;
+        };
+        const s = e.x >= g.cx ? 1 : -1;
+        const way = aside(s) || aside(-s);
+        if (way && way.jog !== null) {
+          paths.push({ d: route([F, [e.x, way.jog], [way.x, way.jog], [way.x, level], [into(way.x), level]], 9), live: e.busy });
           nodes.push({ p: F, src: e.busy });
           return;
+        }
+        if (!way) {
+          const jog = e.foot + 14;
+          x = beyond(clearX(e.x, s, jog, level, rects));
+          if (Math.abs(x - e.x) > 3) {
+            paths.push({ d: route([F, [e.x, jog], [x, jog], [x, level], [into(x), level]], 9), live: e.busy });
+            nodes.push({ p: F, src: e.busy });
+            return;
+          }
         }
         x = e.x;
       }
@@ -1607,6 +1638,10 @@
       }
       return x;
     };
+    /* Whether a lead can come down at x without running through a caption. Where the ring fills the
+       column (the wall tablet) the caption of a session at its tip reaches the column's edge, and
+       the way down on that side is shut: the lead then goes round the other side. */
+    const lane = (x) => !texts.some((q) => x > q.l - 4 && x < q.r + 4 && level > q.t - 3 && g.cy < q.b + 3);
     const round = (e, s, x, joins) => {
       const pts = sweep(e, x, s);
       const f = (p) => f1(p[0]) + ' ' + f1(p[1]);
@@ -1660,21 +1695,33 @@
           nodes.push({ p: pts[0], src: e.busy });
           return;
         }
-        const s = way(e);
-        let xd = clearX(at + s * (cw / 2 + 22), s, g.cy, level, level === gy ? texts.concat(bay) : texts);
-        xd = past(xd, s);
-        const pts = rim(e, s, xd);
-        const end = pts[pts.length - 1];
+        const down = (s) => past(clearX(at + s * (cw / 2 + 22), s, g.cy, level, level === gy ? texts.concat(bay) : texts), s);
+        /* A narrow platform ends before the way down does. The lead then
+           leaves the rim at its tip and steps out along the rail, clear of
+           whoever stands beside the state line. */
+        const plan = (s) => {
+          const xd = down(s);
+          const pts = rim(e, s, xd);
+          const end = pts[pts.length - 1];
+          const tail = level !== rail && Math.abs(xd - end[0]) > 3
+            ? [end, [end[0], rail], [xd, rail], [xd, level], [into(xd), level]]
+            : [end, [end[0], level], [into(end[0]), level]];
+          return { s, xd, pts, tail };
+        };
+        /* Off the rim the lead is a line like any other, and the caption of a
+           session standing at the tip hangs right where it would drop: then it
+           goes round the other tip, if that way is open. */
+        const open = (p) => lane(p.xd) && !p.tail.some((q, i) => i > 0 && texts.some((r) => {
+          const o = p.tail[i - 1];
+          return Math.max(o[0], q[0]) > r.l - 4 && Math.min(o[0], q[0]) < r.r + 4 && Math.max(o[1], q[1]) > r.t - 3 && Math.min(o[1], q[1]) < r.b + 3;
+        }));
+        let p = plan(way(e));
+        if (!open(p)) { const other = plan(-p.s); if (open(other)) p = other; }
+        const { s, pts, tail } = p;
         nodes.push({ p: pts[0], src: e.busy });
         if (came[s]) { came[s].live = came[s].live || e.busy; return; }
         let run = 0;
         for (let i = 1; i < pts.length; i++) run += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-        /* A narrow platform ends before the way down does. The lead then
-           leaves the rim at its tip and steps out along the rail, clear of
-           whoever stands beside the state line. */
-        const tail = level !== rail && Math.abs(xd - end[0]) > 3
-          ? [end, [end[0], rail], [xd, rail], [xd, level], [into(xd), level]]
-          : [end, [end[0], level], [into(end[0]), level]];
         came[s] = { d: 'M' + pts.map(f).join('L') + route(tail, 9, true), live: e.busy, rim: run };
         paths.push(came[s]);
       });
@@ -1685,8 +1732,10 @@
       backs.forEach((e, i) => { round(e, own(e), xs[i]); });
     } else if (backs.length === 2) {
       /* Both at the back: they share one way down, and the name hangs at its end. */
-      const s = own(backs[0]) || own(backs[1]) || 1;
-      const x = s > 0 ? Math.max(wayDown(backs[0], s), wayDown(backs[1], s)) : Math.min(wayDown(backs[0], s), wayDown(backs[1], s));
+      const both = (s) => (s > 0 ? Math.max(wayDown(backs[0], s), wayDown(backs[1], s)) : Math.min(wayDown(backs[0], s), wayDown(backs[1], s)));
+      let s = own(backs[0]) || own(backs[1]) || 1;
+      let x = both(s);
+      if (!lane(x) && lane(both(-s))) { s = -s; x = both(s); }
       at = x - s * (cw / 2 + 22);
       const far = Math.abs(backs[0].x - x) >= Math.abs(backs[1].x - x) ? 0 : 1;
       round(backs[far], s, x);
@@ -1695,8 +1744,10 @@
       ends.forEach((e) => {
         if (!e.back) { plug(e); return; }
         const other = ends[0] === e ? ends[1] : ends[0];
-        const s = own(e) || (other.x >= g.cx ? 1 : -1);
-        round(e, s, wayDown(e, s));
+        let s = own(e) || (other.x >= g.cx ? 1 : -1);
+        let x = wayDown(e, s);
+        if (!lane(x) && lane(wayDown(e, -s))) { s = -s; x = wayDown(e, s); }
+        round(e, s, x);
       });
     }
 

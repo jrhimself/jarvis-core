@@ -490,8 +490,16 @@ html.tablet .ag-panel {
 html.tablet .ag-panel::before { content: none; }
 html.tablet .ag-panel::after { opacity: 1; }
 html.tablet.ag-wait .ag-panel { box-shadow: inset 0 0 0 1px hsla(22, 100%, 60%, 0.7), 0 2px 8px rgba(0, 0, 0, 0.35); }
-html.tablet :is(.ag-orbit *, .ag-tok, .ag-tok *, .ag-tok *::before, .ag-trace *, #orb, .pill.ag-pill.wait .dot, .ag-in),
+html.tablet :is(.ag-orbit *, .ag-tok, .ag-tok *, .ag-trace *, #orb, .pill.ag-pill.wait .dot, .ag-in),
 html.tablet.ag-wait .side-beam { animation: none !important; }
+/* A pseudo-element cannot stand inside :is(), so the reticle is stilled on its own. */
+html.tablet .ag-tok .ag-orb::before { animation: none !important; }
+/* Beside the state line there is room for a name, not for a name and what it waits for: the colour
+   says which of the two it is, and the panel says the rest. */
+html.tablet :is(.ag-you, .ag-toks) > .ag-tok:is(.wait, .done) em { display: none; }
+/* And no "for you" over them: at the tablet's size it reaches the edge of the column, where the
+   lead of an overlap comes down, and the colour and the panel already say whose turn it is. */
+html.tablet .ag-you-cap { display: none; }
 html.tablet .ag-grid { grid-template-columns: minmax(0, 1fr); }
 html.tablet .ag-row { height: 48px; }
 html.tablet .ag-more { height: 48px; }
@@ -507,7 +515,7 @@ html.tablet .ag-gutter { height: 56px; }
 html.tablet .ag-toks > .ag-tok.dot::after { content: ""; position: absolute; inset: -18px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ag-orbit *, .ag-trace *, .ag-tok, .ag-tok *, .ag-tok *::before, .ag-panel *, .ag-panel *::before, .ag-words, .ag-say, .ag-in,
+  .ag-orbit *, .ag-trace *, .ag-tok, .ag-tok *, .ag-tok .ag-orb::before, .ag-panel *, .ag-panel *::before, .ag-words, .ag-say, .ag-in,
   .ag-orbit, .ag-scan, .ag-toks, .ag-trace, .ag-lap-chip, .ag-centre, #orb, .pill.ag-pill.wait .dot, html.ag-wait .side-beam {
     animation: none !important; transition: none !important;
   }
@@ -516,6 +524,8 @@ html.tablet .ag-toks > .ag-tok.dot::after { content: ""; position: absolute; ins
 /* A page that is not animating (a frozen frame for a screenshot) is laid out
    once per change: nothing may still be easing when it is drawn, and nothing
    turns or blinks in it either. */
-html[data-live="0"] :is(.ag-orbit *, .ag-tok, .ag-tok *, .ag-tok *::before, .ag-trace *, #orb, .pill.ag-pill.wait .dot, .ag-in),
+html[data-live="0"] :is(.ag-orbit *, .ag-tok, .ag-tok *, .ag-trace *, #orb, .pill.ag-pill.wait .dot, .ag-in),
+html[data-live="0"] .ag-tok .ag-orb::before,
 html[data-live="0"].ag-wait .side-beam { animation: none !important; }
-html[data-live="0"] :is(.ag-words, .ag-body, .ag-say, .ag-panel, .ag-fold::before, .ag-orbit, .ag-scan, .ag-toks, .ag-trace, .ag-lap-chip, .ag-centre) { transition: none !important; }
+html[data-live="0"] :is(.ag-words, .ag-body, .ag-say, .ag-panel, .ag-orbit, .ag-scan, .ag-toks, .ag-trace, .ag-lap-chip, .ag-centre),
+html[data-live="0"] .ag-fold::before { transition: none !important; }
