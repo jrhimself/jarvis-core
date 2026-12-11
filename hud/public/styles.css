@@ -31,7 +31,36 @@ html[data-voice="speaking"] { --hue: 145; }
   --panel-border-hot: hsla(var(--hue), 100%, 75%, 0.55);
   --font: "Segoe UI", "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --mono: "SF Mono", "Cascadia Code", "Consolas", "Menlo", monospace;
+
+  /* The type scale: six roles, in rem, and nothing else. 10 / 11 / 13 / 16 / 22 / 40 px at the
+     desk size. Every piece of text carries one of them; --caps is the spacing of the label role. */
+  --t-label: 0.625rem;
+  --t-meta: 0.6875rem;
+  --t-body: 0.8125rem;
+  --t-title: 1rem;
+  --t-figure: 1.375rem;
+  --t-hero: 2.5rem;
+  --caps: 0.18em;
+
+  /* Ink and hairlines, three strengths of each, and the two halves of a panel's glass. */
+  --ink: var(--text);
+  --ink-2: hsla(var(--hue), 50%, 86%, 0.76);
+  --ink-3: hsla(var(--hue), 40%, 76%, 0.5);
+  --hair: hsla(var(--hue), 90%, 70%, 0.13);
+  --hair-2: hsla(var(--hue), 95%, 72%, 0.3);
+  --hair-hot: hsla(var(--hue), 100%, 80%, 0.8);
+  --glass-top: hsla(calc(var(--hue) + 8), 58%, 13%, 0.74);
+  --glass-bot: hsla(calc(var(--hue) + 12), 60%, 6%, 0.82);
+  --done: hsl(150, 78%, 62%);
+  --lap: #ff5f8a;
+
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
 }
+
+/* The one knob. The root size moves the whole desk between a monitor and a wall display, because
+   every size above is in rem. */
+html { font-size: 16px; }
+html[data-type="wall"] { font-size: 18px; }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
