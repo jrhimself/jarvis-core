@@ -15,6 +15,35 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.10.0] - 2026-12-11
+
+The last of three changes that bring the HUD to the design in
+[docs/mockups/2026-12-11-hud-polish](docs/mockups/2026-12-11-hud-polish/index.html): the carousel.
+
+### Changed
+
+- **The carousel shows one panel at the size it is read at.** A panel brought to the centre is laid
+  out at that size instead of being a desk panel scaled up, so its rows and hairlines are as sharp as
+  the rest of the room. Its neighbours stand beside it as summaries, their name and their one figure
+  or line, and fade at their outer edge instead of being cut off by the screen. Only the panel at
+  the centre is lit.
+- **A pager under the panel** names it, says where it stands in the round (4 / 6), shows the round
+  as ticks and carries the two step buttons. The keys that walk the round and the way back stand
+  beside it, and the Back button has moved there from the row at the top.
+- **The sessions are one chip beside the orb in the corner**, saying how many there are, or who is
+  waiting. The ring, the sessions and their links are not drawn while a panel is read. The agents
+  panel stays as its one line above the pager and still opens by itself for a session that starts
+  waiting.
+- **The words of a turn stand between the panel and the pager**, as wide as the panel. The panel
+  ends above the line they can reach, so nothing moves while something is said.
+- **On the wall tablet** the glass is solid, so a neighbour is not read through the panel in front
+  of it, and the step buttons are a finger high.
+
+### Fixed
+
+- At 1280 x 800 the panel at the centre stood under the notice that the brain is away. The deck now
+  starts below the notice while it is shown.
+
 ## [2.9.0] - 2026-12-11
 
 The second of three changes that bring the HUD to the design in
