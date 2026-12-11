@@ -611,23 +611,32 @@ function drawThroughWaveform(ctx, cx, cy, R, coreR, hue, energy, t) {
 
 
 
-/* Mini status waveform under the orb. The box is measured on resize: reading
-   it every frame, after the stage has written style, lays the page out again. */
+/* The voice line under the state word. It is always there: a hairline while nobody speaks, a wave
+   while somebody does, so the line says whether there is a voice and nothing has to appear or make
+   room for it. Thinking is silent and leaves it flat.
+
+   The box is measured on resize: reading it every frame, after the stage has written style, lays
+   the page out again. In the corner the line is not shown and has no box, so it is neither
+   measured nor drawn there; the dock says so in an attribute, which costs no layout to read. */
 const waveBox = { w: 0, h: 0, dpr: 0 };
+const voiceLine = { level: 0, last: null, dock: null };
 function measureWave(canvas) {
   waveBox.w = 0;
   if (!canvas) return;
   waveBox.dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP);
-  waveBox.w = canvas.clientWidth || 100;
-  waveBox.h = canvas.clientHeight || 18;
+  waveBox.w = canvas.clientWidth;
+  waveBox.h = canvas.clientHeight;
 }
 function drawStatusWave(canvas, t) {
   if (!canvas) return;
-  const ctx = canvas.getContext('2d');
+  if (!voiceLine.dock) voiceLine.dock = canvas.closest('.orb-dock');
+  if (voiceLine.dock && voiceLine.dock.getAttribute('data-mini') === '1') return;
   const dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP);
   if (!waveBox.w || waveBox.dpr !== dpr) measureWave(canvas);
-  const w = waveBox.w || 100;
-  const h = waveBox.h || 18;
+  const w = waveBox.w;
+  const h = waveBox.h;
+  if (!w || !h) return;
+  const ctx = canvas.getContext('2d');
   const tw = Math.round(w * dpr), th = Math.round(h * dpr);
   if (canvas.width !== tw || canvas.height !== th) {
     canvas.width = tw;
@@ -636,28 +645,37 @@ function drawStatusWave(canvas, t) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
 
-  const speaking = voiceState === 'speaking';
-  const amp = Math.max(0.15, waveAmp * (speaking ? 1 : 0.55));
-  const mid = h / 2;
-  /* The same hue as the desk. Red reads as a fault, and speaking is not one. */
-  const hue = HUE;
+  /* Speaking follows the amplitude the orb already has, which is the playback level when there is
+     one; 1.65 is that amplitude at full voice. Listening has no level to follow, so it sways. */
+  const want =
+    voiceState === 'speaking' ? Math.min(1, waveAmp / 1.65)
+    : voiceState === 'listening' ? 0.42 + (animate ? 0.2 * Math.sin(t * 2.3) : 0)
+    : 0;
+  const dt = voiceLine.last === null ? 0 : Math.min(0.1, Math.max(0, t - voiceLine.last));
+  voiceLine.last = t;
+  voiceLine.level = animate ? voiceLine.level + (want - voiceLine.level) * (1 - Math.exp(-dt * 14)) : want;
+  const a = voiceLine.level < 0.004 ? 0 : voiceLine.level;
 
+  /* Brightest in the middle and gone at both ends, so the line has no length to read: only whether
+     it is still. One stroke and no shadow, so it costs a tablet less than the glow it replaces. */
+  const ink = `hsla(${Math.round(HUE)},100%,76%,`;
+  const fade = ctx.createLinearGradient(0, 0, w, 0);
+  fade.addColorStop(0, ink + '0)');
+  fade.addColorStop(0.5, ink + (0.34 + 0.6 * Math.min(1, a * 1.6)).toFixed(2) + ')');
+  fade.addColorStop(1, ink + '0)');
+  ctx.strokeStyle = fade;
+  ctx.lineWidth = 1.25;
   ctx.beginPath();
-  for (let x = 0; x < w; x++) {
+  /* On a pixel row rather than between two, so the hairline at rest is one sharp line. */
+  const mid = Math.floor(h / 2) + 0.5;
+  for (let x = 0; x <= w; x += 2) {
     const u = x / w;
-    const y =
-      mid +
-      Math.sin(u * Math.PI * 7 + t * 4.6) * (h * 0.32) * amp +
-      Math.sin(u * Math.PI * 15 + t * 6.2) * (h * 0.12 * amp);
+    const taper = Math.pow(Math.sin(Math.PI * u), 1.4);
+    const y = mid + a * taper * (mid - 2) * (0.62 * Math.sin(u * 21 - t * 9) + 0.38 * Math.sin(u * 37 + t * 13.5));
     if (x === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   }
-  ctx.strokeStyle = `hsla(${hue},100%,72%,0.9)`;
-  ctx.lineWidth = 1.3;
-  ctx.shadowColor = `hsla(${hue},100%,70%,0.45)`;
-  ctx.shadowBlur = TABLET ? 0 : 5;
   ctx.stroke();
-  ctx.shadowBlur = 0;
 }
 
 function drawOrb(ctx, W, H, t) {
@@ -914,7 +932,10 @@ function drawAccentRing(canvas, winKey) {
      tokens get no utilization at all, only the reset from the rate-limit
      event, and a dash told nothing a clock can. */
   const reset = pct == null ? shortReset(winKey, w.resetsAt) : '';
-  ctx.font = `600 ${Math.round(size * (reset ? 0.17 : 0.22))}px ui-sans-serif, system-ui, sans-serif`;
+  /* The figure in a gauge is text like any other: the meta size, or the label size for a reset,
+     at whatever the root size is on this screen. */
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  ctx.font = `600 ${rem * (reset ? 0.625 : 0.6875)}px ui-sans-serif, system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(pct != null ? String(Math.round(pct)) : reset || '—', cx, cy + 0.5);

@@ -338,15 +338,15 @@ html[data-live="0"] .accent-rail span { animation: none; }
   gap: 12px;
 }
 .brand .name {
-  font-size: 13px;
+  font-size: var(--t-body);
   letter-spacing: 0.42em;
   font-weight: 600;
   color: var(--cyan-bright);
   text-shadow: 0 0 18px hsla(var(--hue), 100%, 70%, 0.45);
 }
 .brand .tag {
-  font-size: 10px;
-  letter-spacing: 0.22em;
+  font-size: var(--t-label);
+  letter-spacing: var(--caps);
   color: var(--text-muted);
   text-transform: uppercase;
 }
@@ -356,14 +356,18 @@ html[data-live="0"] .accent-rail span { animation: none; }
   gap: 10px;
   flex-wrap: wrap;
   justify-content: center;
+  /* Said here as well as on the pill: a pill that is a button resets its font and inherits this one. */
+  font: 600 var(--t-label)/1.2 var(--font);
 }
 .pill {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 4px 12px;
-  font-size: 9px;
-  letter-spacing: 0.2em;
+  height: 1.5rem;
+  padding: 0 12px;
+  font: 600 var(--t-label)/1.2 var(--font);
+  letter-spacing: var(--caps);
+  white-space: nowrap;
   text-transform: uppercase;
   color: hsla(var(--hue), 80%, 80%, 0.85);
   background: hsla(var(--hue), 40%, 20%, 0.25);
@@ -387,15 +391,15 @@ html[data-live="0"] .pill .dot { animation: none; }
 
 .clock-block { text-align: right; }
 .clock-block .time {
-  font-size: 22px;
+  font-size: var(--t-figure);
   font-weight: 300;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.02em;
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 .clock-block .date {
-  font-size: 10px;
-  letter-spacing: 0.22em;
+  font-size: var(--t-label);
+  letter-spacing: var(--caps);
   color: var(--text-muted);
   text-transform: uppercase;
   margin-top: 2px;
@@ -466,52 +470,65 @@ html[data-live="0"] .pill .dot { animation: none; }
 }
 #orb.is-turning { cursor: grabbing; }
 
+/* The state line: the word on the orb's axis, the voice line under it, and what the core is doing
+   under that. A grid, so each of the three is centred on its own and none of them moves another. */
 .orb-label {
   position: absolute;
-  bottom: 6%;
+  /* Three rows where there were two: the extra one goes down, so the word keeps its place
+     under the orb instead of climbing into it. */
+  bottom: calc(6% - 0.75rem);
   left: 50%;
+  /* Its own width, not half of what is left of the middle, so a long sub line stays on one line;
+     and never narrower than this, so what stands beside the state line (agents.js measures this
+     box) does not step sideways each time the voice changes the words. */
+  width: max-content;
+  min-width: 12.5rem;
   transform: translateX(-50%);
   text-align: center;
   pointer-events: none;
   z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
+  display: grid;
+  justify-items: center;
+  row-gap: 6px;
 }
-.orb-label .state-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
+/* The word stands alone: its lamp hangs outside the row, and the spacing after the last letter is
+   taken back, so what is centred is the word and nothing beside it. */
+.orb-label .state-row { position: relative; }
 .orb-label .state-dot {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 50%;
   width: 7px;
   height: 7px;
+  margin-top: -4px;
   border-radius: 50%;
   background: hsla(var(--hue), 90%, 70%, 0.85);
   box-shadow: 0 0 10px hsla(var(--hue), 100%, 70%, 0.7);
-  flex-shrink: 0;
 }
 .orb-label .state {
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.28em;
+  margin-right: calc(-1 * var(--caps));
+  font: 600 var(--t-body)/1 var(--mono);
+  letter-spacing: var(--caps);
   color: hsla(var(--hue), 90%, 78%, 0.92);
   text-transform: uppercase;
+  white-space: nowrap;
   text-shadow: 0 0 12px hsla(var(--hue), 100%, 60%, 0.35);
 }
 .orb-label .sub {
-  font-size: 10px;
-  letter-spacing: 0.14em;
+  margin-right: calc(-1 * var(--caps));
+  font-size: var(--t-label);
+  line-height: 1.2;
+  letter-spacing: var(--caps);
   color: var(--text-muted);
   text-transform: uppercase;
+  white-space: nowrap;
 }
+/* The voice line. Always there, so nothing under it moves when a voice starts; what it shows is
+   drawn in app.js: a hairline at rest, a wave with the voice. */
 #status-wave {
-  width: 100px;
-  height: 18px;
-  opacity: 0.35;
-  transition: opacity 0.25s ease;
+  display: block;
+  width: 8.25rem;
+  height: 0.875rem;
 }
 
 /* Soft vignette behind orb */
@@ -574,8 +591,8 @@ html[data-live="0"] .orb-wrap::before { animation: none; }
 }
 .orb-gauges .gauge-label {
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: 7px;
-  letter-spacing: 0.16em;
+  font-size: var(--t-label);
+  letter-spacing: var(--caps);
   color: hsla(var(--hue), 40%, 70%, 0.55);
   line-height: 1;
   user-select: none;
@@ -599,7 +616,7 @@ html[data-live="0"] .orb-wrap::before { animation: none; }
   box-shadow: 0 6px 20px rgba(0,0,0,0.45), 0 0 12px hsla(var(--hue), 100%, 50%, 0.08);
   color: hsla(var(--hue), 30%, 88%, 0.92);
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: 10px;
+  font-size: var(--t-meta);
   line-height: 1.45;
   letter-spacing: 0.02em;
   pointer-events: none;
@@ -610,86 +627,98 @@ html[data-live="0"] .orb-wrap::before { animation: none; }
 .gauge-tip .tip-pct { color: hsla(calc(var(--hue) - 15), 90%, 70%, 0.95); font-weight: 600; }
 .gauge-tip[data-tone="warn"] .tip-pct { color: hsla(22, 100%, 65%, 0.95); }
 .gauge-tip[data-tone="err"] .tip-pct { color: hsla(0, 90%, 68%, 0.95); }
-.gauge-tip .tip-reset { color: hsla(var(--hue), 25%, 70%, 0.75); font-size: 9px; }
+.gauge-tip .tip-reset { color: hsla(var(--hue), 25%, 70%, 0.75); }
 
 /* ========== Glass panels ========== */
+/* One recipe for every panel on the desk: glass that is lighter at the top, a hairline lit from
+   the top left, two brackets, and a header whose rule fades out. No panel breathes. The one that
+   has the floor is lit by its flash or its focus ring, and the other five stand still. */
 .panel {
   position: relative;
-  background: var(--panel);
-  backdrop-filter: blur(14px) saturate(1.2);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  border: 1px solid var(--panel-border);
-  border-radius: 4px;
-  padding: 14px 16px 14px;
+  background: linear-gradient(180deg, var(--glass-top), var(--glass-bot));
+  backdrop-filter: blur(14px) saturate(1.15);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  border-radius: 3px;
+  padding: 12px 16px 14px;
   box-shadow:
-    0 0 0 1px hsla(var(--hue), 80%, 60%, 0.04) inset,
-    0 8px 32px rgba(0, 0, 0, 0.35),
-    0 0 24px hsla(var(--hue), 100%, 50%, 0.04);
+    inset 0 1px 0 hsla(var(--hue), 100%, 88%, 0.09),
+    0 18px 40px -18px rgba(0, 0, 0, 0.8);
   overflow: hidden;
-  animation: panel-glow 5.5s ease-in-out infinite;
 }
-.panel:nth-child(2) { animation-delay: 1.2s; }
-.panel:nth-child(3) { animation-delay: 2.4s; }
-
-html[data-live="0"] .panel { animation: none; }
-
-@keyframes panel-glow {
-  0%, 100% {
-    border-color: var(--panel-border);
-    box-shadow:
-      0 0 0 1px hsla(var(--hue), 80%, 60%, 0.04) inset,
-      0 8px 32px rgba(0, 0, 0, 0.35),
-      0 0 20px hsla(var(--hue), 100%, 50%, 0.03);
-  }
-  50% {
-    border-color: hsla(var(--hue), 100%, 75%, 0.42);
-    box-shadow:
-      0 0 0 1px hsla(var(--hue), 80%, 60%, 0.08) inset,
-      0 8px 32px rgba(0, 0, 0, 0.35),
-      0 0 28px hsla(var(--hue), 100%, 60%, 0.1);
-  }
+/* The hairline is a gradient, which a border on a rounded box cannot be: a layer one pixel larger
+   than its own content, with the content masked out of it. */
+.panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(165deg,
+    hsla(var(--hue), 100%, 82%, 0.5),
+    hsla(var(--hue), 90%, 65%, 0.12) 38%,
+    hsla(var(--hue), 90%, 65%, 0.22));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
 }
-
-.panel::before,
+/* Two brackets, top left and bottom right: the desk's signature. */
 .panel::after {
   content: "";
   position: absolute;
-  width: 10px;
-  height: 10px;
-  border-color: var(--panel-border-hot);
-  border-style: solid;
+  inset: 0;
   pointer-events: none;
-  opacity: 0.7;
-}
-.panel::before {
-  top: -1px; left: -1px;
-  border-width: 1.5px 0 0 1.5px;
-}
-.panel::after {
-  bottom: -1px; right: -1px;
-  border-width: 0 1.5px 1.5px 0;
+  opacity: 0.85;
+  background:
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 0 0 / 12px 1px,
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 0 0 / 1px 12px,
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 100% 100% / 12px 1px,
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 100% 100% / 1px 12px;
+  background-repeat: no-repeat;
 }
 
 .panel-title {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid hsla(var(--hue), 50%, 50%, 0.12);
+  gap: 12px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+}
+/* The rule under the name is strongest where the name is and gone before the far edge. */
+.panel-title::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--hair-2), var(--hair) 45%, transparent);
 }
 .panel-title h2 {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.28em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 var(--t-label)/1.2 var(--font);
+  letter-spacing: var(--caps);
   text-transform: uppercase;
+  white-space: nowrap;
   color: var(--cyan);
 }
+.panel-title h2::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 2px;
+  background: var(--cyan);
+  box-shadow: 0 0 6px var(--cyan);
+}
 .panel-title .meta {
-  font-size: 9px;
-  letter-spacing: 0.12em;
-  color: var(--text-muted);
-  font-family: var(--mono);
+  font: 400 var(--t-meta)/1.35 var(--mono);
+  letter-spacing: 0.02em;
+  color: var(--ink-3);
+  white-space: nowrap;
 }
 
 .hero-metric {
@@ -699,7 +728,7 @@ html[data-live="0"] .panel { animation: none; }
   margin-bottom: 10px;
 }
 .hero-metric .value {
-  font-size: 42px;
+  font-size: var(--t-hero);
   font-weight: 300;
   line-height: 1;
   letter-spacing: 0.02em;
@@ -720,8 +749,8 @@ html[data-live="0"] .panel { animation: none; }
   100% { filter: brightness(1); transform: scale(1); }
 }
 .hero-metric .label {
-  font-size: 10px;
-  letter-spacing: 0.22em;
+  font-size: var(--t-label);
+  letter-spacing: var(--caps);
   text-transform: uppercase;
   color: var(--text-muted);
   margin-top: 4px;
@@ -734,27 +763,26 @@ html[data-live="0"] .panel { animation: none; }
   margin-bottom: 8px;
 }
 .weather-temp .deg {
-  font-size: 48px;
+  font-size: var(--t-hero);
   font-weight: 200;
   line-height: 1;
   color: #fff;
   text-shadow: 0 0 24px hsla(var(--hue), 100%, 70%, 0.3);
 }
 .weather-temp .deg span {
-  font-size: 20px;
+  font-size: var(--t-figure);
   vertical-align: super;
   color: var(--cyan-bright);
 }
 .weather-temp .cond { padding-top: 8px; }
 .weather-temp .cond .now {
-  font-size: 13px;
+  font-size: var(--t-body);
   color: var(--text);
-  letter-spacing: 0.04em;
 }
 .weather-temp .cond .loc {
-  font-size: 10px;
+  font-size: var(--t-label);
   color: var(--text-muted);
-  letter-spacing: 0.16em;
+  letter-spacing: var(--caps);
   text-transform: uppercase;
   margin-top: 4px;
 }
@@ -770,14 +798,14 @@ html[data-live="0"] .panel { animation: none; }
   grid-template-columns: auto 1fr;
   gap: 10px;
   align-items: baseline;
-  font-size: 12px;
+  font-size: var(--t-body);
   line-height: 1.35;
   color: hsla(var(--hue), 30%, 90%, 0.88);
 }
 .list .t {
   font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
+  font-size: var(--t-meta);
+  letter-spacing: 0.02em;
   color: var(--cyan);
   white-space: nowrap;
   opacity: 0.9;
@@ -789,7 +817,7 @@ html[data-live="0"] .panel { animation: none; }
 }
 .list .sub {
   grid-column: 2;
-  font-size: 10px;
+  font-size: var(--t-meta);
   color: var(--text-muted);
   margin-top: -4px;
 }
@@ -804,22 +832,22 @@ html[data-live="0"] .panel { animation: none; }
 .forecast-row .day {
   flex: 1;
   text-align: center;
-  font-size: 9px;
-  letter-spacing: 0.08em;
+  font-size: var(--t-label);
+  letter-spacing: var(--caps);
   color: var(--text-muted);
   text-transform: uppercase;
 }
 .forecast-row .day strong {
   display: block;
   margin-top: 3px;
-  font-size: 12px;
+  font-size: var(--t-body);
   font-weight: 500;
   color: var(--cyan-bright);
-  letter-spacing: 0;
+  letter-spacing: normal;
 }
 
 .note-item {
-  font-size: 12px;
+  font-size: var(--t-body);
   line-height: 1.4;
   color: hsla(var(--hue), 30%, 90%, 0.85);
   padding: 6px 0;
@@ -828,8 +856,8 @@ html[data-live="0"] .panel { animation: none; }
 .note-item:last-child { border-bottom: none; padding-bottom: 0; }
 .note-item .tag {
   display: inline-block;
-  font-size: 8px;
-  letter-spacing: 0.18em;
+  font-size: var(--t-label);
+  letter-spacing: var(--caps);
   text-transform: uppercase;
   color: var(--cyan);
   margin-bottom: 3px;
@@ -840,7 +868,7 @@ html[data-live="0"] .panel { animation: none; }
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--t-body);
   padding: 5px 0;
   border-bottom: 1px solid hsla(var(--hue), 40%, 50%, 0.08);
 }
@@ -848,7 +876,7 @@ html[data-live="0"] .panel { animation: none; }
 .pr-item .badge {
   flex-shrink: 0;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: var(--t-meta);
   color: var(--cyan);
   padding: 2px 5px;
   border: 1px solid hsla(var(--hue), 70%, 60%, 0.3);
@@ -860,10 +888,10 @@ html[data-live="0"] .panel { animation: none; }
   line-height: 1.3;
 }
 .pr-item .repo {
-  font-size: 9px;
+  font-size: var(--t-meta);
   color: var(--text-muted);
   margin-top: 2px;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.02em;
 }
 
 .mail-item {
@@ -872,12 +900,12 @@ html[data-live="0"] .panel { animation: none; }
   gap: 2px;
   padding: 6px 0;
   border-bottom: 1px solid hsla(var(--hue), 40%, 50%, 0.08);
-  font-size: 12px;
+  font-size: var(--t-body);
 }
 .mail-item:last-child { border-bottom: none; }
 .mail-item .from {
-  font-size: 9px;
-  letter-spacing: 0.14em;
+  font-size: var(--t-label);
+  letter-spacing: var(--caps);
   text-transform: uppercase;
   color: var(--cyan-dim);
 }
@@ -910,14 +938,14 @@ html[data-live="0"] .panel { animation: none; }
   min-width: 88px;
 }
 .metric .m-label {
-  font-size: 8px;
-  letter-spacing: 0.2em;
+  font-size: var(--t-label);
+  letter-spacing: var(--caps);
   text-transform: uppercase;
   color: var(--text-muted);
   display: flex;
   justify-content: space-between;
 }
-.metric .m-label span { color: var(--cyan); font-family: var(--mono); letter-spacing: 0.04em; }
+.metric .m-label span { color: var(--cyan); font-family: var(--mono); letter-spacing: 0.02em; }
 .spark {
   height: 18px;
   width: 100%;
@@ -942,8 +970,8 @@ html[data-live="0"] .panel { animation: none; }
 .ask input {
   width: min(460px, 100%);
   padding: 9px 14px;
-  font: 12px/1.3 var(--mono);
-  letter-spacing: 0.06em;
+  font: var(--t-body)/1.3 var(--mono);
+  letter-spacing: 0.02em;
   color: var(--text);
   background: hsla(calc(var(--hue) + 10), 45%, 8%, 0.55);
   border: 1px solid var(--panel-border);
@@ -959,8 +987,8 @@ html[data-live="0"] .panel { animation: none; }
 
 .footer-right {
   text-align: right;
-  font-size: 9px;
-  letter-spacing: 0.16em;
+  font-size: var(--t-label);
+  letter-spacing: var(--caps);
   color: var(--text-muted);
   text-transform: uppercase;
 }
@@ -979,8 +1007,6 @@ html[data-live="0"] .panel { animation: none; }
     width: min(400px, 36vw, 55vh);
     height: min(400px, 36vw, 55vh);
   }
-  .hero-metric .value { font-size: 34px; }
-  .weather-temp .deg { font-size: 40px; }
   .panel { padding: 12px 13px; }
   .orb-wrap { min-height: 340px; }
   .orb-gauges canvas { width: 44px; height: 44px; }
@@ -1086,13 +1112,6 @@ html[data-live="0"] .panel { animation: none; }
   .list .body, .mail-item .subj, .pr-item .title {
     white-space: normal;
   }
-  .hero-metric .value { font-size: 28px; }
-  .weather-temp .deg { font-size: 32px; }
-  .panel-title h2 { font-size: 9px; }
-  .note-item, .list li, .mail-item, .pr-item { font-size: 11px; }
-  .orb-label .state { font-size: 11px; letter-spacing: 0.22em; }
-  .orb-label .sub { font-size: 9px; letter-spacing: 0.1em; }
-  #status-wave { width: 72px; height: 16px; }
 }
 
 /* ========== Mock briefing demo overlays ========== */
@@ -1103,9 +1122,9 @@ html[data-live="0"] .panel { animation: none; }
   transform: translateX(-50%);
   z-index: 40;
   padding: 6px 16px;
-  font-size: 10px;
+  font-size: var(--t-label);
   font-weight: 700;
-  letter-spacing: 0.28em;
+  letter-spacing: var(--caps);
   text-transform: uppercase;
   color: #1a0e04;
   background: linear-gradient(90deg, hsla(22,100%,58%,0.95), hsla(35,100%,55%,0.9));
@@ -1137,8 +1156,8 @@ html[data-live="0"] .panel { animation: none; }
 .say-chip .chip-label {
   flex-shrink: 0;
   align-self: center;
-  font-size: 9px;
-  letter-spacing: 0.22em;
+  font-size: var(--t-label);
+  letter-spacing: var(--caps);
   text-transform: uppercase;
   color: var(--orange);
   padding: 3px 8px;
@@ -1152,7 +1171,7 @@ html[data-live="0"] .panel { animation: none; }
   border-color: hsla(var(--hue), 90%, 70%, 0.45);
 }
 .say-chip .chip-text {
-  font-size: 14px;
+  font-size: var(--t-body);
   color: var(--text);
   letter-spacing: 0.02em;
   text-align: left;
@@ -1185,8 +1204,8 @@ html[data-live="0"] .panel { animation: none; }
   pointer-events: none;
 }
 .transcript-title {
-  font-size: 9px;
-  letter-spacing: 0.32em;
+  font-size: var(--t-label);
+  letter-spacing: var(--caps);
   text-transform: uppercase;
   color: var(--cyan);
   margin-bottom: 8px;
@@ -1197,7 +1216,7 @@ html[data-live="0"] .panel { animation: none; }
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--t-body);
   line-height: 1.4;
   color: hsla(var(--hue), 30%, 92%, 0.92);
 }
@@ -1209,7 +1228,7 @@ html[data-live="0"] .panel { animation: none; }
 .transcript-lines .line.thinking {
   color: hsla(var(--hue), 70%, 75%, 0.7);
   font-style: italic;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
 }
 @keyframes line-in {
   to { opacity: 1; transform: translateY(0); }
@@ -1235,41 +1254,13 @@ html[data-voice="speaking"] .side-beam {
   opacity: 1;
   filter: brightness(1.25);
 }
-html[data-voice="thinking"] .panel {
-  animation-duration: 1.8s;
-}
-html[data-voice="thinking"] .panel::before,
-html[data-voice="thinking"] .panel::after {
-  opacity: 1;
-  border-color: hsla(var(--hue), 100%, 70%, 0.7);
-}
+html[data-voice="thinking"] .panel::after { opacity: 1; }
 
-/* Status label colors. Speaking uses the state hue, the same green as the desk;
-   red stays an alert colour and is not the voice. */
-html[data-voice="listening"] .orb-label .state { color: hsla(165, 90%, 72%, 0.95); }
-html[data-voice="listening"] .orb-label .state-dot {
-  background: hsla(165, 90%, 65%, 0.95);
-  box-shadow: 0 0 12px hsla(165, 100%, 60%, 0.85);
-  animation: pill-pulse 1.2s ease-in-out infinite;
-}
-html[data-voice="thinking"] .orb-label .state { color: hsla(var(--hue), 95%, 78%, 0.95); }
-html[data-voice="thinking"] .orb-label .state-dot {
-  background: hsla(var(--hue), 100%, 75%, 0.95);
-  box-shadow: 0 0 14px hsla(var(--hue), 100%, 70%, 0.9);
-  animation: pill-pulse 0.9s ease-in-out infinite;
-}
-html[data-voice="speaking"] .orb-label .state {
-  color: hsl(var(--hue), 85%, 72%);
-  text-shadow: 0 0 18px hsla(var(--hue), 100%, 55%, 0.55);
-}
-html[data-voice="speaking"] .orb-label .state-dot {
-  background: hsl(var(--hue), 80%, 62%);
-  box-shadow: 0 0 14px hsla(var(--hue), 100%, 55%, 0.9);
-  animation: pill-pulse 0.75s ease-in-out infinite;
-}
-html[data-voice="speaking"] #status-wave { opacity: 1; }
-html[data-voice="listening"] #status-wave { opacity: 0.7; }
-html[data-voice="thinking"] #status-wave { opacity: 0.55; }
+/* The word, its lamp and the voice line wear the hue of the voice, as the orb does. What differs
+   per state is how fast the lamp beats. */
+html[data-voice="listening"] .orb-label .state-dot { animation: pill-pulse 1.2s ease-in-out infinite; }
+html[data-voice="thinking"] .orb-label .state-dot { animation: pill-pulse 0.9s ease-in-out infinite; }
+html[data-voice="speaking"] .orb-label .state-dot { animation: pill-pulse 0.75s ease-in-out infinite; }
 html[data-live="0"] .orb-label .state-dot { animation: none !important; }
 
 
@@ -1342,6 +1333,8 @@ html.boot-skip .orb-label {
   pointer-events: none;
   border: 1px solid hsla(calc(var(--hue) - 15), 90%, 65%, 0);
   border-radius: inherit;
+  /* The hairline is one pixel of padding in this same layer; the border drawn here takes its place. */
+  padding: 0;
   animation: fui-border-draw 420ms cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
   box-shadow: 0 0 0 0 hsla(calc(var(--hue) - 15), 100%, 60%, 0);
 }
@@ -1473,8 +1466,8 @@ html.is-focusing .footer {
   background: linear-gradient(90deg, hsla(var(--hue),80%,70%,0.45), transparent);
 }
 .empty-label {
-  font-size: 10px;
-  letter-spacing: 0.14em;
+  font-size: var(--t-label);
+  letter-spacing: var(--caps);
   text-transform: uppercase;
   color: hsla(var(--hue), 30%, 70%, 0.55);
   font-family: var(--font-mono, ui-monospace, Menlo, monospace);
@@ -1496,8 +1489,8 @@ html.is-focusing .footer {
   background: hsla(0, 60%, 12%, 0.92);
   border: 1px solid hsla(0, 80%, 55%, 0.45);
   color: hsla(0, 90%, 80%, 0.95);
-  font-size: 11px;
-  letter-spacing: 0.04em;
+  font-size: var(--t-meta);
+  letter-spacing: 0.02em;
 }
 
 .pack-strip {
@@ -1537,13 +1530,13 @@ html.is-focusing .footer {
   pointer-events: none;
 }
 .pack-title {
-  font-size: 9px;
-  letter-spacing: 0.16em;
+  font-size: var(--t-label);
+  letter-spacing: var(--caps);
   text-transform: uppercase;
   color: hsla(var(--hue), 40%, 70%, 0.7);
   margin-bottom: 4px;
 }
-.pack-body { font-size: 11px; line-height: 1.35; }
+.pack-body { font-size: var(--t-meta); line-height: 1.35; }
 .pack-row {
   display: flex;
   justify-content: space-between;
@@ -1559,7 +1552,7 @@ html.is-focusing .footer {
   background: transparent;
   color: hsla(var(--hue), 50%, 75%, 0.8);
   cursor: pointer;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--caps);
 }
 .pack-overflow {
   position: fixed;
@@ -1583,7 +1576,7 @@ html.is-focusing .footer {
   text-align: left;
   padding: 6px 8px;
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--t-body);
 }
 .pack-overflow-item:hover { background: hsla(var(--hue), 60%, 50%, 0.12); }
 
@@ -1613,8 +1606,8 @@ html.is-focusing .footer {
 }
 .free-card h3 {
   margin: 0 0 10px;
-  font-size: 13px;
-  letter-spacing: 0.12em;
+  font-size: var(--t-body);
+  letter-spacing: var(--caps);
   text-transform: uppercase;
   color: hsla(calc(var(--hue) - 15), 90%, 75%, 0.95);
 }
@@ -1625,7 +1618,7 @@ html.is-focusing .footer {
   border: 0;
   background: transparent;
   color: hsla(var(--hue), 40%, 80%, 0.7);
-  font-size: 18px;
+  font-size: var(--t-figure);
   cursor: pointer;
 }
 .free-img { max-width: 100%; border-radius: 2px; }
@@ -1655,8 +1648,8 @@ html.is-focusing .footer {
   align-items: center;
   gap: 5px;
   margin-left: 10px;
-  font-size: 9px;
-  letter-spacing: 0.2em;
+  font-size: var(--t-label);
+  letter-spacing: var(--caps);
   color: #ff6b6b;
   vertical-align: 2px;
 }
@@ -1691,8 +1684,8 @@ html.is-focusing .footer {
   .free-card-layer:not([hidden]), .free-card-layer.free-leaving,
   .free-card.free-in, .free-card.free-out { animation-duration: 0.01ms !important; }
 }
-.free-text { white-space: pre-wrap; font-size: 13px; line-height: 1.45; }
-.free-weather b { font-size: 28px; color: hsla(calc(var(--hue) - 15), 95%, 75%, 0.95); }
+.free-text { white-space: pre-wrap; font-size: var(--t-body); line-height: 1.45; }
+.free-weather b { font-size: var(--t-hero); color: hsla(calc(var(--hue) - 15), 95%, 75%, 0.95); }
 
 @media (max-width: 800px) {
   .pack-strip {
@@ -1714,16 +1707,15 @@ html.is-focusing .footer {
   gap: 12px;
   margin-bottom: 8px;
 }
-.hero-row .value { font-size: 34px; }
 .hero-text {
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
-.hero-row .label { margin-top: 0; font-size: 9px; }
+.hero-row .label { margin-top: 0; }
 .hero-row .aside {
-  font-size: 11px;
+  font-size: var(--t-meta);
   color: var(--cyan-bright);
   white-space: nowrap;
   overflow: hidden;
@@ -1731,8 +1723,8 @@ html.is-focusing .footer {
 }
 .hero-row .aside .k {
   font-family: var(--mono);
-  font-size: 8.5px;
-  letter-spacing: 0.14em;
+  font-size: var(--t-label);
+  letter-spacing: var(--caps);
   text-transform: uppercase;
   color: var(--text-muted);
   margin-right: 3px;
@@ -1747,17 +1739,16 @@ html.is-focusing .footer {
 .list.compact li {
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
-  font-size: 11px;
   line-height: 1.3;
 }
 .list.compact .t {
-  font-size: 9.5px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .list.compact .sub { display: none; }
 .list.compact li.mark .body { color: #fff; }
-.fit-item.fit-hidden { display: none; }
+/* Said with the list in front, so it outweighs whatever display a kind of row gives itself. */
+.list .fit-item.fit-hidden { display: none; }
 
 /* Runners in the System panel: a question waiting is the one row that asks
    something of the owner, so it is the one that stands out, and a pane that has
@@ -1790,7 +1781,6 @@ html.is-focusing .footer {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   white-space: normal;
-  font-size: 11px;
 }
 .list.facts-list .sub { display: none; }
 .panel.is-focused .list.facts-list .body { -webkit-line-clamp: unset; }
@@ -1909,7 +1899,7 @@ html.is-focusing .footer {
   }
   .btn-talk:active { transform: scale(0.94); }
   /* under 16px iOS zooms the page in when the field takes focus */
-  .ask input { font-size: 16px; }
+  .ask input { font-size: var(--t-title); }
   /* room under the last panel so the button never covers it */
   .hud { padding-bottom: 96px; }
 
@@ -2002,7 +1992,7 @@ html.is-focusing .footer {
   transition: opacity 0.6s ease;
 }
 .stage-foot .caption .chip-text {
-  font-size: 15px;
+  font-size: var(--t-title);
   line-height: 1.45;
   color: hsla(var(--hue), 30%, 94%, 0.95);
 }
@@ -2029,7 +2019,7 @@ html.is-focusing .footer {
   border: 1px solid hsla(var(--hue), 70%, 65%, 0.35);
   background: transparent;
   color: var(--cyan-bright);
-  font-size: 13px;
+  font-size: var(--t-body);
   line-height: 1;
   cursor: pointer;
   transition: background 0.2s, border-color 0.2s;
@@ -2042,8 +2032,8 @@ html.is-focusing .footer {
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 11px/1 var(--mono);
-  letter-spacing: 0.32em;
+  font: var(--t-meta)/1 var(--mono);
+  letter-spacing: var(--caps);
   text-transform: uppercase;
   color: hsla(var(--hue), 100%, 82%, 0.95);
   min-width: 11ch;
@@ -2057,17 +2047,17 @@ html.is-focusing .footer {
   box-shadow: 0 0 6px hsla(var(--hue), 100%, 70%, 0.9);
 }
 .stage-sub {
-  font: 9px/1 var(--mono);
-  letter-spacing: 0.2em;
+  font: var(--t-label)/1 var(--mono);
+  letter-spacing: var(--caps);
   text-transform: uppercase;
   color: var(--text-muted);
-  min-height: 9px;
+  min-height: var(--t-label);
 }
 
 .footer-spacer { display: flex; justify-content: flex-end; }
 .btn-transcript {
-  font: 10px/1 var(--mono);
-  letter-spacing: 0.18em;
+  font: var(--t-label)/1 var(--mono);
+  letter-spacing: var(--caps);
   text-transform: uppercase;
   color: var(--text-muted);
   background: transparent;
@@ -2117,13 +2107,13 @@ html.is-focusing .footer {
 }
 .tr-top h2 {
   margin: 0;
-  font: 600 11px/1 var(--mono);
-  letter-spacing: 0.28em;
+  font: 600 var(--t-label)/1 var(--mono);
+  letter-spacing: var(--caps);
   text-transform: uppercase;
   color: var(--cyan);
 }
 .tr-close {
-  font-size: 20px;
+  font-size: var(--t-figure);
   line-height: 1;
   color: var(--text-muted);
   background: none;
@@ -2144,14 +2134,14 @@ html.is-focusing .footer {
 .tr-head {
   display: flex;
   gap: 8px;
-  font: 9.5px/1 var(--mono);
-  letter-spacing: 0.12em;
+  font: var(--t-meta)/1 var(--mono);
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--text-muted);
   margin-bottom: 4px;
 }
 .tr-body {
-  font-size: 13px;
+  font-size: var(--t-body);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -2160,13 +2150,13 @@ html.is-focusing .footer {
 .tr-jarvis .tr-who { color: var(--cyan); }
 .tr-jarvis .tr-body { color: var(--text); }
 .tr-empty {
-  font: 11px/1.4 var(--mono);
+  font: var(--t-meta)/1.4 var(--mono);
   color: var(--text-muted);
 }
 
 @media (max-width: 800px) {
   .footer-spacer { display: flex !important; justify-content: center; }
-  .stage-foot .caption { width: min(92vw, 520px); font-size: 13px; }
+  .stage-foot .caption { width: min(92vw, 520px); font-size: var(--t-body); }
 }
 @media (prefers-reduced-motion: reduce) {
   .transcript, .transcript.open, .caption { transition: none; }
@@ -2199,7 +2189,6 @@ html.is-focusing .footer {
     flex: none;
     display: flex;
     flex-direction: column;
-    border-radius: 2px;
     transform-origin: 50% 50%;
     backface-visibility: hidden;
     will-change: transform, opacity, filter;
@@ -2207,18 +2196,6 @@ html.is-focusing .footer {
        centre, and that one is left to the browser to carry. */
     transition: width 560ms cubic-bezier(0.22, 0.61, 0.36, 1),
                 height 560ms cubic-bezier(0.22, 0.61, 0.36, 1);
-    /* A hairline along the top and a sheen across the corner: a sheet of glass
-       catching the light of the room rather than a rectangle with a border.
-       Both are background layers, so no element has to exist to hold them. */
-    background-image:
-      linear-gradient(90deg, transparent, hsla(var(--hue), 100%, 88%, 0.55), transparent),
-      linear-gradient(155deg,
-        hsla(var(--hue), 100%, 85%, 0.13) 0%,
-        hsla(var(--hue), 100%, 85%, 0.03) 32%,
-        transparent 48%);
-    background-size: 100% 1px, 100% 100%;
-    background-position: 0 0, 0 0;
-    background-repeat: no-repeat;
     -webkit-box-reflect: below 10px linear-gradient(transparent 55%, rgba(255, 255, 255, 0.16));
   }
   .stage .panel[data-panel] > .panel-body {
@@ -2296,9 +2273,13 @@ html.is-focusing .footer {
     pointer-events: auto;
   }
   /* In the corner the state line is a light left on, not a readout: the word
-     and its dot, at the size of a label. */
+     at the size of a label, with its lamp back beside it because there is no
+     axis left to stand on. */
   .orb-dock[data-mini="1"] { align-items: flex-start; }
-  .orb-dock[data-mini="1"] .orb-label .state { font-size: 8px; letter-spacing: 0.22em; }
+  .orb-dock[data-mini="1"] .orb-label { min-width: 0; justify-items: start; }
+  .orb-dock[data-mini="1"] .orb-label .state-row { display: flex; align-items: center; gap: 7px; }
+  .orb-dock[data-mini="1"] .orb-label .state-dot { position: static; flex: none; margin: 0; }
+  .orb-dock[data-mini="1"] .orb-label .state { font-size: var(--t-label); }
   .orb-dock[data-mini="1"] .orb-label .sub,
   .orb-dock[data-mini="1"] #status-wave { display: none; }
   .orb-dock .orb-label {
@@ -2313,7 +2294,7 @@ html.is-focusing .footer {
 .panel-flash {
   display: none;
   position: absolute;
-  inset: -1px;
+  inset: 0;
   z-index: 3;
   opacity: 0;
   pointer-events: none;
