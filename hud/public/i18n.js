@@ -71,6 +71,7 @@
     'done': 'klaar',
     'idle': 'stil',
     'more': 'meer',
+    'folded': 'ingeklapt',
     'waits for approval': 'wacht op goedkeuring',
     'asks a question': 'vraagt iets',
     'plan ready': 'plan klaar',

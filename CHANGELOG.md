@@ -15,6 +15,24 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.7.0] - 2026-12-11
+
+### Changed
+
+- **Each coding agent's own name in the panel.** A row reads call sign, then the session's title,
+  then its repository; the selected one shows the title in its details too. The title comes from
+  the pack (`title` on an agent) and is shown, never spoken.
+- **Agents never pass behind the orb.** They sit on the two sides of the orbit, where it runs
+  beside the orb instead of behind or across it, and moving from one side to the other goes round
+  the front. A crowded side staggers its names; on a phone they stay dots. The activity labels on
+  the orbit are gone: each agent says what it is doing under its own name.
+
+### Fixed
+
+- **"+N more" counts only what the list can show.** The list now scrolls, "+N more" counts the
+  rows below it and scrolls to them, and sessions folded away as quiet are listed last, dimmed,
+  and counted in the header ("1 folded") instead of being counted where they could not be found.
+
 ## [2.6.0] - 2026-12-10
 
 ### Added
