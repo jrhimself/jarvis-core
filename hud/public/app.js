@@ -692,14 +692,18 @@ function drawOrb(ctx, W, H, t) {
   const energy = idleEnergy(t);
 
   if (orbStyle === 'swarm') {
-    drawSwarmOrb(ctx, W, H, t, {
+    /* Where the cloud stands on its canvas, and where it arrives from, is the
+       centre column's to say: under a projector the canvas is taller below the
+       cloud than above it, and the points rise out of the lens. */
+    const placed = window.JarvisAgents && JarvisAgents.swarm ? JarvisAgents.swarm(W, H) : null;
+    drawSwarmOrb(ctx, W, H, t, Object.assign({
       hue: HUE,
       amp: waveAmp,
       energy,
       boot: orbBoot.core,
       state: voiceState,
       frozen: !animate,
-    });
+    }, placed));
     return;
   }
 
@@ -1157,7 +1161,8 @@ function watchTabletActivity() {
   if (typeof MutationObserver === 'function') {
     const quiet = (n) => {
       const el = n && n.nodeType === 1 ? n : n && n.parentElement;
-      return !!(el && el.closest && el.closest('#clock-time, #clock-date'));
+      /* A waiting session's seconds are a clock too (agents.js). */
+      return !!(el && el.closest && el.closest('#clock-time, #clock-date, .ag-clock'));
     };
     const observer = new MutationObserver((list) => {
       for (const m of list) {
@@ -1254,6 +1259,9 @@ function advanceMotion(t) {
 
 function paintFrame(t) {
   if (window.JarvisStage) JarvisStage.frame(t, animate);
+  /* After the stage has said where the orb travels, and before the canvas is
+     measured: the centre column lays the swarm out and gives the canvas its size. */
+  if (window.JarvisAgents && JarvisAgents.frame) JarvisAgents.frame(t, animate);
   advanceMotion(t);
   const ctx = canvas.getContext('2d');
   drawOrb(ctx, canvas.width, canvas.height, t);
@@ -2173,6 +2181,11 @@ async function runBootSequence() {
   }
 
   setOrbBootEmpty();
+
+  /* Under a projector the platform lights first: there is nothing to project
+     from before it does. */
+  const lead = window.JarvisAgents && JarvisAgents.bootLead ? JarvisAgents.bootLead() : 0;
+  if (lead > 0) await waitMs(lead);
 
   if (orbStyle === 'swarm') {
     /* The swarm has no rings to draw: its whole build is the cloud flying in

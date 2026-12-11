@@ -90,6 +90,8 @@
        an orb that is no longer saying anything. */
     JarvisTranscript.release = function () {
       captionTurn = null;
+      /* On the desk the words of a turn stand in the centre column instead. */
+      if (window.JarvisAgents && JarvisAgents.wordsRelease) JarvisAgents.wordsRelease();
       if (caption && !caption.hidden) fadeCaption(0);
     };
 
