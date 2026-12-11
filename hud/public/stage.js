@@ -55,10 +55,15 @@
 
   /* The carousel at the desk's type size: the panel being read, a neighbour's
      summary, and the gap between them. deckFor fits these to the stage. The
-     tablet's are larger by about what its type is. */
+     tablet's are larger by about what its type is.
+
+     say is how far up from the stage's lower edge the words of a turn reach
+     at their fullest, a question over a two-line answer during a briefing,
+     with a little air above them. They grow upward from the pager, and the
+     panel ends above this line so that they never land on it. */
   const DECK = TABLET
-    ? { w: 1140, h: 640, sw: 440, sh: 236, gap: 56 }
-    : { w: 760, h: 430, sw: 320, sh: 176, gap: 48 };
+    ? { w: 1140, h: 640, sw: 440, sh: 236, gap: 56, say: 126 }
+    : { w: 760, h: 430, sw: 320, sh: 176, gap: 48, say: 42 };
 
   /* The stage's perspective, as the stylesheet sets it. The two have to agree:
      it is what says how far out a turned panel reaches once it is drawn. */
@@ -71,6 +76,9 @@
   const ORB_MINI = 0.2;
   const CORNER_X = 92;
   const CORNER_UP = 86;
+
+  /* What the panel at the centre keeps between itself and the stage's edges. */
+  const EDGE = 14;
 
   /* Long enough that the room turns rather than cuts, short enough that a
      briefing's next line does not wait for it. */
@@ -181,6 +189,7 @@
       orb: stage.querySelector('.orb-core'),
       dock: stage.querySelector('.orb-dock'),
       chip: document.getElementById('stage-chip'),
+      banner: document.getElementById('offline-banner'),
       foot: document.querySelector('.stage-foot'),
       label: document.getElementById('stage-label'),
       place: document.getElementById('stage-place'),
@@ -409,19 +418,30 @@
      type larger gets a larger panel from the same numbers; they are even, and
      the positions whole, so the panel being read lands on the pixel grid and
      its type is type rather than a smear of it. */
-  function deckFor(w, h) {
+  function deckFor(w, h, box) {
     const type = document.documentElement.getAttribute('data-type') || '';
-    const key = w + 'x' + h + '@' + type;
+    /* The notice that the brain is away hangs under the header, over the top
+       of the stage. While it is there the panel being read starts under it. */
+    const banner = els && els.banner;
+    const hung = !!(banner && !banner.hidden);
+    const key = w + 'x' + h + '@' + type + (hung ? '!' : '');
     if (deck && deck.key === key) return deck;
     const r = (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16;
+    let head = EDGE;
+    if (hung) {
+      const top = (box || els.stage.getBoundingClientRect()).top;
+      head = Math.max(EDGE, Math.ceil(banner.getBoundingClientRect().bottom - top) + 10);
+    }
+    const say = Math.max(EDGE, DECK.say * r);
+    const maxH = Math.floor((h - head - say) / 2) * 2;
     const fw = even(Math.min(DECK.w * r, w * 0.5));
-    const fh = even(Math.max(BASE_H, Math.min(DECK.h * r, h - 56)));
+    const fh = even(Math.max(BASE_H, Math.min(DECK.h * r, maxH)));
     /* A little above the middle: what is said about the panel stands under it. */
     const cy = -Math.round(h * 0.02);
     const sw = even(Math.max(240, Math.min(DECK.sw * r, w * 0.2)));
     /* A summary is a name and one figure, and it ends above the orb's corner. */
     const orbTop = h / 2 - CORNER_UP - (ORB_SIZE * ORB_MINI) / 2;
-    const sh = even(Math.max(120, Math.min(DECK.sh * r, fh * 0.5, 2 * (orbTop - 14 - cy))));
+    const sh = even(Math.max(120, Math.min(DECK.sh * r, fh * 0.5, 2 * (orbTop - EDGE - cy))));
     const edge = w / 2 - 6;
     const x1 = Math.round(Math.min(fw / 2 + DECK.gap + sw / 2, reach(edge, sw, 24, -80)));
     const x2 = Math.round(Math.min(x1 + sw * 0.56, reach(edge, sw, 40, -260)));
@@ -429,7 +449,9 @@
       key: key,
       fw: fw,
       fh: fh,
-      maxH: Math.max(fh, Math.floor((h - 28) / 2) * 2),
+      maxH: Math.max(fh, maxH),
+      head: head,
+      say: say,
       cy: cy,
       sw: sw,
       sh: sh,
@@ -440,10 +462,13 @@
   }
 
   /* Where the middle of a panel of this height stands at the centre: the
-     usual line, unless the panel has grown too tall to stand on it. */
+     usual line, unless the panel has grown too tall to stand on it, the
+     notice above has taken the room, or the words below would. Keeping clear
+     of what is above wins. */
   function centreY(G, h, height) {
-    const room = Math.max(0, (h - height) / 2 - 14);
-    return Math.max(-room, Math.min(room, G.cy));
+    const lo = G.head + height / 2 - h / 2;
+    const hi = h / 2 - G.say - height / 2;
+    return Math.max(lo, Math.min(hi, G.cy));
   }
 
   function fit(id) {
@@ -502,7 +527,7 @@
     const n = nodes();
     if (!n) return;
     const mix = state.mix;
-    const G = deckFor(w, h);
+    const G = deckFor(w, h, box);
     const tNow = live ? clock() : Infinity;
     /* Until the desk says it is ready, the boot choreography owns what can be
        seen: each panel fades in one after another. The stage still places them,

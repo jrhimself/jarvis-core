@@ -2792,13 +2792,28 @@ html.tablet .stage-nav { height: 48px; }
     box-shadow: none;
   }
 
+  /* The line that counts a briefing takes its row only while there is one to
+     count. The pager has two rows of its own now, and outside a briefing the
+     words of a turn get back what the second of them took. */
+  .stage-sub:empty { display: none; }
+
+  /* With a panel at the centre the room is fitted to that panel, and a
+     question or an answer coming and going must not fit it again. So the foot
+     keeps the height it always has room for, and what is said grows upward
+     from the pager into the gap the panel leaves above it (--deck-below), no
+     wider than the panel it is said about. */
+  .stage-foot[data-view="car"] { height: 168px; }
+  .stage-foot[data-view="car"] .say-chip { max-width: var(--deck-w, 760px); }
+
   /* The way out, and the keys that walk the round, beside the pager: there
      while a panel has the floor, and the walking keys only while there is a
      round to walk. The tablet has no keyboard to name keys on. */
   .stage-keys {
     position: absolute;
     right: 0;
-    bottom: calc(var(--t-label) + 13px);
+    /* On the line of the pager's buttons, which stand on the foot's own
+       padding until a briefing puts its count under them. */
+    bottom: 6px;
     display: flex;
     align-items: center;
     gap: 18px;
@@ -2806,6 +2821,7 @@ html.tablet .stage-nav { height: 48px; }
     pointer-events: none;
     transition: opacity 0.4s ease;
   }
+  .stage-sub:not(:empty) ~ .stage-keys { bottom: calc(var(--t-label) + 14px); }
   .stage-foot[data-on="1"] .stage-keys {
     opacity: 1;
     pointer-events: auto;
