@@ -480,9 +480,10 @@ html[data-live="0"] .pill .dot { animation: none; }
   left: 50%;
   /* Its own width, not half of what is left of the middle, so a long sub line stays on one line;
      and never narrower than this, so what stands beside the state line (agents.js measures this
-     box) does not step sideways each time the voice changes the words. */
+     box) does not step sideways each time the voice changes the words. Sized from the word, so
+     the room it keeps grows with the type. */
   width: max-content;
-  min-width: 12.5rem;
+  min-width: calc(var(--t-body) * 15.4);
   transform: translateX(-50%);
   text-align: center;
   pointer-events: none;
@@ -527,8 +528,8 @@ html[data-live="0"] .pill .dot { animation: none; }
    drawn in app.js: a hairline at rest, a wave with the voice. */
 #status-wave {
   display: block;
-  width: 8.25rem;
-  height: 0.875rem;
+  width: calc(var(--t-body) * 10);
+  height: var(--t-body);
 }
 
 /* Soft vignette behind orb */
@@ -682,7 +683,9 @@ html[data-live="0"] .orb-wrap::before { animation: none; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  /* Between the name and what stands beside it, not between lines: a "last updated" note wraps
+     under the name and brings its own distance. */
+  gap: 0 12px;
   margin-bottom: 12px;
   padding-bottom: 10px;
 }
@@ -1603,6 +1606,9 @@ html.is-focusing .footer {
   border: 1px solid hsla(calc(var(--hue) - 15), 80%, 60%, 0.4);
   box-shadow: 0 0 28px hsla(calc(var(--hue) - 15), 100%, 55%, 0.2), 0 18px 48px rgba(0,0,0,0.5);
   color: hsla(var(--hue), 30%, 90%, 0.95);
+  /* What a card shows and does not size itself is a row: without this it would take the
+     browser's own size, which is none of the six. */
+  font-size: var(--t-body);
 }
 .free-card h3 {
   margin: 0 0 10px;
@@ -2354,11 +2360,16 @@ html.tablet .wx-icon * {
   animation: none !important;
   will-change: auto !important;
 }
+/* The desk's hairline is a masked layer, which a tablet would pay for on every panel. Here the
+   edge is a flat inset line in the panel's own paint: what the border it stands in for cost. The
+   brackets stay; they are four strokes with nothing to blend. */
 html.tablet .panel {
   box-shadow:
-    0 0 0 1px hsla(var(--hue), 80%, 60%, 0.04) inset,
+    inset 0 0 0 1px var(--hair-2),
     0 2px 8px rgba(0, 0, 0, 0.35);
 }
+html.tablet .panel::before { content: none; }
+html.tablet .panel::after { opacity: 1; }
 html.tablet .grid-scan { mix-blend-mode: normal; top: 55%; opacity: 0.6; }
 html.tablet .side-beam {
   filter: none !important;
@@ -2403,69 +2414,41 @@ html.tablet .free-card.free-out { animation: free-veil-out 240ms ease-in forward
    colour changes at once. */
 html.tablet { transition: none; }
 
-/* Read from a few metres on a 1920×1200 wall tablet: body text 24–28px, labels
-   at least 18px, hero figures at least 72px. Muted copy is a fixed light grey
-   so it stays above 4.5:1 when the desk hue moves to violet. */
-html.tablet {
+/* Read from a few metres on a 1920×1200 wall tablet: rows and the state line
+   at 24px, labels at 18px, the figure a panel is about at 72px. The six roles
+   stay the six roles and tablet mode gives them its own sizes, so no rule here
+   carries a size of its own; the three that name one name another role. The
+   root size is pinned with them: ?type=wall is the knob of a wall display that
+   is not a tablet, and a size remembered on this device must not move a scale
+   that was measured. Muted copy is a fixed light grey so it stays above 4.5:1
+   when the desk hue moves to violet. */
+html.tablet,
+html.tablet[data-type="wall"] {
+  font-size: 16px;
+  --t-label: 1.125rem;
+  --t-meta: 1.25rem;
+  --t-body: 1.5rem;
+  --t-title: 1.875rem;
+  --t-figure: 2.5rem;
+  --t-hero: 4.5rem;
   --text-muted: #c5d4e4;
 }
-html.tablet .brand .name { font-size: 26px; letter-spacing: 0.28em; }
 html.tablet .pill {
-  font-size: 18px;
-  letter-spacing: 0.12em;
+  height: auto;
   padding: 8px 16px;
   min-height: 48px;
 }
 html.tablet .pill .dot { width: 12px; height: 12px; }
-html.tablet .clock-block .time { font-size: 40px; }
-html.tablet .clock-block .date { font-size: 18px; letter-spacing: 0.12em; }
-html.tablet .panel-title h2 { font-size: 18px; letter-spacing: 0.16em; }
-html.tablet .panel-title .meta { font-size: 18px; }
 html.tablet .empty-state { opacity: 1; }
-html.tablet .empty-label {
-  font-size: 18px;
-  letter-spacing: 0.08em;
-  color: #c5d4e4;
-}
-html.tablet .hero-metric .value,
-html.tablet .hero-row .value,
-html.tablet .weather-temp .deg { font-size: 72px; }
-html.tablet .weather-temp .deg span { font-size: 28px; }
-html.tablet .hero-metric .label,
-html.tablet .hero-row .label,
-html.tablet .hero-row .aside .k { font-size: 18px; }
-html.tablet .hero-row .aside { font-size: 24px; }
-html.tablet .weather-temp .cond .now { font-size: 24px; }
-html.tablet .weather-temp .cond .loc { font-size: 18px; }
-html.tablet .list li,
-html.tablet .list.compact li,
-html.tablet .list.facts-list .body,
-html.tablet .note-item,
-html.tablet .mail-item,
-html.tablet .pr-item { font-size: 24px; }
+html.tablet .empty-label { color: #c5d4e4; }
+/* Beside a 72px figure the second line is read as a row, not as a note. */
+html.tablet .hero-row .aside { font-size: var(--t-body); }
 html.tablet .list .t,
-html.tablet .list.compact .t { font-size: 18px; opacity: 1; }
-html.tablet .list .sub,
-html.tablet .list.compact .sub { font-size: 18px; }
-html.tablet .forecast-row .day { font-size: 18px; }
-html.tablet .forecast-row .day strong { font-size: 24px; }
-html.tablet .m-label { font-size: 18px; letter-spacing: 0.12em; }
-html.tablet .orb-label .state { font-size: 24px; letter-spacing: 0.18em; }
-html.tablet .orb-label .sub { font-size: 18px; letter-spacing: 0.08em; color: #c5d4e4; }
-html.tablet .orb-dock[data-mini="1"] .orb-label .state { font-size: 18px; }
+html.tablet .list.compact .t { opacity: 1; }
+html.tablet .orb-label .sub { color: #c5d4e4; }
 html.tablet .orb-dock[data-mini="1"] .orb-label .sub { display: block; }
-html.tablet .ask input { font-size: 24px; min-height: 48px; }
-html.tablet .stage-nav .nav-name { font-size: 18px; letter-spacing: 0.16em; }
-html.tablet .stage-sub { font-size: 18px; }
-html.tablet .mic-error { font-size: 18px; padding: 12px 16px; }
-html.tablet .pack-title { font-size: 18px; }
-html.tablet .pack-body { font-size: 18px; }
-html.tablet .tr-top h2 { font-size: 18px; }
-html.tablet .tr-body { font-size: 24px; }
-html.tablet .tr-head,
-html.tablet .tr-empty { font-size: 18px; }
-html.tablet .gauge-label { font-size: 18px; }
-html.tablet .stale-note { font-size: 18px; }
+html.tablet .ask input { min-height: 48px; }
+html.tablet .mic-error { padding: 12px 16px; }
 
 /* The per-frame brightness filter is not used in tablet mode, and a blur on
    the panels behind a focus would be a full-screen repaint. */
@@ -2497,12 +2480,12 @@ html.tablet .nav-back {
   width: auto;
   height: 48px;
   padding: 0 14px;
-  font-size: 18px;
 }
-html.tablet .btn-transcript { font-size: 18px; padding: 12px 16px; }
+html.tablet .btn-transcript { padding: 12px 16px; }
 html.tablet .tr-close,
 html.tablet .free-card-close {
-  font-size: 28px;
+  /* The same cross as on the desk would fill its 48px target edge to edge. */
+  font-size: var(--t-title);
   padding: 0;
   display: inline-grid;
   place-items: center;
@@ -2516,8 +2499,8 @@ html.tablet .free-card-close { position: absolute; top: 8px; right: 8px; }
   border: 1px solid hsla(var(--hue), 70%, 65%, 0.35);
   background: transparent;
   color: var(--cyan-bright);
-  font: 11px/1 var(--mono);
-  letter-spacing: 0.14em;
+  font: var(--t-label)/1 var(--mono);
+  letter-spacing: var(--caps);
   text-transform: uppercase;
   cursor: pointer;
 }
@@ -2538,18 +2521,18 @@ html.tablet .free-card-close { position: absolute; top: 8px; right: 8px; }
   background: hsla(0, 55%, 16%, 0.94);
   border: 1px solid hsla(0, 80%, 62%, 0.75);
   color: #ffd5d8;
-  font: 600 16px/1.3 var(--font);
-  letter-spacing: 0.04em;
+  font: 600 var(--t-title)/1.3 var(--font);
+  letter-spacing: 0.02em;
   text-align: center;
   pointer-events: none;
 }
-html.tablet .offline-banner { font-size: 24px; padding: 14px 22px; }
+html.tablet .offline-banner { font-size: var(--t-body); padding: 14px 22px; }
 
 .stale-note {
   flex: 1 1 100%;
   margin-top: 4px;
-  font-size: 10px;
-  letter-spacing: 0.08em;
+  font-size: var(--t-label);
+  letter-spacing: var(--caps);
   text-transform: uppercase;
   color: var(--text-muted);
   text-align: right;

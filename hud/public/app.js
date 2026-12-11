@@ -619,7 +619,7 @@ function drawThroughWaveform(ctx, cx, cy, R, coreR, hue, energy, t) {
    the page out again. In the corner the line is not shown and has no box, so it is neither
    measured nor drawn there; the dock says so in an attribute, which costs no layout to read. */
 const waveBox = { w: 0, h: 0, dpr: 0 };
-const voiceLine = { level: 0, last: null, dock: null };
+const voiceLine = { level: 0, last: null, dock: null, still: '' };
 function measureWave(canvas) {
   waveBox.w = 0;
   if (!canvas) return;
@@ -636,14 +636,6 @@ function drawStatusWave(canvas, t) {
   const w = waveBox.w;
   const h = waveBox.h;
   if (!w || !h) return;
-  const ctx = canvas.getContext('2d');
-  const tw = Math.round(w * dpr), th = Math.round(h * dpr);
-  if (canvas.width !== tw || canvas.height !== th) {
-    canvas.width = tw;
-    canvas.height = th;
-  }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
 
   /* Speaking follows the amplitude the orb already has, which is the playback level when there is
      one; 1.65 is that amplitude at full voice. Listening has no level to follow, so it sways. */
@@ -655,6 +647,21 @@ function drawStatusWave(canvas, t) {
   voiceLine.last = t;
   voiceLine.level = animate ? voiceLine.level + (want - voiceLine.level) * (1 - Math.exp(-dt * 14)) : want;
   const a = voiceLine.level < 0.004 ? 0 : voiceLine.level;
+
+  /* At rest the line is the same in every frame, and rest is most of a wall display's day: it is
+     drawn once for a colour and a size, and left alone until one of them or the voice changes. */
+  const tw = Math.round(w * dpr), th = Math.round(h * dpr);
+  const still = a === 0 ? Math.round(HUE) + ' ' + tw + ' ' + th : '';
+  if (still && still === voiceLine.still) return;
+  voiceLine.still = still;
+
+  const ctx = canvas.getContext('2d');
+  if (canvas.width !== tw || canvas.height !== th) {
+    canvas.width = tw;
+    canvas.height = th;
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
 
   /* Brightest in the middle and gone at both ends, so the line has no length to read: only whether
      it is still. One stroke and no shadow, so it costs a tablet less than the glow it replaces. */
@@ -877,6 +884,24 @@ function easeUsageDisplays() {
   });
 }
 
+/* The two roles a gauge's figure can have, in pixels. Read once: the scale is set on <html> before
+   the first paint (data-type, tablet mode) and does not change after it, and a computed style read
+   per gauge per frame is a style pass the paint loop does not otherwise make. */
+let gaugeType = null;
+function gaugeTypePx() {
+  if (gaugeType) return gaugeType;
+  const cs = getComputedStyle(document.documentElement);
+  const rem = parseFloat(cs.fontSize) || 16;
+  const px = (name, fallback) => {
+    const v = cs.getPropertyValue(name).trim();
+    const n = parseFloat(v);
+    if (!Number.isFinite(n)) return fallback;
+    return v.endsWith('rem') ? n * rem : n;
+  };
+  gaugeType = { label: px('--t-label', 10), meta: px('--t-meta', 11) };
+  return gaugeType;
+}
+
 function drawAccentRing(canvas, winKey) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
@@ -933,9 +958,9 @@ function drawAccentRing(canvas, winKey) {
      event, and a dash told nothing a clock can. */
   const reset = pct == null ? shortReset(winKey, w.resetsAt) : '';
   /* The figure in a gauge is text like any other: the meta size, or the label size for a reset,
-     at whatever the root size is on this screen. */
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  ctx.font = `600 ${rem * (reset ? 0.625 : 0.6875)}px ui-sans-serif, system-ui, sans-serif`;
+     as this screen has them, and never more than the ring has room for. */
+  const role = gaugeTypePx();
+  ctx.font = `600 ${Math.min(reset ? role.label : role.meta, size * 0.3)}px ui-sans-serif, system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(pct != null ? String(Math.round(pct)) : reset || '—', cx, cy + 0.5);
