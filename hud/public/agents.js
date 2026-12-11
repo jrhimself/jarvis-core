@@ -25,10 +25,11 @@
   'use strict';
 
   const TOPIC = 'agents';
-  /* Where on the orbit each kind of work stands; the front (pi/2) is the way
-     to the state line, where the sessions that need the user go. */
-  const ANGLE = { think: -Math.PI / 2, read: -0.3, write: 0.75, term: Math.PI - 0.75, web: Math.PI + 0.3 };
-  /* Open with nothing running: a quiet place at the back, beside the thinkers. */
+  /* Where on the orbit each kind of work stands. Thinking is what a session
+     does most, so it has the middle of the front, between terminal and
+     writing; behind the swarm its name could not be read. */
+  const ANGLE = { think: Math.PI / 2, read: -0.3, write: 0.75, term: Math.PI - 0.75, web: Math.PI + 0.3 };
+  /* Open with nothing running: a quiet place at the back. */
   const IDLE_AT = -Math.PI / 2 - 0.62;
   const ACTS = ['think', 'read', 'write', 'term', 'web'];
   const ACT_LABEL = { think: 'thinking', read: 'reading', write: 'writing', term: 'terminal', web: 'web' };
@@ -473,11 +474,12 @@
 
     setText(p.h2, t('Agents'));
     const count = (s, n, label) => { setText(s.n, String(n)); setText(s.label, label); };
-    count(p.all, list.length, t(list.length === 1 ? 'session' : 'sessions'));
+    /* Every row in the list is counted, the quiet ones too; the pill counts only the active ones. */
+    count(p.all, agents.length, t(agents.length === 1 ? 'session' : 'sessions'));
     count(p.you, you, t('for you'));
     count(p.wait, w.length, t('waiting'));
     setClass(p.wait.wrap, w.length ? 'w' : '');
-    count(p.quiet, quiet, t('folded'));
+    count(p.quiet, quiet, t('quiet'));
     p.quiet.wrap.hidden = quiet === 0;
     /* Folded while a session waits: the one line says who, and for what. */
     if (w.length) {
@@ -496,8 +498,10 @@
       setText(r.title, titleOf(a));
       r.title.hidden = titleOf(a) === '';
       setText(r.repo, a.repo || t('no repository'));
-      setClass(r.state, 'st' + (a.state === 'wait' && !a.quiet ? ' ag-clock' : ''));
-      setText(r.state, a.quiet ? t('folded') : stateShort(a));
+      /* A quiet session still says what it is doing, in its own colour; the
+         row is only dimmed. */
+      setClass(r.state, 'st' + (a.state === 'wait' ? ' ag-clock' : ''));
+      setText(r.state, stateShort(a));
     });
     for (let i = rows.length; i < p.rows.length; i++) p.rows[i].li.remove();
     sizeList();
@@ -549,7 +553,7 @@
   function tickClocks() {
     if (!parts || !waiting().length) return;
     inPanel().forEach((a, i) => {
-      if (a.state === 'wait' && !a.quiet && parts.rows[i]) setText(parts.rows[i].state, stateShort(a));
+      if (a.state === 'wait' && parts.rows[i]) setText(parts.rows[i].state, stateShort(a));
     });
   }
 
@@ -1573,7 +1577,18 @@
            step straight through that caption. So the step rises above what it
            would cross while there is room under the session, and failing that
            it goes the other way round. */
-        const beyond = (v) => past(v, v >= at ? 1 : -1);
+        /* Clear of the name may put the way down back into what it was
+           cleared of: from the middle of the front the gap between the state
+           line and the name is narrower than the name's margin. The lead then
+           comes down on the name's other side. */
+        const shut = (x) => rects.some((q) => x > q.l - 12 && x < q.r + 12 && level > q.t && e.foot < q.b);
+        const beyond = (v) => {
+          const s0 = v >= at ? 1 : -1;
+          const x1 = past(v, s0);
+          if (x1 === v || !shut(x1)) return x1;
+          const x2 = fit(at - s0 * (cw / 2 + 22));
+          return shut(x2) ? x1 : x2;
+        };
         const aside = (s) => {
           let jog = e.foot + 14;
           let to = beyond(clearX(e.x, s, jog, level, rects));

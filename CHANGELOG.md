@@ -15,6 +15,20 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.10.1] - 2026-12-11
+
+### Fixed
+
+- **Every session in the agents panel says what it is doing.** A session the agents feed marks as
+  quiet said "folded" in grey, so with one session at work the list was a column of "folded". It
+  now says done, idle, terminal, waiting and so on, in the colour of that state, and the row is
+  only dimmed. The header counts every row it lists, and the quiet ones as "quiet".
+- **A thinking session can be read.** Thinking is what a session does most, and it stood in the
+  middle of the back of the ring, behind the swarm. It now has the middle of the front, between
+  terminal and writing.
+- From there an overlap lead to a session beside the state line could run down through the state
+  line. It now comes down on the other side of the overlap's name.
+
 ## [2.10.0] - 2026-12-11
 
 The last of three changes that bring the HUD to the design in

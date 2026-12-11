@@ -318,10 +318,9 @@ html.ag-wait:is([data-ag-dock="min"], [data-ag-words="on"]) .ag-call { display: 
 .ag-row.wait b, .ag-row.wait .st { color: var(--ag-wait); }
 .ag-row.idle > i { background: none; border: 1px solid var(--ink-3); box-shadow: none; }
 .ag-row.idle b, .ag-row.idle .ti, .ag-row.idle .st { color: var(--ink-3); }
-/* Folded away as quiet: still listed, last and dimmed. */
+/* Quiet: still listed, last and dimmed, in the colour of what it is doing. */
 .ag-row.quiet { opacity: 0.55; }
-.ag-row.quiet > i { background: var(--ink-3); box-shadow: none; border: 0; }
-.ag-row.quiet .st { color: var(--ink-3); }
+.ag-row.quiet > i { box-shadow: none; }
 .ag-more {
   flex: none; align-self: flex-start; height: 20px; padding: 0 10px 0 38px; border: 0; background: none; cursor: pointer;
   display: flex; align-items: center; color: var(--ink-3); font: 400 var(--t-meta)/1.35 var(--mono); letter-spacing: 0.02em;
