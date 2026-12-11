@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HUD polish · mockup overview</title>
+<style>
+  :root {
+    --bg: #070c14; --card: #0d1520; --line: #1e2a3a; --ink: #e6eef7; --ink-2: #a9b8c9; --ink-3: #6f8196;
+    --cyan: hsl(200, 100%, 68%); --warn: #ff8a3d; --ok: hsl(150, 78%, 62%);
+    --font: "Segoe UI Variable Text", "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+    --mono: "Cascadia Mono", "Cascadia Code", Consolas, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--font); -webkit-font-smoothing: antialiased; }
+  main { max-width: 1080px; margin: 0 auto; padding: 48px 32px 96px; }
+  h1 { font-size: 30px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 19px; font-weight: 600; margin: 56px 0 14px; padding-top: 22px; border-top: 1px solid var(--line); }
+  p { margin: 0 0 12px; color: var(--ink-2); max-width: 74ch; }
+  .lede { font-size: 17px; color: var(--ink); }
+  .sub { color: var(--ink-3); font: 13px var(--mono); margin-bottom: 26px; }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font: 13px var(--mono); color: #cfe6ff; background: #101b29; padding: 1px 5px; border-radius: 4px; }
+  .open { display: inline-flex; align-items: center; gap: 10px; margin: 8px 0 4px; padding: 11px 18px; border-radius: 6px; font-weight: 600; color: #04121f; background: var(--cyan); }
+  .open:hover { text-decoration: none; filter: brightness(1.1); }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 4px; }
+  th, td { text-align: left; vertical-align: top; padding: 11px 14px 11px 0; border-top: 1px solid var(--line); }
+  th { font: 600 11px var(--font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); border-top: 0; }
+  td { color: var(--ink-2); }
+  td:first-child { color: var(--ink-3); font: 13px var(--mono); width: 34px; }
+  td b { color: var(--ink); font-weight: 600; }
+  .now { width: 46%; }
+  .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 18px 0 6px; }
+  figure { margin: 0; }
+  figure img { width: 100%; display: block; border: 1px solid var(--line); border-radius: 6px; }
+  figcaption { font-size: 13px; color: var(--ink-3); margin-top: 8px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 12px 0; }
+  .tile { display: block; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink-2); }
+  .tile:hover { border-color: var(--cyan); text-decoration: none; }
+  .tile b { display: block; color: var(--ink); font-weight: 600; margin-bottom: 2px; }
+  .tile span { font-size: 13px; }
+  .rules { counter-reset: r; padding: 0; margin: 0; list-style: none; display: grid; gap: 10px; }
+  .rules li { counter-increment: r; padding: 14px 16px 14px 52px; position: relative; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink-2); }
+  .rules li::before { content: counter(r); position: absolute; left: 16px; top: 13px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 600 13px var(--mono); color: #04121f; background: var(--cyan); }
+  .rules b { color: var(--ink); }
+  /* the specimen uses the proposal's own six roles */
+  .spec td { padding-top: 14px; padding-bottom: 14px; }
+  .spec td:first-child { width: auto; font: 13px var(--mono); color: var(--ink-2); white-space: nowrap; }
+  .s-label { font: 600 10px/1.2 var(--font); letter-spacing: 0.18em; text-transform: uppercase; color: var(--cyan); }
+  .s-meta { font: 400 11px/1.35 var(--mono); letter-spacing: 0.02em; color: var(--ink-2); }
+  .s-body { font: 400 13px/1.45 var(--font); color: var(--ink); }
+  .s-title { font: 500 16px/1.3 var(--font); color: var(--ink); }
+  .s-figure { font: 300 22px/1.1 var(--font); color: var(--ink); }
+  .s-hero { font: 200 40px/1 var(--font); color: #fff; }
+  .q { border: 1px solid var(--line); border-radius: 8px; background: var(--card); padding: 18px 20px; margin: 12px 0; }
+  .q h3 { margin: 0 0 6px; font-size: 16px; }
+  .q ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  .q li { color: var(--ink-2); padding-left: 26px; position: relative; }
+  .q li::before { content: attr(data-k); position: absolute; left: 0; font: 600 13px var(--mono); color: var(--ink-3); }
+  .q li.rec::before { color: var(--ok); }
+  .rec em { font-style: normal; font: 600 10px var(--font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ok); margin-left: 8px; }
+  .note { font-size: 13px; color: var(--ink-3); }
+  .done { border: 1px solid var(--line); border-left: 3px solid var(--ok); border-radius: 8px; background: var(--card); padding: 16px 20px; margin: 12px 0; color: var(--ink-2); }
+  .done b { color: var(--ink); }
+  .done .when { font: 13px var(--mono); color: var(--ok); margin-right: 10px; }
+  h3.group { font: 600 11px var(--font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); margin: 26px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>HUD polish</h1>
+  <div class="sub">mockup · 2026-12-11 · measured against main at 2.6.0</div>
+  <p class="lede">The desk already has its look. What it lacks is finish: the same thing drawn the same way everywhere, and nothing that overlaps, clips or goes soft. This mockup proposes three rules and shows what the desk, the orbit, the agents dock and the carousel look like when they are followed. A second round the same day adds the start-up, a panel that folds away, the state line and a projector under the swarm. A third gives the spoken words a place. Every question is answered; what was chosen is at the bottom of this page.</p>
+  <a class="open" href="hud.html">Open the mockup →</a>
+  <p class="note">The link plays the start-up, as every load does; <code>B</code> plays it again. The bar at the top of the mockup is the mockup's own and switches view, orbit, carousel, type size, what DELTA and LYRA are doing, the voice state and the voice line, and <code>▶ Turn</code> plays one spoken turn; <code>N</code> turns on numbered notes that say what changed and why. The swarm is the real one and turns when dragged. Invented data throughout. Made for a screen of 1280 px and wider; the stacked layout below 1100 px is not part of this proposal.</p>
+
+  <h2>What is off today</h2>
+  <p>Looked at with the current HUD running locally at 1600 × 950, with six invented sessions and one overlap.</p>
+  <table>
+    <tr><th></th><th class="now">Today</th><th>In the mockup</th></tr>
+    <tr><td>1</td><td><b>24 font sizes and 19 letter-spacings</b> across <code>styles.css</code> and <code>agents.css</code>, five of them on half pixels (8.5, 9.5, 10.5, 11.5, 12.5).</td><td>Six sizes, three letter-spacings. Every piece of text carries one of six roles.</td></tr>
+    <tr><td>2</td><td><b>The carousel scales panels with a transform</b> (× 1.64 at this window). A pull request title set at 12 px is drawn at 20; the same title on the desk at 12. Borders become 1.6 px and text goes soft.</td><td>The panel with the floor is laid out at its real size. A title is 16 px there and 16 px anywhere.</td></tr>
+    <tr><td>3</td><td><b>Neighbours in the carousel</b> are full panels at 38°, cut off by the side of the screen, and the centre panel is mostly empty glass.</td><td>Neighbours show a summary, stand inside the stage and fade at their outer edge. The centre panel has a full face of its own.</td></tr>
+    <tr><td>4</td><td><b>The overlap link runs behind the agents panel.</b> The layer is at z 40, the panel at 45, and the curve bends away from the orb, which is into the panel.</td><td>A gutter of its own between the sessions and the panel, drawn above the panel layer. One rule for every pair: a link leaves a session downwards, from the ring as well, and it moves only while one of the two is still at work.</td></tr>
+    <tr><td>5</td><td><b>The “To window” button is cut off.</b> The panel is tilted 10°, clips its overflow and has a maximum height; the last row pays. The tilt also softens every line of text in it.</td><td>Flat panel. The action is a row of the layout, so there is nothing for it to fall out of.</td></tr>
+    <tr><td>6</td><td><b>The orbit is one flat ellipse</b> and a dashed one, drawn over the orb at the back as well as the front. Sector names float beside it; “For you” sits at a fixed offset rather than over its group.</td><td>The ring passes behind the orb and in front of it. What labels it sits on it. One caption per group, centred and counted.</td></tr>
+    <tr><td>7</td><td><b>In the carousel the session tokens follow the orb</b> into the corner and land on each other, and the agents panel covers the carousel's own pager.</td><td>In the corner the sessions fold into one chip; the dock gives way to the pager.</td></tr>
+    <tr><td>8</td><td><b>Small things</b>: the agents pill inherits the page font and is larger than its neighbours; all six panels breathe at once; selection is a rotated square.</td><td>One pill size; only the panel with the floor glows; selection is a one-pixel reticle.</td></tr>
+  </table>
+  <div class="shots">
+    <figure><img src="before/desk.jpg" alt="The current desk with six sessions"><figcaption>Today, desk: the pink link disappears under the panel; “To window” touches the panel's lower edge.</figcaption></figure>
+    <figure><img src="before/carousel.jpg" alt="The current carousel"><figcaption>Today, carousel: type at 1.64 times its size, neighbours cut by the screen, tokens piled on the orb bottom left.</figcaption></figure>
+  </div>
+
+  <h2>Second round</h2>
+  <p>Six points raised on the first version, the same day.</p>
+  <table>
+    <tr><th></th><th class="now">Today</th><th>In the mockup</th></tr>
+    <tr><td>9</td><td><b>The swarm arrives inside a square.</b> At start-up its points fly in from a square ring outside the canvas, at full brightness, and are cut off at the canvas edge: for two seconds the edge of a 560 px box is visible.</td><td>The points come from a round ring and fade in through a haze, so there is no edge to see. The canvas may be any size around the swarm. The settled swarm is the same, pixel for pixel.</td></tr>
+    <tr><td>10</td><td><b>The agents layer is not part of the start-up.</b> Swarm, header, six panels, state line, footer: the sessions, the ring and the agents panel are simply there.</td><td>Same order, same timing, and the new parts have a place in it: the ring while the panels come in, the sessions one by one, then the state line, the panel and the link. About 4.4 s on the ring, as today; half a second more on the projector, where the platform lights first.</td></tr>
+    <tr><td>11</td><td><b>The agents panel is always open</b>, and the swarm is as large as the room beside it allows.</td><td>The panel folds to one line, with <code>F</code> or its button, and the swarm grows into the room: 470 to 541 px at 1600 × 950, 470 to 640 px at 1920 × 1080. A session that starts waiting opens it again; folded by hand while one waits, the line says who waits and for what.</td></tr>
+    <tr><td>12</td><td><b>“Standby” stands left of the orb's middle.</b> Lamp, word and voice line share one centred row, so the word is 46 px off the axis. The line is always moving a little.</td><td>The word stands alone on the axis; the lamp hangs outside it and the voice line lies under it, flat until there is a voice.</td></tr>
+    <tr><td>13</td><td><b>Dragging turns the swarm.</b></td><td>Kept as it is: same gesture, same limits, in both orbits.</td></tr>
+    <tr><td>14</td><td><b>Orbit C was a platform on the floor</b> with nothing between it and the swarm.</td><td>A projector: a lens in the platform, a cone of light with a plane that climbs it, scan lines over the swarm. At start-up the platform lights first and the swarm rises out of the lens. Ring or projector is a switch in the HUD itself (<code>O</code>); switching projects the swarm again.</td></tr>
+  </table>
+  <p class="note">Not in the mockup: the light sweep and border flash each panel gets as it arrives today. They stay as they are; the mockup fades the panels in to show the order only.</p>
+
+  <h2>Three rules</h2>
+  <ol class="rules">
+    <li><b>Six type sizes, in rem, and nothing else.</b> One knob, the root size, moves the whole desk between a monitor and a wall display.</li>
+    <li><b>Nothing that holds text is scaled by a transform.</b> A panel that should be larger is laid out larger. Depth comes from position, light and what is in front of what.</li>
+    <li><b>One stacking order, written down once.</b> Floor, orbit (back), orb, orbit (front), sessions, panels, links, toasts. A link is above a panel, always.</li>
+  </ol>
+
+  <h2>The scale</h2>
+  <table class="spec">
+    <tr><th>Role</th><th>Size</th><th>Specimen</th><th>Used for</th></tr>
+    <tr><td>label</td><td>10</td><td><span class="s-label">Work · PRs</span></td><td>Panel names, captions, callsigns, pills, buttons. Capitals, 0.18 em.</td></tr>
+    <tr><td>meta</td><td>11</td><td><span class="s-meta">demo/app · opened 2 h ago</span></td><td>Times, ids, paths, states. Monospace.</td></tr>
+    <tr><td>body</td><td>13</td><td><span class="s-body">Stand-up platform team</span></td><td>A row on the desk.</td></tr>
+    <tr><td>title</td><td>16</td><td><span class="s-title">Add retry with backoff to the sync worker</span></td><td>A row in the panel that has the floor; a selected session.</td></tr>
+    <tr><td>figure</td><td>22</td><td><span class="s-figure">16:31</span></td><td>The clock, secondary figures.</td></tr>
+    <tr><td>hero</td><td>40</td><td><span class="s-hero">128</span></td><td>The one figure a panel is about.</td></tr>
+  </table>
+  <p class="note">Sizes are in rem. “Wall +12%” in the mockup sets the root to 18 px and every role follows: 11 / 12 / 15 / 18 / 25 / 45.</p>
+
+  <h2>Screens</h2>
+  <h3 class="group">Start-up</h3>
+  <div class="grid">
+    <a class="tile" href="hud.html#view=desk&orbit=a"><b>Start-up · ring</b><span>Plays on load; B plays it again</span></a>
+    <a class="tile" href="hud.html#view=desk&orbit=c"><b>Start-up · projector</b><span>The platform lights, the swarm rises from the lens</span></a>
+    <a class="tile" href="hud.html#view=desk&orbit=c&dock=min&bootat=1750"><b>Held halfway</b><span>One frame of the projection, standing still</span></a>
+  </div>
+  <h3 class="group">Desk</h3>
+  <div class="grid">
+    <a class="tile" href="hud.html#view=desk&orbit=a&boot=0"><b>Ring</b><span>Ticks, lit arc, name on the ring</span></a>
+    <a class="tile" href="hud.html#view=desk&orbit=c&boot=0"><b>Projector</b><span>The swarm as a hologram over a platform</span></a>
+    <a class="tile" href="hud.html#view=desk&orbit=a&dock=min&boot=0"><b>Panel folded · ring</b><span>The swarm at its full size</span></a>
+    <a class="tile" href="hud.html#view=desk&orbit=c&dock=min&boot=0"><b>Panel folded · projector</b><span>The hologram at its full size</span></a>
+    <a class="tile" href="hud.html#view=desk&orbit=a&state=wait&boot=0"><b>One session waits</b><span>Orange: token, panel, beams, pill</span></a>
+    <a class="tile" href="hud.html#view=desk&orbit=a&dock=min&delta=wait&lyra=write&boot=0"><b>Folded while one waits</b><span>The line says who waits and for what</span></a>
+    <a class="tile" href="hud.html#view=desk&orbit=a&dock=min&voice=speaking&delta=done&lyra=done&boot=0"><b>Speaking</b><span>Colour, word and voice line follow the voice, and its words stand under the state line; S steps through the four states</span></a>
+    <a class="tile" href="hud.html#view=desk&orbit=a&type=tv&boot=0"><b>Wall size</b><span>Same desk, root at 18 px</span></a>
+  </div>
+  <h3 class="group">The words of a turn</h3>
+  <div class="grid">
+    <a class="tile" href="hud.html#view=desk&orbit=a&voice=listening&boot=0"><b>Listening</b><span>The question as it is heard; the panel is its one line</span></a>
+    <a class="tile" href="hud.html#view=desk&orbit=a&voice=speaking&boot=0"><b>Speaking · panel open</b><span>The words take the room of the panel's body; nothing else moves</span></a>
+    <a class="tile" href="hud.html#view=desk&orbit=c&dock=min&voice=speaking&boot=0"><b>Speaking · panel folded</b><span>Their room is kept free; on the projector the hologram is smaller for it</span></a>
+    <a class="tile" href="hud.html#view=desk&orbit=a&state=wait&voice=speaking&boot=0"><b>Speaking while one waits</b><span>The panel's one line says who waits and for what</span></a>
+    <a class="tile" href="hud.html#view=car&car=a&focus=1&voice=speaking&boot=0"><b>Speaking in the carousel</b><span>Between the panel and the pager, as wide as the panel</span></a>
+  </div>
+  <h3 class="group">Overlap between two sessions</h3>
+  <div class="grid">
+    <a class="tile" href="hud.html#view=desk&orbit=a&delta=write&boot=0"><b>Done + writing</b><span>One in the bay, one on the ring: the name stands in the gutter</span></a>
+    <a class="tile" href="hud.html#view=desk&orbit=a&delta=write&lyra=term&boot=0"><b>Writing + terminal</b><span>Both on the ring, on opposite sides: the name stands on a rail under it</span></a>
+    <a class="tile" href="hud.html#view=desk&orbit=a&delta=write&lyra=think&dock=min&boot=0"><b>Writing + thinking</b><span>One behind the swarm: its lead comes round the side of the ring</span></a>
+    <a class="tile" href="hud.html#view=desk&orbit=c&delta=write&lyra=term&boot=0"><b>Projector · both in front</b><span>Two leads down from the platform</span></a>
+    <a class="tile" href="hud.html#view=desk&orbit=c&delta=think&lyra=write&dock=min&boot=0"><b>Projector · one behind the beam</b><span>Its lead runs along the rim to the other</span></a>
+    <a class="tile" href="hud.html#view=desk&orbit=a&delta=wait&lyra=term&boot=0"><b>Waiting + terminal</b><span>D and L step each of the two through eight states</span></a>
+  </div>
+  <h3 class="group">Carousel and notes</h3>
+  <div class="grid">
+    <a class="tile" href="hud.html#view=car&car=a&focus=3&boot=0"><b>Carousel</b><span>Deck: neighbours stay in the room</span></a>
+    <a class="tile" href="hud.html#view=car&car=a&state=wait&focus=3&boot=0"><b>Carousel while one waits</b><span>The sessions fold into one chip, and it turns orange</span></a>
+    <a class="tile" href="hud.html#view=desk&orbit=a&notes=1&boot=0"><b>Desk with notes</b><span>Numbered pins; hover one</span></a>
+    <a class="tile" href="hud.html#view=desk&orbit=c&notes=1&boot=0"><b>Projector with notes</b><span>The same pins on the other orbit</span></a>
+    <a class="tile" href="hud.html#view=car&car=a&notes=1&focus=3&boot=0"><b>Carousel with notes</b><span>Pins 8 to 10</span></a>
+  </div>
+  <p class="note">In the carousel, <code>←</code> and <code>→</code> turn it and a click on a neighbour brings it to the centre. On the desk, <code>1</code> to <code>6</code> or a click selects a session, <code>F</code> folds the agents panel, <code>O</code> switches the orbit and a drag turns the swarm.</p>
+  <p class="note">Checked by measurement at 1280 × 800, 1600 × 950 and 1920 × 1080, in both type sizes, panel open and folded: for every one of the 64 combinations of what DELTA and LYRA can be doing, in both orbits, no link crosses a caption, a waiting session, the state line, the panel or a side column, the overlap name covers no session, and no two sessions touch. One exception, by design: on the projector a lead that runs along the rim passes behind a caption, as the rim itself does.</p>
+
+  <h2>What stays as it is</h2>
+  <p>The mockup shows where things stand, not everything the desk does. What it leaves out is not a proposal to remove it. Checked against the HUD at 2.6.0; these stay as they are today.</p>
+  <table>
+    <tr><th></th><th class="now">Today</th><th>In the mockup</th></tr>
+    <tr><td>a</td><td><b>A briefing turns the room.</b> While a briefing is read out the carousel turns to each panel as the voice reaches it, the line under the panel's name counts along (“Briefing · 03 / 06”), and the room returns to the desk when it is over. A single answer only lights the panel where it stands.</td><td>Not drawn. The pager shows the place in the ring, not in a briefing.</td></tr>
+    <tr><td>b</td><td><b>The arrival flash.</b> The panel that takes the floor lights twice inside a fifth of a second, a scan line runs down it, and it keeps a low glow while it has the floor.</td><td>Not drawn. The centre panel only glows.</td></tr>
+    <tr><td>c</td><td><b>The morph between the desk and the carousel</b>, and the orb's journey to the corner: the same journey when a card or a camera feed takes the floor.</td><td>Not drawn. The view switches at once.</td></tr>
+    <tr><td>d</td><td><b>The turn of the carousel</b>, eased by the stage.</td><td>A plain transition, there to show the order of the panels.</td></tr>
+    <tr><td>e</td><td><b>The light sweep and border draw</b> each panel gets at start-up.</td><td>Not drawn. The panels fade in.</td></tr>
+    <tr><td>f</td><td><b>A hand on the desk.</b> A click on a panel gives it the floor, a click on nothing gives it back. <code>W</code> <code>A</code> <code>N</code> <code>M</code> <code>P</code> <code>S</code> bring a panel forward, <code>←</code> <code>→</code> walk the carousel, <code>Esc</code> returns, <code>B</code> replays the start-up, <code>T</code> opens the transcript, <code>1</code> to <code>9</code>, <code>Enter</code> and <code>G</code> act on sessions.</td><td>The bar's keys (V, C, T, W, N, D, L, S) are the mockup's own and shadow some of these. Two keys are proposed for the HUD, both free today: <code>F</code> folds the agents panel, <code>O</code> switches the orbit.</td></tr>
+    <tr><td>g</td><td><b>Sessions travel.</b> A session whose work changes glides along the ring to its new place; one that starts waiting comes forward and a soft chime sounds; a toast says what a click did. A list longer than the panel ends in “+ N more”.</td><td>Sessions jump to their place. No sound, no toast, six rows.</td></tr>
+    <tr><td>h</td><td><b>The room breathes.</b> The floor grid drifts, a scan line crosses it, the horizon and the side beams pulse, the accent rail ticks, pills pulse, hero figures tick, the weather icon moves, the sparklines run.</td><td>Floor and beams are drawn still; the rest is not drawn.</td></tr>
+    <tr><td>i</td><td><b>The desk without data.</b> “Awaiting Core” in an empty panel, the brain pill while connecting or offline, the microphone error.</td><td>Not drawn. Every panel is full.</td></tr>
+    <tr><td>j</td><td><b>What comes over the desk.</b> The transcript drawer; a card Jarvis shows (text, a table, a picture, a camera feed) and its veil; a pack card enlarged in place.</td><td>Not drawn. They keep their place above the panels in the stacking order.</td></tr>
+    <tr><td>k</td><td><b>Without the agents pack</b> nothing of the agents layer is drawn, and the desk looks as it did before there were sessions.</td><td>Always six sessions.</td></tr>
+    <tr><td>l</td><td><b>Narrow, still and translated.</b> The stacked layout below 1100 px and the phone's compose sheet; the desk without motion for a window that asks for none; every label in the language Core sets.</td><td>Wide, moving and in English only.</td></tr>
+  </table>
+  <p class="note">Rule 2 is about a panel at rest. A panel on its way, or the flash's pulse of a few percent, may be scaled; the panel that has arrived is laid out at its real size.</p>
+  <p class="note">How this was checked: the page, every script's list of functions, the stage, the agents layer and the parts of the app that handle keys, clicks, briefings and focus were read; the stylesheet was searched for every animation. The link to Core and the panel renderers (2 900 lines) were read by their function lists and headers only.</p>
+
+  <h2>Found while checking</h2>
+  <p>Three things that had no place in the mockup. The first is lost today already and has its place now; the other two are decided and not drawn.</p>
+  <table>
+    <tr><th></th><th class="now">Today</th><th>In the mockup</th></tr>
+    <tr><td>1</td><td><b>The spoken words are behind the agents panel.</b> A “You” chip with what was asked and a “Jarvis” caption that follows the voice stand under the stage and fade six seconds after the answer. Measured at 1600 × 950 with six sessions: both lie under the agents panel, which is above them in the stacking order; only the upper edge of the chip shows.</td><td>Drawn since: under the state line. See “The words of a turn”.</td></tr>
+    <tr><td>2</td><td><b>Pack cards.</b> A strip of cards for the packs beyond the six panels sits under the state line, which is where the agents panel begins. Read from the code; no pack with a card was loaded to measure it.</td><td>A row of their own under the state line, there only when a pack has a window to show. Decided, question 8; not drawn.</td></tr>
+    <tr><td>3</td><td><b>The projector without sessions.</b> The ring is part of the agents layer and is not drawn without the pack.</td><td>Drawn whenever the projector is the chosen orbit. Decided, question 9; the mockup always has sessions.</td></tr>
+  </table>
+  <p class="note">When a card or a camera feed takes the floor the orb goes to the corner as it does for the carousel, so by this mockup's own rule the sessions fold into one chip there as well. Whether the agents panel then folds too is not drawn.</p>
+
+  <h2>The words of a turn</h2>
+  <p>Third round, after question 7 was answered with A. <code>▶ Turn</code> in the mockup's bar plays one turn from silence; <code>S</code> steps through it by hand.</p>
+  <table>
+    <tr><th></th><th class="now">Today</th><th>In the mockup</th></tr>
+    <tr><td>15</td><td><b>What was asked and what is said stand under the stage</b>, as two pills, where the agents panel covers them.</td><td>Under the state line, flat: who speaks as a label, the question on one line, the answer on two. While they show, the agents panel is its one line; a session that waits is named in it.</td></tr>
+    <tr><td>16</td><td><b>Their room is kept free at all times</b>, 168 px under the stage, so that a question appearing does not shrink the room.</td><td>With the panel open they take exactly the room its body had: over a whole turn the swarm, the state line and the sessions stay where they are, to within 0.02 px. With the panel folded by hand, 94 px is kept free under the state line, so a turn moves nothing there either.</td></tr>
+    <tr><td>17</td><td><b>The answer is shown as far as the voice has got</b>, its last 220 characters, and stays six seconds after the last word.</td><td>The same, measured by what fits on two lines rather than by a count; whole sentences leave first. Six seconds after the last word the words fade, and then the panel has its room back.</td></tr>
+    <tr><td>18</td><td><b>In the carousel</b> they stand between the panel and its name.</td><td>Between the panel and the pager, as wide as the panel. The panel keeps its size, except at 1280 × 800 in the wall type size, where it gives up 24 to 30 px.</td></tr>
+    <tr><td>19</td><td><b>The panel during a turn.</b> Nothing folds; the words are under it.</td><td>Asking for the panel, with <code>F</code> or its button, brings it back at once and the words of that turn go; the transcript has them. A panel folded by hand that would open for a waiting session opens once the words have gone.</td></tr>
+  </table>
+  <p>What keeping that room free costs. Nothing on the ring, which is limited by its width: 409, 541 and 640 px with the panel folded, as before. The projector is limited by its height and is smaller with the panel folded than it was (px, desk type size):</p>
+  <table class="spec">
+    <tr><th>Screen</th><th>Panel open</th><th>Folded, before</th><th>Folded, now</th></tr>
+    <tr><td>1280 × 800</td><td>188</td><td>370</td><td>269</td></tr>
+    <tr><td>1600 × 950</td><td>304</td><td>494</td><td>395</td></tr>
+    <tr><td>1920 × 1080</td><td>426</td><td>606</td><td>517</td></tr>
+  </table>
+  <p class="note">The other way, not chosen (question 10): keep no room, and let the swarm and the state line give way for the length of a turn.</p>
+  <p class="note">Checked by measurement at the three sizes, in both orbits and type sizes, panel open and folded, carousel as deck and as rail: the words touch nothing (state line, sessions, overlap name, panel, side columns, pager, the orb in the corner), the answer never runs past its two lines and the page does not scroll. The 64 combinations of what DELTA and LYRA can be doing were measured again with the words up and with the panel folded, at all three sizes: clean. A window that asks for no motion shows the question and the whole answer at once and drops them with the voice.</p>
+  <p class="note">Not drawn: an answer nobody asked for (a notice, the greeting), a typed command, and the desk without the agents pack, where there is no panel to lend the words room and it would be kept free as beside a folded panel. Seen while measuring and not changed: at 1280 × 800 the agents panel is 21 px taller while the selected session waits, and the swarm gives way for that.</p>
+
+  <h2>Decided</h2>
+  <div class="done"><span class="when">2026-12-11</span><b>Orbit: the ring and the projector, both, with a switch in the HUD.</b> Orbit B, the three lanes, is dropped and no longer in the mockup. The ring is the first version's orbit A; the projector is orbit C with the hologram asked for in the second round.</div>
+  <div class="done"><span class="when">2026-12-11</span><b>Dragging the swarm stays.</b></div>
+  <div class="done"><span class="when">2026-12-11</span><b>The spoken words stand under the state line, and the agents panel is its one line while they do.</b> Question 7, option A; drawn in the third round.</div>
+  <div class="done"><span class="when">2026-12-11</span><b>With the panel folded by hand, the room for the words is kept free under the state line.</b> Question 10, option A: a turn moves nothing, and the projector is smaller with the panel folded, by the table above.</div>
+  <div class="done"><span class="when">2026-12-11</span><b>Questions 1 to 6, 8 and 9 answered.</b> All ten are in the table below, each with what was chosen and what was not.</div>
+  <div class="done"><span class="when">2026-12-11</span><b>Set aside for another change:</b> the six panels showing what matters at that moment rather than six fixed subjects. Raised with question 8; a pack's own window keeps its row until then.</div>
+
+  <h2>Questions, and what was chosen</h2>
+  <p>All answered on 2026-12-11. The bar in the mockup still switches to the carousel and the voice line that were not chosen, for comparison; they are not part of what gets built.</p>
+  <table>
+    <tr><th></th><th>Question</th><th>Chosen</th><th class="now">Not chosen</th></tr>
+    <tr><td>1</td><td><b>Which carousel</b></td><td>Deck. The room stays three-dimensional; neighbours are summaries that fade at the edge.</td><td>Rail: all six panels as tabs under the centre panel.</td></tr>
+    <tr><td>2</td><td><b>The voice line</b></td><td>Under the word, always: flat at rest, moving with the voice.</td><td>Only while listening or speaking; no line.</td></tr>
+    <tr><td>3</td><td><b>The agents panel when a session starts waiting</b></td><td>A folded panel opens by itself and folds back once the session is answered. During a spoken turn it waits for the words to go.</td><td>It stays folded and its one line turns orange.</td></tr>
+    <tr><td>4</td><td><b>Which orbit a new device starts with</b></td><td>The ring. The switch is remembered per device.</td><td>The projector first.</td></tr>
+    <tr><td>5</td><td><b>Type on the wall display</b></td><td>Desk size on a monitor, +12% on the wall display, chosen per device.</td><td>One size everywhere, either of the two.</td></tr>
+    <tr><td>6</td><td><b>How to land it</b></td><td>Four pull requests, in this order: the swarm's start-up without the square; the type scale, panel chrome and state line; the agents layer (ring, projector, bay, link, folding panel, the words of a turn, the row for pack windows, its place in the start-up); the carousel.</td><td>One pull request for all of it.</td></tr>
+    <tr><td>7</td><td><b>Where the spoken words go</b></td><td>Under the state line; the agents panel is its one line while they show.</td><td>Above the panel, which gives up their height; as today, behind the panel.</td></tr>
+    <tr><td>8</td><td><b>Where pack cards go</b></td><td>A row of their own under the state line, there only when a pack has a window to show; the bay and the agents panel start under it and the swarm is sized with it counted in. The pack contract (<code>docs/packs.md</code>, standing desk windows) stays as it is.</td><td>Chips in the agents panel's header line. Removing them, which would leave a pack's own window without a place and change the contract.</td></tr>
+    <tr><td>9</td><td><b>The projector when there are no sessions</b></td><td>Drawn whenever it is the chosen orbit: it is what the swarm stands on.</td><td>Only with sessions, like the ring.</td></tr>
+    <tr><td>10</td><td><b>The words when the panel is folded by hand</b></td><td>Their room is kept free under the state line, 94 px. A turn moves nothing.</td><td>No room kept; the swarm gives way for the length of a turn.</td></tr>
+  </table>
+  <p class="note">Not drawn in the mockup and to be laid out when they are built: the row of pack windows (question 8) and the projector without sessions (question 9).</p>
+</main>
+</body>
+</html>
