@@ -142,13 +142,19 @@
       <span class="chip-label">Jarvis</span>
       <span class="chip-text" id="caption-text"></span>
     </p>
-    <div class="stage-nav">
-      <button type="button" class="nav-back" id="stage-back" aria-label="Back">Back</button>
-      <button type="button" class="nav-step" id="stage-prev" aria-label="Previous panel">‹</button>
-      <span class="nav-name"><span class="nav-dot" aria-hidden="true"></span><span id="stage-label"></span></span>
-      <button type="button" class="nav-step" id="stage-next" aria-label="Next panel">›</button>
+    <div class="stage-nav" id="stage-pager">
+      <span class="nav-name"><span id="stage-label"></span><span class="nav-place" id="stage-place"></span></span>
+      <div class="nav-bar">
+        <button type="button" class="nav-step" id="stage-prev" aria-label="Previous panel">‹</button>
+        <ol class="nav-ticks" id="stage-ticks" aria-hidden="true"></ol>
+        <button type="button" class="nav-step" id="stage-next" aria-label="Next panel">›</button>
+      </div>
     </div>
     <div class="stage-sub" id="stage-sub"></div>
+    <div class="stage-keys">
+      <span class="key-hint" aria-hidden="true"><span class="key">←</span><span class="key">→</span>browse</span>
+      <button type="button" class="nav-back" id="stage-back" aria-label="Back"><span class="key" aria-hidden="true">Esc</span>Back</button>
+    </div>
   </div>
 
   <footer class="footer">
