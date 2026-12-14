@@ -131,11 +131,6 @@ export class SelfDevelopment {
     this.#delegate = delegate;
   }
 
-  /** The slots a delegated job can land in, for the tools' descriptions. */
-  get delegationSlots(): readonly number[] {
-    return this.#delegate.slots;
-  }
-
   /**
    * Whether the machinery has everything it needs to open a pull request.
    *

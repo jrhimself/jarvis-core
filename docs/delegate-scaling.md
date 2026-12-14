@@ -4,6 +4,10 @@ An investigation, not a change. The question asked was: how could the number of 
 grow beyond a small fixed set, so more delegated jobs run side by side and idle runners are given
 back when they finish?
 
+*Since then (core 2.13.0, delegate-ssh 0.5.0) the elastic pool of §4 is built: the far side opens a
+slot for every job while its machine has room, measured before each spawn, and core reads what runs
+from `occupancy()` instead of a slot list. The rest is kept as it was written.*
+
 Written from one working deployment whose delegate is an SSH channel to a second machine with three
 slots. The shapes are general; the numbers are that deployment's, measured while two jobs were
 running, and yours will differ.
@@ -24,7 +28,8 @@ Three places know about slots, and only one of them decides.
 | core | nothing | `Delegate.slots` is a field; the health line and the HUD board are derived from it |
 
 Core is clean: there is no slot count anywhere in it. `composeBoard` makes one row per entry in
-`delegate.slots`, and the health line reads `${free.length} of ${delegate.slots.length} slots free`.
+`delegate.slots`, and the health line says how many of them are running; since 2.13.0 neither the
+line nor the HUD shows how many are free, because that pool is JARVIS' to manage.
 Widening the pool needs no change here — *unless* the pool is to be elastic, which is §4.
 
 Two consequences worth naming before any option:
@@ -137,7 +142,7 @@ This is the option that answers the question as asked. Its cost is a seam:
 
 - `Delegate.slots` is a static field read once at startup, and it feeds the health line and one HUD
   board row per slot. An elastic pool makes it either a method or a stale number. The board already
-  recomputes its own text from the rows it got (`board.ts` rewrites `N of M slots free`), so the HUD
+  recomputes its own text from the rows it got (`board.ts` rewrites the running count), so the HUD
   is closer to ready than the type is.
 - The pack would stop clamping to a hand-written list and take the far side's answer as authoritative.
   That is the right direction anyway — the far side is the machine being protected, and the comment at

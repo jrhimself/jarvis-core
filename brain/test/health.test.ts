@@ -231,7 +231,7 @@ test("a delegate gets a row of its own, asked through its check", async () => {
   assert.equal(checks.get("delegate")?.detail, "the host name does not resolve here");
 });
 
-test("a delegate without a check is asked through its free slots", async () => {
+test("a delegate without a check is asked through its free slots, and says what is running", async () => {
   const store = { all: () => [], proactiveCounts: () => ({ observations: 0 }) } as never;
   const config = { proactive: "off" } as never;
   const up = { available: true, slots: [4, 5], free: async () => [5] } as never;
@@ -239,7 +239,7 @@ test("a delegate without a check is asked through its free slots", async () => {
 
   const upRow = byServer(await runHealthChecks(specsFor(config, store, [], {}, up)));
   assert.equal(upRow.get("delegate")?.state, "ok");
-  assert.equal(upRow.get("delegate")?.detail, "1 of 2 slots free");
+  assert.equal(upRow.get("delegate")?.detail, "1 running");
 
   const goneRow = byServer(await runHealthChecks(specsFor(config, store, [], {}, gone)));
   assert.equal(goneRow.get("delegate")?.state, "down");

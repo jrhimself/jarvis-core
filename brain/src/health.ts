@@ -27,7 +27,7 @@
 import { proactiveAtLeast, type Config } from "./config.js";
 import type { Delegate, RunnerBoard } from "@jarvis/shared";
 
-import { withBoard } from "./dev/board.js";
+import { runningLine, slotReports, withBoard, withoutSlotCount } from "./dev/board.js";
 
 import type { MemoryStore } from "./memory/store.js";
 
@@ -191,10 +191,10 @@ function delegateProbe(delegate: Delegate): Probe {
   const known = delegateProbes.get(delegate);
   if (known !== undefined) return known;
   const probe: Probe = async () => {
-    if (delegate.check !== undefined) return delegate.check();
-    const free = await delegate.free();
-    if (free === null) throw new Error("unreachable");
-    return `${free.length} of ${delegate.slots.length} slots free`;
+    if (delegate.check !== undefined) return withoutSlotCount(await delegate.check());
+    const reports = await slotReports(delegate);
+    if (reports === null) throw new Error("unreachable");
+    return runningLine(reports.filter((report) => report.busy).length);
   };
   delegateProbes.set(delegate, probe);
   return probe;

@@ -60,7 +60,16 @@ import { language } from "./language.js";
 import { configurePlanStore, loadPlanUsage } from "./plan.js";
 import { attachWebsocket } from "./ws.js";
 import { healthWithBoard, lastHealth, publishHealth, runHealthChecks, specsFor } from "./health.js";
-import { boardSource, boardWatched, forgetRunner, onBoard, refreshBoard, topicOf, useBoardSource } from "./dev/board.js";
+import {
+  boardSource,
+  boardWatched,
+  forgetRunner,
+  onBoard,
+  refreshBoard,
+  slotReports,
+  topicOf,
+  useBoardSource,
+} from "./dev/board.js";
 
 /** How often every dependency is asked whether it still answers. */
 /** How often delegated runners that went quiet are looked in on. */
@@ -345,7 +354,7 @@ async function main(): Promise<void> {
   healthTimer.unref();
 
   // The runner board, and the delegate's health row kept in step with it: the
-  // row is a count of free slots, and the board knows that count sooner.
+  // row says how many sessions are running, and the board knows that sooner.
   useBoardSource(boardSource(store.devConnection(), async () => (await packSummary()).delegate));
   onBoard((board) => {
     const checks = lastHealth();
@@ -399,16 +408,21 @@ async function main(): Promise<void> {
         .then(async (packs) => {
           // Which job is in which slot, where the far side names them. One
           // question for the whole look: the answer is what tells a job that
-          // ended from a job whose slot has been handed on.
-          const seen = (await packs.delegate.occupancy?.()) ?? null;
+          // ended from a job whose slot has been handed on. A far side that
+          // cannot be asked cannot say a job is gone either, so the look waits.
+          const seen = await slotReports(packs.delegate);
+          if (seen === null) return;
           const running = new Map<number, string>(
-            (seen ?? [])
+            seen
               .filter((slot) => slot.busy && slot.job !== undefined)
               .map((slot) => [slot.slot, slot.job as string]),
           );
           await lookIn(
             watched,
-            packs.delegate.slots,
+            // Only the slots with something in them: the far side opens one per
+            // job and lists a free one or two beside them, and a job whose slot
+            // is free is a job whose runner has ended.
+            seen.filter((slot) => slot.busy).map((slot) => slot.slot),
             running,
             (slot, lines) => packs.delegate.tail(slot, lines),
             (report) => supervise(store, bot, config.suggestChat, report, closeSlot, runnerSeam),

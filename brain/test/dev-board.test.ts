@@ -6,10 +6,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { composeBoard, jobLine, topicOf, withBoard, type RunnerNote } from "../dist/dev/board.js";
+import { composeBoard, jobLine, slotReports, topicOf, withBoard, withoutSlotCount, type RunnerNote } from "../dist/dev/board.js";
 import { healthWithBoard } from "../dist/health.js";
 
-type Task = Parameters<typeof composeBoard>[2][number];
+type Task = Parameters<typeof composeBoard>[1][number];
+
+/** What a far side reports: the busy slots, and the free ones it offers. */
+function listed(busy: number[], free: number[] = []): { slot: number; busy: boolean }[] {
+  return [...busy.map((slot) => ({ slot, busy: true })), ...free.map((slot) => ({ slot, busy: false }))];
+}
 
 function task(id: number, slot: number | null, extra: Partial<Task> = {}): Task {
   return {
@@ -53,13 +58,12 @@ test("the check is shown why a job came up, since that is what a correction cont
   assert.equal(jobLine({ gap: "read-the-clock", instruction: "no reason given" }), "Read the clock");
 });
 
-test("every slot gets a row: its job, whether it is busy, and its last judged screen", () => {
+test("every reported slot gets a row: its job, whether it is busy, and its last judged screen", () => {
   const notes = new Map<number, RunnerNote>([
     [12, { state: "asking", text: "Which label?", at: Date.parse("2026-09-28T08:20:00Z") }],
   ]);
   const board = composeBoard(
-    [11, 12, 13],
-    [11, 13],
+    listed([12], [11, 13]),
     [task(16, 12, { gap: "search-the-full-mail-history" })],
     notes,
   );
@@ -76,31 +80,69 @@ test("every slot gets a row: its job, whether it is busy, and its last judged sc
 
 test("a reused slot shows its newest job, and a note never outlives the job it was about", () => {
   const notes = new Map<number, RunnerNote>([[11, { state: "working", at: 0 }]]);
-  const board = composeBoard([11], [], [task(3, 11), task(9, 11)], notes);
+  const board = composeBoard(listed([11]), [task(3, 11), task(9, 11)], notes);
   assert.equal(board.runners[0]?.job?.id, 9);
-  const empty = composeBoard([11], [11], [], notes);
+  const empty = composeBoard(listed([], [11]), [], notes);
   assert.equal(empty.runners[0]?.note, undefined);
 });
 
 test("an unreachable delegate says so instead of calling every slot idle", () => {
-  const board = composeBoard([11, 12], null, [task(1, 11)], new Map());
+  const board = composeBoard(null, [task(1, 11)], new Map());
   assert.equal(board.reachable, false);
   assert.equal(board.runners[0]?.busy, null);
   assert.equal(board.runners[0]?.job?.id, 1);
 });
 
-test("the delegate's health row takes its count from a newer board, and nothing else", () => {
-  const board = composeBoard([11, 12, 13], [13], [], new Map());
-  assert.equal(withBoard("3 of 3 slots free on somewhere", board), "1 of 3 slots free on somewhere");
+test("the delegate's health row says what is running, from a newer board, and nothing else", () => {
+  const board = composeBoard(listed([11, 12], [13]), [], new Map());
+  assert.equal(withBoard("3 of 3 slots free on somewhere", board), "2 running on somewhere");
+  assert.equal(withBoard("nothing running on somewhere", board), "2 running on somewhere");
+  const quiet = composeBoard(listed([], [11]), [], new Map());
+  assert.equal(withBoard("2 running on somewhere", quiet), "nothing running on somewhere");
   const checks = healthWithBoard(
     [
-      { server: "delegate", state: "ok", detail: "3 of 3 slots free on somewhere", ms: 80 },
+      { server: "delegate", state: "ok", detail: "nothing running on somewhere", ms: 80 },
       { server: "mail", state: "ok", detail: "3 of 3 slots free" },
     ],
     board,
   );
-  assert.equal(checks[0]?.detail, "1 of 3 slots free on somewhere");
+  assert.equal(checks[0]?.detail, "2 running on somewhere");
   assert.equal(checks[1]?.detail, "3 of 3 slots free");
   const down = healthWithBoard([{ server: "delegate", state: "down", detail: "unreachable" }], board);
   assert.equal(down[0]?.detail, "unreachable");
+});
+
+test("a probe that still counts free slots is told as what is running", () => {
+  assert.equal(withoutSlotCount("3 of 3 slots free on somewhere"), "nothing running on somewhere");
+  assert.equal(withoutSlotCount("1 of 3 slots free"), "2 running");
+  assert.equal(withoutSlotCount("answers in 40 ms"), "answers in 40 ms");
+});
+
+test("there is no fixed set of slots: a new slot number is a row like any other", () => {
+  const board = composeBoard(listed([11, 12, 13, 14, 27], [15]), [task(5, 27, { callsign: "ceres" })], new Map());
+  assert.deepEqual(
+    board.runners.map((row) => [row.slot, row.busy]),
+    [[11, true], [12, true], [13, true], [14, true], [15, false], [27, true]],
+  );
+  assert.equal(board.runners[5]?.job?.name, "ceres");
+});
+
+test("a job whose slot the far side no longer lists is on the board as not running", () => {
+  const board = composeBoard(listed([11], [12]), [task(8, 19)], new Map());
+  const row = board.runners.find((r) => r.slot === 19);
+  assert.equal(row?.busy, false);
+  assert.equal(row?.job?.id, 8);
+});
+
+test("a delegate is asked for its occupancy, and one without it for its fixed set", async () => {
+  const elastic = {
+    available: true,
+    free: async () => [15],
+    occupancy: async () => listed([11, 14], [15]),
+  } as never;
+  assert.deepEqual(await slotReports(elastic), listed([11, 14], [15]));
+  const fixed = { available: true, slots: [4, 5], free: async () => [5] } as never;
+  assert.deepEqual(await slotReports(fixed), [{ slot: 4, busy: true }, { slot: 5, busy: false }]);
+  const gone = { available: true, slots: [4, 5], free: async () => null } as never;
+  assert.equal(await slotReports(gone), null);
 });
