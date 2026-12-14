@@ -483,6 +483,28 @@ against the size and digest it declares, and a voice that would not load leaves 
 deployment reading as it was. The voices in the env file are the ones a deployment starts
 with and what `set_voice default` returns to.
 
+## Not talking over a call
+
+JARVIS speaks unasked -- a finished job, a pack's announcement, a scheduled result -- and none of
+that should land in the middle of a meeting. Whether there is one is something only the owner's
+own machine can see, so a watcher there rings `POST /call/state` with a bearer token
+(`JARVIS_CALL_TOKEN`) and one word: `{"state":"ringing"}`, `"incall"` or `"idle"`. That is the
+shape a watcher driving call lights already sends, so the same script, or whatever it reports to,
+can forward it unchanged.
+
+While the word is `ringing` or `incall`, every unprompted line is held instead of said. When it
+turns `idle` JARVIS waits (`JARVIS_CALL_GRACE_SECONDS`, ten by default) -- a call picked up again
+in that pause keeps everything for the end of that one -- and then says it all at once: a small
+model, given the persona, opens with an apology for barging in, in its own words and different
+each time, and tells what was held as one piece of conversation rather than a list, in the
+language JARVIS speaks. Without the model the lines are said as they were, behind a fixed
+apology. Only unprompted speech is held: an answer to a question somebody asked is not, both
+because they asked and because a watcher that counts any open microphone hears the HUD's own.
+
+A watcher that stops reporting mid-call would otherwise keep JARVIS quiet for good, so a call
+not heard to end in four hours is treated as over. A line that would have found no open screen
+is not kept for later; at most thirty lines are held per call, the newest kept.
+
 ## Configuration
 
 The brain reads environment variables at startup. Nothing here is required to start: an unconfigured
@@ -536,6 +558,7 @@ capability is simply not offered.
 | `JARVIS_GITHUB_REPO`, `GITHUB_TOKEN_JARVIS` | Repository and fine-grained token used to open and merge pull requests. Contents and pull-requests write on that one repository, nothing else. Without the token everything up to the push still works. |
 | `JARVIS_COMMIT_EMAIL` | The address a self-written commit is authored with. Unset, git's own configuration decides. |
 | `JARVIS_RUNNER_TOKEN` | The bearer token a machine running delegated jobs reports quiet panes with, at `POST /runner/report`. Empty, the route does not exist at all: a delegated slot then stays open until somebody closes it by hand, which is the behaviour of a deployment that delegates nowhere. |
+| `JARVIS_CALL_TOKEN`, `JARVIS_CALL_GRACE_SECONDS` | The bearer token a call watcher on the owner's machine reports with, at `POST /call/state`, and how long to wait after a call before saying what was held (10). Empty token, the route does not exist and nothing is ever held. See "Not talking over a call". |
 | `JARVIS_CREDENTIAL_EXPIRY` | When the credentials this deployment runs on stop working, as `name=YYYY-MM-DD` pairs separated by commas (`model_token=2027-08-23,github=2026-12-01`). For tokens whose expiry cannot be read back, like a long-lived model token. The hourly self check raises `invariant:expiry:<name>` from 30 days before the date, and at once for a date it cannot read. Empty checks nothing. |
 | `JARVIS_WATCH_IGNORE_PLATFORMS` | Integrations the watcher ignores outright, as the entity registry spells them, comma-separated. A vehicle integration and outdoor cameras are the usual entries: a sleeping car reports every door unavailable, and rain on a lens is motion. Empty watches everything. |
 | `JARVIS_DOOR_WATCH` | Cameras that put themselves on screen when a sensor beside them moves, as `camera.x=binary_sensor.a,binary_sensor.b`, several separated by `;`. A doorbell is the case it exists for: the picture is worth seeing while somebody is still standing there, and a question first costs exactly those seconds. An `event.*` entity counts as pressed on any new timestamp, a `binary_sensor` on the edge into `on`; the state a feed replays when it connects is not a trigger, and one camera shows again at most once every fifteen seconds, so a ring that moves three sensors is one window. The window is the moving picture where the camera relays one, stays a minute, replaces itself rather than stacking, and needs no proactive mode — but a page has to be open, and nothing is said out loud. Empty watches nothing. |

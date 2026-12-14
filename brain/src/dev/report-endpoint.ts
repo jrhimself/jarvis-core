@@ -14,48 +14,15 @@
  * caller gets an acknowledgement and hangs up.
  */
 
-import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import { bearer, readBody, sameToken } from "../bell.js";
 import type { RunnerReport } from "./runners.js";
 
 /** A pane of terminal output and a brief; anything larger is not a report. */
 const MAX_BYTES = 256 * 1024;
 
 const PATH = "/runner/report";
-
-/** Compares without leaking where two tokens start to differ. */
-function sameToken(given: string, expected: string): boolean {
-  const a = Buffer.from(given);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
-/** The bearer token on a request, or the empty string when there is none. */
-function bearer(req: IncomingMessage): string {
-  const header = req.headers.authorization ?? "";
-  const match = /^Bearer\s+(.+)$/i.exec(header.trim());
-  return match?.[1]?.trim() ?? "";
-}
-
-/** Reads a request body, refusing anything oversized rather than buffering it. */
-function body(req: IncomingMessage): Promise<string | null> {
-  return new Promise((resolve) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    req.on("data", (chunk: Buffer) => {
-      size += chunk.length;
-      if (size > MAX_BYTES) {
-        resolve(null);
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
-    req.on("error", () => resolve(null));
-  });
-}
 
 /** Whether a parsed body is the report it claims to be. */
 export function readReport(payload: unknown): RunnerReport | null {
@@ -100,7 +67,7 @@ export function serveRunnerReport(
     return true;
   }
 
-  void body(req).then((text) => {
+  void readBody(req, MAX_BYTES).then((text) => {
     if (text === null) {
       if (!res.headersSent) {
         res.writeHead(413);

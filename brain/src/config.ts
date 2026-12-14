@@ -217,6 +217,16 @@ export interface Config {
    */
   runnerToken: string;
   /**
+   * Shared secret a call watcher reports with, empty leaves the door shut.
+   *
+   * The watcher runs on the owner's own machine and says one word -- ringing,
+   * in a call, or free -- so JARVIS holds what it wanted to say until the call
+   * is over. Without a token the route does not exist and nothing is held.
+   */
+  callToken: string;
+  /** Seconds between the end of a call and the first held word. */
+  callGraceSeconds: number;
+  /**
    * When the credentials this deployment lives on stop working, as
    * `name=YYYY-MM-DD` pairs separated by commas. Empty checks nothing.
    *
@@ -611,6 +621,8 @@ export function loadConfig(): Config {
     houseOpsWebhookUrl: envString("HOUSE_OPS_WEBHOOK_URL", ""),
     houseOpsWebhookKey: envString("HOUSE_OPS_WEBHOOK_KEY", ""),
     runnerToken: envString("JARVIS_RUNNER_TOKEN", ""),
+    callToken: envString("JARVIS_CALL_TOKEN", ""),
+    callGraceSeconds: envNumber("JARVIS_CALL_GRACE_SECONDS", 10, 0, 600),
     credentialExpiry: envString("JARVIS_CREDENTIAL_EXPIRY", ""),
     suggestPerDay: envNumber("JARVIS_SUGGEST_PER_DAY", 6, 1, 50),
     quietFrom: envNumber("JARVIS_QUIET_FROM", 21, 0, 23),

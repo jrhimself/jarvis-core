@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 import { locale, timeZone, usingHostZone, type HomeProvider } from "@jarvis/shared";
 
-import { loadConfig } from "./config.js";
+import { loadConfig, ownerName } from "./config.js";
 import { parseDoorWatch, startDoorWatch } from "./door.js";
 import { createHome } from "./home/index.js";
 import { startCheckpointing } from "./memory/checkpoint.js";
@@ -31,7 +31,11 @@ import { Telegram } from "./telegram.js";
 import { handlePress, isQuiet } from "./proactive/suggest.js";
 import { packSummary, startLivePacks } from "./agent.js";
 import { stopLive, useLiveHub } from "./packs/live.js";
-import { speakUnprompted } from "./live.js";
+import { holdUnpromptedWith, speakNow, speakUnprompted } from "./live.js";
+import { CallHold, serveCallState } from "./call.js";
+import { catchUp } from "./catch-up.js";
+import { loadPersona } from "./persona.js";
+import { recordUsage } from "./memory/usage.js";
 import { serveRunnerReport } from "./dev/report-endpoint.js";
 import {
   consider,
@@ -189,12 +193,29 @@ async function main(): Promise<void> {
     },
   };
 
+  // Quiet while the owner is on a call: what comes up is held and said, as one
+  // message, a little after the call ends. Off without a watcher to say when.
+  const calls = new CallHold({
+    speak: speakNow,
+    compose: (held) =>
+      catchUp(held, language().current, {
+        persona: loadPersona().text,
+        owner: ownerName(config),
+        record: (message) => recordUsage(store, message, "catch-up"),
+      }),
+    graceMs: config.callGraceSeconds * 1000,
+  });
+  if (config.callToken !== "") holdUnpromptedWith((text) => calls.take(text));
+
   const server = createServer({ cert, key }, (req, res) => {
     // Images the assistant fetched come from memory, not from disk.
     if (serveMedia(req, res)) return;
 
     // What JARVIS remembers, for the HUD's memory panel.
     if (serveMemoryApi(req, res, store, config)) return;
+
+    // The owner's machine, saying whether a call is going on.
+    if (serveCallState(req, res, config.callToken, (state) => calls.set(state))) return;
 
     // A runner elsewhere, saying it has fallen quiet. Judging what that means
     // costs a model call, so it happens after the caller has been let go.
@@ -503,6 +524,7 @@ async function main(): Promise<void> {
     void closeSharedBrowser();
     stopDoorWatch();
     stopLive();
+    calls.stop();
     doorHome?.close();
     if (lookTimer !== null) clearInterval(lookTimer);
     clearInterval(boardTimer);

@@ -43,12 +43,53 @@ export function addLiveSession(session: LiveSession): () => void {
 }
 
 /**
- * Asks the most recently opened HUD to say a line.
+ * Something that may take a line now and say it later instead.
+ *
+ * Returns true when it took the line, which makes it its business from then on;
+ * false leaves the line to be said at once.
+ */
+export type SpeechHold = (text: string) => boolean;
+
+let hold: SpeechHold | null = null;
+
+/**
+ * Puts every unprompted line through `next` first, or through nothing again.
+ *
+ * Only lines nobody asked for pass here. An answer belongs to a turn somebody
+ * opened, and holding that back would make JARVIS ignore the person who is
+ * talking to it -- which is exactly what a call detector that hears the HUD's
+ * own microphone would otherwise do.
+ */
+export function holdUnpromptedWith(next: SpeechHold | null): void {
+  hold = next;
+}
+
+/**
+ * Asks the most recently opened HUD to say a line, unless it is being held.
  *
  * Returns whether anyone was there to hear it, so a caller that also writes to
- * Telegram can tell the difference between "said and sent" and "sent only".
+ * Telegram can tell the difference between "said and sent" and "sent only". A
+ * held line counts as heard: it will be, and a pack that counts its lines
+ * should not try again in the meantime.
  */
 export function speakUnprompted(text: string): boolean {
+  const spoken = text.trim();
+  if (spoken === "") return false;
+
+  // A line nobody would have heard now is not kept for later either: holding is
+  // "say it later instead of now", never "say it to a room that was empty".
+  if (sessions.size === 0) return false;
+  if (hold?.(spoken) === true) return true;
+
+  return speakNow(spoken);
+}
+
+/**
+ * Says a line on the newest HUD straight away, past any hold.
+ *
+ * For the hold itself, when it lets go.
+ */
+export function speakNow(text: string): boolean {
   const spoken = text.trim();
   if (spoken === "") return false;
 

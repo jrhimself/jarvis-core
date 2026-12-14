@@ -14,8 +14,10 @@ import type { DisplayPayload } from "@jarvis/shared";
 
 import {
   addLiveSession,
+  holdUnpromptedWith,
   liveSessionCount,
   showUnprompted,
+  speakNow,
   speakUnprompted,
   type LiveSession,
 } from "../dist/live.js";
@@ -112,4 +114,53 @@ test("a socket that died on the push reads as not shown", () => {
   });
   assert.equal(showUnprompted("door:x", CARD, { mode: "manual" }), false);
   forget();
+});
+
+test("a hold that takes a line keeps it off the speaker, and counts it as heard", () => {
+  const heard: string[] = [];
+  const taken: string[] = [];
+  const forget = addLiveSession(ear((text) => heard.push(text)));
+  holdUnpromptedWith((text) => {
+    taken.push(text);
+    return true;
+  });
+  try {
+    assert.equal(speakUnprompted("  pull request 4 is ready "), true);
+    assert.deepEqual(heard, []);
+    assert.deepEqual(taken, ["pull request 4 is ready"]);
+
+    // What the hold says when it lets go is not held a second time.
+    assert.equal(speakNow("Sorry to interrupt, but pull request 4 is ready"), true);
+    assert.deepEqual(heard, ["Sorry to interrupt, but pull request 4 is ready"]);
+  } finally {
+    holdUnpromptedWith(null);
+    forget();
+  }
+});
+
+test("a hold that declines leaves the line to be said at once", () => {
+  const heard: string[] = [];
+  const forget = addLiveSession(ear((text) => heard.push(text)));
+  holdUnpromptedWith(() => false);
+  try {
+    assert.equal(speakUnprompted("now"), true);
+    assert.deepEqual(heard, ["now"]);
+  } finally {
+    holdUnpromptedWith(null);
+    forget();
+  }
+});
+
+test("a line nobody would have heard is not held for later either", () => {
+  let asked = 0;
+  holdUnpromptedWith(() => {
+    asked += 1;
+    return true;
+  });
+  try {
+    assert.equal(speakUnprompted("empty room"), false);
+    assert.equal(asked, 0);
+  } finally {
+    holdUnpromptedWith(null);
+  }
 });
