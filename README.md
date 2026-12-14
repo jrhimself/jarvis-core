@@ -223,11 +223,18 @@ sentences about what the conversation was about. Per conversation rather than ev
 because a conversation is the smallest unit that makes sense of itself, and out of the answer's way
 because deciding mid-sentence what deserves remembering makes it slower and more long-winded.
 
-**Weekly, on a stronger model.** Consolidation rereads the entire fact table and proposes repairs:
+**Weekly, on the strongest model.** Consolidation rereads the entire fact table and proposes repairs:
 merge duplicates, resolve contradictions, drop what has gone stale, promote or demote what belongs
 in the core. Deliberately conservative — every proposed operation is validated against the facts that
 really exist, and losing something the owner said is worse than leaving redundancy in place. How
 often a fact was looked up is a signal, never a proof.
+
+**The core keeps itself small.** Past thirty facts, or six thousand characters, a model chooses which
+core facts are least needed in an arbitrary conversation and demotes them until twenty-four are left.
+Nobody is asked: demotion removes nothing, the fact is still recalled and still volunteered when a
+question reaches for it, and which detail stops riding along in every prompt is not a choice the
+owner should have to make. It runs when a fact is promoted, when the service starts and after the
+weekly pass, and `node dist/consolidate-cli.js core` runs it by hand.
 
 **Recipes, from its own tool calls.** Every turn records which tools it used and with what. The same
 weekly pass reads three weeks of that back and writes down the patterns that keep resolving to the
@@ -306,13 +313,23 @@ answer follows from the brief, from what he knows, or from ordinary engineering 
 is typed into the runner through the delegate's `reply`, and the owner is told what was asked and
 answered. What is the owner's to decide — taste, money, access, anything that cannot be undone — or
 what JARVIS is unsure of goes to the owner's chat. A reply to that message goes back into the runner.
-After five answers in one job, or the same question twice, the owner hears of it instead. Runners
-that stay quiet for half an hour are looked in on from this side, because one stuck on a prompt never
-ends a turn. A pane that is byte for byte what it was two hours ago is not working on anything — a
-runner at work redraws its own line every second — so that standstill goes to the chat once, with
-the buttons that close the slot and the offer to type an answer into it, and again if the screen
-moves and stops again. A job whose runner has disappeared is marked as failed. A job the runner
-declared done has its slot closed, and its record says what the runner left behind.
+After five answers in one job, or the same question twice, the owner hears of it instead. Nobody sits
+at a runner's keyboard, so JARVIS closes what is over himself. Runners that stay quiet for half an
+hour are looked in on from this side, because one stuck on a prompt never ends a turn. A pane that is
+byte for byte what it was two hours ago is not working on anything — a runner at work redraws its own
+line every second — so its slot is closed and the chat told, unless it is waiting for the owner's
+answer to a question, which it may do as long as it takes. A runner whose account has run out is
+neither stuck nor done: its slot is held, the owner is told once, and it is told to carry on at every
+look until it does. A job whose runner has disappeared is marked as failed. A job the model reads as
+over has its slot closed: one the runner declared done itself is recorded as finished and announced,
+one it did not is recorded quietly. What a runner never pushed is the far side's to keep.
+
+Each delegated job goes by a call sign in the same style as the coding sessions round the orb —
+CYGNUS, PERSEUS, HYDRA — chosen when it is handed on and kept with the job, so the chat, the voice
+and the screen all say which job and not which slot. The slot is only the runner tools' address.
+A Close button names the job as well as the slot, and the far side refuses to close a slot that
+holds another job by then: slots are reused, and a button for a job long over must not take down
+the next one.
 
 Which of the two it is comes from `brain/src/dev/guard.ts`, from a described shape — which
 repository, which files, does this need a package, a secret, another machine — and never from asking
@@ -452,6 +469,14 @@ dashboard -- so there the id is taken as given. A name that is not an id is look
 than guessed at: `cori` finds `en_GB-cori-high`, and the highest quality of several wins
 while the rest are offered as alternatives.
 
+A Piper voice reads one language, the one its id starts with. Given another it does not
+refuse: `en_GB-cori-high` reads Dutch words as if they were English. So a Piper voice asked
+for "both" is set for its own language only, and the other language keeps its voice; asked
+for a language it cannot read, nothing changes. A stored Piper voice that does not fit its
+language -- left by a version that set one voice for both -- is passed over for the
+deployment's own. ElevenLabs and Fish voices read any language their model does and are not
+narrowed.
+
 A Piper voice that is not on the machine yet is two files and a download, so `set_voice`
 fetches it: the published collection's index says which files and how big, each is verified
 against the size and digest it declares, and a voice that would not load leaves the
@@ -474,6 +499,7 @@ capability is simply not offered.
 | `JARVIS_STT_LANGUAGES` | For `whisper`: the languages a person may speak, comma separated (default `nl,en`). This is not the language the assistant answers in: forced to English, Whisper translates Dutch into English, word by wrong word. With one language that is the language; with several the model picks, once per utterance. |
 | `JARVIS_STT_PYTHON`, `JARVIS_STT_MODELS`, `JARVIS_STT_MODEL`, `JARVIS_STT_PARTIALS` | For `whisper`: the Python with `faster-whisper` installed (`JARVIS_STT_PYTHON`, default `python3`), the directory the model is downloaded into (`data/stt`), which model (`base` by default: the smallest that reads Dutch well, about 550 MB of memory; `tiny` is enough for English alone, `small` needs over a gigabyte and a faster CPU than two old cores), and whether text appears while the person is still speaking (`JARVIS_STT_PARTIALS`, on by default; off leaves the model idle until each sentence ends). |
 | `JARVIS_VOICE_ID`, `JARVIS_VOICE_ID_EN` | Which ElevenLabs voice speaks; empty English means one voice speaks both. |
+| `JARVIS_ELEVENLABS_MODEL`, `JARVIS_ELEVENLABS_RATE` | How ElevenLabs sounds. The model is `eleven_flash_v2_5` by default, the fastest; `eleven_multilingual_v2` sounds best, starts a little later and costs twice the credit per character. The rate is what it streams at: `16000` by default, `22050` or `24000` on any plan, `44100` from Pro. The HUD plays each turn at the rate it is told, and recorded lines are kept per model and rate. |
 | `FISH_AUDIO_API_KEY` | A second voice, from Fish Audio. Its `s2.1-pro-free` model has no character cap and costs nothing, where the free ElevenLabs tier runs out after ten minutes of speech a month; what it gives up is per-character timing (the transcript is paced by the audio's length instead), latency guarantees, and the promise not to train on what it is sent. |
 | `JARVIS_VOICE_PROVIDER` | `elevenlabs`, `fish` or `piper`: who speaks. Piper has no key to notice, so it speaks only when named; between the other two, this decides who speaks when both keys are given. Unset, whichever key was given speaks, and ElevenLabs when both are. |
 | `JARVIS_PIPER_PYTHON`, `JARVIS_PIPER_MODELS`, `JARVIS_PIPER_VOICE`, `JARVIS_PIPER_VOICE_EN` | A voice that runs on this machine, with no account and nothing to run out of: Piper, in a Python environment with `piper-tts` installed (`JARVIS_PIPER_PYTHON`, default `python3`). `JARVIS_PIPER_MODELS` is the directory of downloaded voices (`<name>.onnx` beside `<name>.onnx.json`, default `data/piper`), and the two voice variables name one for Dutch (`nl_NL-pim-medium`) and one for English (`en_GB-alan-medium`). A sentence is spoken about a tenth of its length on two ageing cores, and the model is kept loaded in one process shared by all turns. Like Fish it sends no per-character timing. The two voice variables are what the deployment starts with; from there `set_voice` decides, as above. |
@@ -499,7 +525,7 @@ capability is simply not offered.
 | `JARVIS_SUGGEST_PER_DAY`, `JARVIS_QUIET_FROM`, `JARVIS_QUIET_TO` | How many findings may be put in a rolling day (6), and the local hours nobody is to be spoken to in (21 to 7). Equal hours mean never quiet. |
 | `HOUSE_OPS_WEBHOOK_URL`, `HOUSE_OPS_WEBHOOK_KEY` | When set, ripe anomalies are POSTed as JSON to House Ops for triage (Bearer key when non-empty) and Telegram is skipped for those findings. Unset keeps the previous Telegram path so a host without these variables does not go silent. If the webhook fails, escalate-hint rows may fall back to Telegram when it is configured. |
 | `JARVIS_SESSION_IDLE_MIN`, `JARVIS_SESSION_MAX_TURNS` | When a conversation is dropped (20 minutes, 30 turns). |
-| `JARVIS_MODEL`, `JARVIS_ESCALATE_MODEL` | What turns run on (`sonnet`), and what a turn is raised to once a tool has failed or building work has started. Empty escalation keeps every turn on the one model. Raising is per turn and mid-turn: the answer that follows a failed tool call is the one that gets the stronger model, and the next ordinary question goes back. |
+| `JARVIS_MODEL`, `JARVIS_ESCALATE_MODEL` | What turns run on (`sonnet`) until a model is picked in the HUD's header, which then wins and is kept in the database; the agents JARVIS directs (the self-development worker, the stand-in) run on Opus 5.5 regardless, and what a turn is raised to once a tool has failed or building work has started. Empty escalation keeps every turn on the one model. Raising is per turn and mid-turn: the answer that follows a failed tool call is the one that gets the stronger model, and the next ordinary question goes back. |
 | `JARVIS_FALLBACK_MODEL` | Tried when the primary model is overloaded. The primary is retried at the start of every turn, so an outage does not demote the conversation for good. |
 | `JARVIS_BRIEFING_CACHE_HOURS` | How long the last briefing is said again from memory instead of fetched again (`2`; `0` keeps none). The turn in which a tool was called with `briefing: true` is the briefing; `briefing_again` puts its windows back and hands the text over. |
 | `JARVIS_MAX_STEPS`, `JARVIS_MAX_TURN_USD` | Brakes on a single question: how many steps it may take (16; `0` removes the limit) and what it may cost in dollars (`0`, meaning no limit). A turn that trips one is answered with the stopped sentence and the conversation continues. |

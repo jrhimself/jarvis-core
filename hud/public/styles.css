@@ -383,6 +383,19 @@ html[data-live="0"] .accent-rail span { animation: none; }
   animation: pill-pulse 2.4s ease-in-out infinite;
 }
 html[data-live="0"] .pill .dot { animation: none; }
+.pill[hidden] { display: none; }
+.pill-model select {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.pill-model select:focus-visible { outline: 1px solid var(--cyan); outline-offset: 2px; }
+.pill-model option { color: #000; text-transform: none; }
 
 @keyframes pill-pulse {
   0%, 100% { opacity: 0.7; box-shadow: 0 0 6px var(--cyan-glow); }
@@ -1778,7 +1791,6 @@ html.is-focusing .footer {
 .fit-item.runner-stalled .t,
 .fit-item.runner-stalled .sub { color: var(--orange); }
 .fit-item.runner-done .sub { color: var(--cyan-bright); }
-.fit-item.runner-idle .body { color: var(--text-muted); }
 .list.facts-list li {
   display: block;
   padding: 3px 0;

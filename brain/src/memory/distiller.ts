@@ -23,6 +23,7 @@
 
 import { query } from "@anthropic-ai/claude-agent-sdk";
 
+import { keepCoreSmall } from "./core-trim.js";
 import { relatedFacts, writeFact } from "./tools.js";
 import { recordUsage } from "./usage.js";
 import { loadConfig, ownerName } from "../config.js";
@@ -207,6 +208,7 @@ export async function distilSession(store: MemoryStore, sessionId: string | null
         reason: "distilled",
       });
     }
+    if (facts.some((proposal) => proposal.core === true)) keepCoreSmall(store);
 
     // Only a real conversation gets an entry of its own; the null bucket is the
     // pile of turns from before sessions were recorded and belongs to no one.

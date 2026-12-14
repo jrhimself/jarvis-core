@@ -20,8 +20,10 @@ import { decode, encode } from "@msgpack/msgpack";
 import { WebSocketServer, type WebSocket } from "ws";
 
 import { loadConfig, type Config } from "../dist/config.js";
+import { forcesLanguage, streamUrl } from "../dist/voice/elevenlabs.js";
 import { FishVoice, fishVoiceIdFor, readEvent, startEvent } from "../dist/voice/fish.js";
-import { defaultVoiceFor, openVoice, voiceConfigured, voiceKeyVariable } from "../dist/voice/index.js";
+import { defaultVoiceFor, openVoice, voiceConfigured, voiceKeyVariable, voiceRate } from "../dist/voice/index.js";
+import { pcmDurationMs } from "../dist/voice/pace.js";
 import { lineKey, recordLine, RecordedLines } from "../dist/voice/lines.js";
 import { withEnv } from "./helpers.ts";
 
@@ -38,6 +40,8 @@ const BLANK = {
   JARVIS_VOICE_ID: undefined,
   JARVIS_VOICE_ID_EN: undefined,
   JARVIS_VOICE_SPEED: undefined,
+  JARVIS_ELEVENLABS_MODEL: undefined,
+  JARVIS_ELEVENLABS_RATE: undefined,
 };
 
 function configWith(vars: Record<string, string | undefined>): Config {
@@ -98,6 +102,56 @@ test("the provider follows the key that was given, and ElevenLabs when both are"
       .voiceProvider,
     "fish",
   );
+});
+
+test("ElevenLabs streams the fast model at 16 kHz unless the deployment asks for more", () => {
+  const plain = configWith({ ELEVENLABS_API_KEY: "e" });
+  assert.equal(plain.elevenLabsModel, "eleven_flash_v2_5");
+  assert.equal(plain.elevenLabsRate, 16000);
+  assert.equal(
+    streamUrl(plain, "voice id", "nl"),
+    "wss://api.elevenlabs.io/v1/text-to-speech/voice%20id/stream-input" +
+      "?model_id=eleven_flash_v2_5&output_format=pcm_16000&language_code=nl",
+  );
+
+  // The model that sounds best refuses a language to hold to, so none is sent.
+  const studio = configWith({
+    ELEVENLABS_API_KEY: "e",
+    JARVIS_ELEVENLABS_MODEL: "eleven_multilingual_v2",
+    JARVIS_ELEVENLABS_RATE: "24000",
+  });
+  assert.equal(
+    streamUrl(studio, "daniel", "nl"),
+    "wss://api.elevenlabs.io/v1/text-to-speech/daniel/stream-input" +
+      "?model_id=eleven_multilingual_v2&output_format=pcm_24000",
+  );
+  assert.equal(voiceRate(studio), 24000);
+
+  // A rate ElevenLabs does not stream at falls back rather than failing a turn.
+  assert.equal(configWith({ ELEVENLABS_API_KEY: "e", JARVIS_ELEVENLABS_RATE: "48000" }).elevenLabsRate, 16000);
+  assert.equal(forcesLanguage("eleven_turbo_v2_5"), true);
+  assert.equal(forcesLanguage("eleven_v3"), false);
+});
+
+test("the rate a turn is played at is the speaking service's: ElevenLabs' own, 16 kHz otherwise", () => {
+  const asked = { JARVIS_ELEVENLABS_RATE: "24000", FISH_AUDIO_API_KEY: "f" };
+  assert.equal(voiceRate(configWith({ ...asked, JARVIS_VOICE_PROVIDER: "fish" })), 16000);
+  assert.equal(voiceRate(configWith({ ...asked, JARVIS_VOICE_PROVIDER: "piper" })), 16000);
+  // One second of 16-bit mono at each rate.
+  assert.equal(pcmDurationMs(48000, 24000), 1000);
+  assert.equal(pcmDurationMs(32000), 1000);
+});
+
+test("a recorded line is kept per ElevenLabs model and rate, and Piper's keys do not move", () => {
+  const flash = configWith({ ELEVENLABS_API_KEY: "e" });
+  const studio = configWith({ ELEVENLABS_API_KEY: "e", JARVIS_ELEVENLABS_MODEL: "eleven_multilingual_v2" });
+  const wide = configWith({ ELEVENLABS_API_KEY: "e", JARVIS_ELEVENLABS_RATE: "24000" });
+  const keys = [flash, studio, wide].map((config) => lineKey(config, "Een moment.", "nl", "v"));
+  assert.equal(new Set(keys).size, 3);
+
+  const piper = configWith({ JARVIS_VOICE_PROVIDER: "piper" });
+  const piperWide = configWith({ JARVIS_VOICE_PROVIDER: "piper", JARVIS_ELEVENLABS_RATE: "24000" });
+  assert.equal(lineKey(piper, "Een moment.", "nl", "v"), lineKey(piperWide, "Een moment.", "nl", "v"));
 });
 
 test("configured means the chosen service has its key, not that any key exists", () => {

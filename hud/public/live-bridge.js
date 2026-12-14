@@ -383,22 +383,25 @@
     return Math.floor(h / 24) + 'd';
   }
 
-  /* One row per runner that has something to show: what it works on, whether
+  /* One row per session that has something to show: what it works on, whether
      the far side calls it busy, what its last screen was judged to mean, and
-     for how long. Idle slots with nothing on them fold into one line, so three
-     empty slots cost one row and not three. */
+     for how long. An empty slot is not shown at all: JARVIS opens a session
+     when he hands a job on and closes it when the job is over, so how many
+     places are free is his to manage and says nothing to the owner. */
   function runnerRows(board) {
     if (!board || !Array.isArray(board.runners) || !board.runners.length) return { html: '', shown: false };
     if (!board.reachable) {
       return { html: rowHtml('mark', 'RUN', 'Runners unreachable', 'the delegate did not answer'), shown: true };
     }
     let html = '';
-    let idle = 0;
     board.runners.forEach(function (r) {
       const job = r.job || null;
       const note = r.note || null;
-      if (!job && r.busy === false) { idle += 1; return; }
-      const t = 'R' + r.slot;
+      if (!job && r.busy === false) return;
+      /* A job goes by its call sign, like the sessions round the orb. The slot
+         number is only the runner tools' address, so a job without a call
+         sign is a session like any other. */
+      const t = (job && job.name) || 'RUN';
       if (!job) {
         html += rowHtml('', t, 'Busy', 'not started by JARVIS');
         return;
@@ -415,7 +418,6 @@
       bits.push('#' + job.id);
       html += rowHtml(cls, t, job.topic || 'a job', bits.filter(Boolean).join(' · '));
     });
-    if (idle) html += rowHtml('runner-idle', 'RUN', idle + (idle === 1 ? ' slot idle' : ' slots idle'), '');
     return { html: html, shown: true };
   }
 
@@ -1016,6 +1018,28 @@
         JarvisV2.unfocusPanel();
       }
     });
+
+    /* The model JARVIS answers on, picked in the header. Hidden until the brain
+       says what may be picked: an older brain never does, and a picker that
+       changes nothing is worse than none. */
+    (function () {
+      const pill = document.getElementById('pill-model');
+      const select = document.getElementById('model-select');
+      if (!pill || !select) return;
+      l.onModel(function (m) {
+        select.textContent = '';
+        m.options.forEach(function (option) {
+          if (!option || typeof option.id !== 'string') return;
+          const el = document.createElement('option');
+          el.value = option.id;
+          el.textContent = typeof option.label === 'string' ? option.label : option.id;
+          select.appendChild(el);
+        });
+        select.value = m.model;
+        pill.hidden = false;
+      });
+      select.addEventListener('change', function () { l.setModel(select.value); });
+    })();
 
     /* The screen has a language of its own, switched by asking JARVIS. */
     l.onUiLang(function (lang) {

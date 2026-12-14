@@ -53,7 +53,7 @@ export interface ModelSwitch {
  * machine tested once a week.
  */
 export class Escalation {
-  readonly #policy: EscalationPolicy;
+  #policy: EscalationPolicy;
   /** Whether the turn in progress has already been raised. */
   #raised = false;
   /** Whether the turn in progress hit an error. */
@@ -62,7 +62,30 @@ export class Escalation {
   #lastFailed = false;
 
   constructor(policy: EscalationPolicy) {
-    this.#policy = policy;
+    this.#policy = { ...policy };
+  }
+
+  /** The model every turn starts on. */
+  get base(): string {
+    return this.#policy.base;
+  }
+
+  /**
+   * Moves the model every turn starts on: somebody picked another one on the
+   * screen. Returns the change to make now, or null when there is none.
+   *
+   * A raised session stays raised for as long as escalation would have kept it
+   * there; the next `startTurn` brings it down to the new base rather than to
+   * the old one.
+   */
+  rebase(model: string): ModelSwitch | null {
+    const previous = this.#policy.base;
+    if (model === previous) return null;
+    this.#policy = { ...this.#policy, base: model };
+    if (this.#raised && this.enabled) return null;
+    const runningOn = this.#raised ? this.#policy.raised : previous;
+    this.#raised = false;
+    return runningOn === model ? null : { model, why: "chosen on the screen" };
   }
 
   /** False when no raising is configured, which makes every method a no-op. */

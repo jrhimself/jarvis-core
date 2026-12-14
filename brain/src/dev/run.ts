@@ -50,6 +50,7 @@ import {
   type PullRequest,
 } from "./github.js";
 import { refreshBoard, topicOf } from "./board.js";
+import { capitalised, pickCallsign, RECENT_NAMES, runnerName } from "./callsigns.js";
 import { escapeHtml, failureMessage, reviewMessage, spokenFailure, spokenReady } from "./notify.js";
 import { describePullRequest, matchPullRequests, pullNumber } from "./pull-requests.js";
 import { forget } from "./runners.js";
@@ -69,6 +70,7 @@ import {
   awaitingDevTask,
   createDevTask,
   delegatedDevTasks,
+  delegatedOn,
   devTask,
   gapAttempts,
   gapsToday,
@@ -76,6 +78,7 @@ import {
   latestDevTasks,
   runningDevTask,
   smallFixesToday,
+  takenCallsigns,
   updateDevTask,
   type DevTask,
 } from "./store.js";
@@ -126,11 +129,6 @@ export class SelfDevelopment {
   /** Hands this machinery somewhere to send the big half. */
   useDelegate(delegate: Delegate): void {
     this.#delegate = delegate;
-  }
-
-  /** The slots a delegated job can land in, for the tools' descriptions. */
-  get delegationSlots(): readonly number[] {
-    return this.#delegate.slots;
   }
 
   /**
@@ -217,24 +215,31 @@ export class SelfDevelopment {
     }
   }
 
+  /** What the job in a slot is called, for a sentence about it. */
+  runnerOn(slot: number): string {
+    const task = delegatedOn(this.db, slot);
+    return task === null ? `runner ${slot}` : runnerName(task);
+  }
+
   /** Hands the job to whatever the delegate is, and records where it went. */
   async delegateBig(
     instruction: string,
     reason: string,
     now: Date,
     gap: string | null = null,
-  ): Promise<{ ok: true; slot: number; id: number } | { ok: false; error: string }> {
+  ): Promise<{ ok: true; slot: number; id: number; name: string } | { ok: false; error: string }> {
     const handed = await this.#delegate.send({ instruction, reason });
     if (!handed.ok) return handed;
 
+    const name = pickCallsign(takenCallsigns(this.db, RECENT_NAMES));
     const id = createDevTask(
       this.db,
       { instruction, size: "big", state: "delegated", detail: reason, gap },
       now,
     );
-    updateDevTask(this.db, id, { slot: handed.slot, job: handed.job ?? null }, now);
+    updateDevTask(this.db, id, { slot: handed.slot, job: handed.job ?? null, callsign: name }, now);
     refreshBoard();
-    return { ok: true, slot: handed.slot, id };
+    return { ok: true, slot: handed.slot, id, name };
   }
 
   /**
@@ -278,9 +283,9 @@ export class SelfDevelopment {
       // Only the newest job on a slot owns what runs there now.
       const newest = delegatedDevTasks(this.db).filter((other) => other.slot === task.slot).at(-1);
       if (newest?.id === task.id) {
-        const result = await this.#delegate.kill(task.slot);
-        if (!result.ok && !/not running|no such|not found/i.test(result.error)) {
-          return { ok: false, error: `Runner ${task.slot} could not be closed: ${result.error}` };
+        const result = await this.#delegate.kill(task.slot, task.job ?? undefined);
+        if (!result.ok && !/not running|no such|not found|another job/i.test(result.error)) {
+          return { ok: false, error: `${capitalised(runnerName(task))} could not be closed: ${result.error}` };
         }
         forget(task.slot);
         if (result.ok) closed = task.slot;

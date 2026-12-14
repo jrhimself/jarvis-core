@@ -100,3 +100,38 @@ test("escalating to the model already in use is the same as not escalating", () 
   escalation.startTurn();
   assert.equal(escalation.onToolError(), null);
 });
+
+test("a model picked on the screen becomes the base from the next turn on", () => {
+  const escalation = fresh();
+  assert.deepEqual(escalation.rebase("haiku"), { model: "haiku", why: "chosen on the screen" });
+  assert.equal(escalation.base, "haiku");
+  assert.equal(escalation.rebase("haiku"), null);
+  assert.equal(escalation.startTurn(), null);
+});
+
+test("a raised session is brought down to the new base, not the old one", () => {
+  const escalation = fresh();
+  escalation.startTurn();
+  escalation.onToolError();
+  escalation.endTurn();
+  escalation.startTurn();
+  assert.equal(escalation.raised, true);
+  // Mid-raise the switch waits; the turn after the next one lands on the new base.
+  assert.equal(escalation.rebase("haiku"), null);
+  escalation.endTurn();
+  assert.deepEqual(escalation.startTurn(), { model: "haiku", why: "back to the usual model" });
+});
+
+test("picking the model a session was raised to leaves it where it is", () => {
+  const escalation = fresh();
+  escalation.startTurn();
+  escalation.onTool(`${DEV}start`);
+  assert.equal(escalation.rebase("opus"), null);
+  assert.equal(escalation.raised, false);
+  assert.deepEqual(escalation.rebase("sonnet"), { model: "sonnet", why: "chosen on the screen" });
+});
+
+test("without escalation the screen still switches the model", () => {
+  const escalation = fresh("");
+  assert.deepEqual(escalation.rebase("claude-opus-5-5"), { model: "claude-opus-5-5", why: "chosen on the screen" });
+});

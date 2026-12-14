@@ -18,6 +18,9 @@ export type MemoryPanelMode = "off" | "read" | "edit";
 
 const MEMORY_PANEL_MODES: readonly MemoryPanelMode[] = ["off", "read", "edit"];
 
+/** The rates ElevenLabs streams raw PCM at. */
+const ELEVENLABS_RATES = ["16000", "22050", "24000", "44100"] as const;
+
 /** The languages a deployment can be run in. */
 export const SPEECH_LANGS: readonly SpeechLang[] = ["nl", "en"];
 
@@ -248,6 +251,16 @@ export interface Config {
   voiceId: string;
   /** Voice for English turns; empty means the same voice as the Dutch one. */
   voiceIdEn: string;
+  /**
+   * Which ElevenLabs model reads. The fastest by default; `eleven_multilingual_v2`
+   * sounds best, starts a little later and costs twice the credit per character.
+   */
+  elevenLabsModel: string;
+  /**
+   * Samples per second of what ElevenLabs sends: 16000, 22050 and 24000 on any
+   * plan, 44100 only from Pro. The HUD plays each turn at the rate it is told.
+   */
+  elevenLabsRate: number;
   /** Fish Audio API key, empty when Fish is not to speak. */
   fishAudioKey: string;
   /** Fish model: `s2.1-pro-free` costs nothing, `s2.1-pro` is the same model with guarantees. */
@@ -620,6 +633,10 @@ export function loadConfig(): Config {
     // A voice picked for Dutch rarely reads English well, and the other way
     // around. Empty keeps one voice for both, as before.
     voiceIdEn: envString("JARVIS_VOICE_ID_EN", ""),
+    elevenLabsModel: envString("JARVIS_ELEVENLABS_MODEL", "eleven_flash_v2_5"),
+    // Telephone width unless asked: every rate above it is a choice between
+    // bandwidth and sound that the deployment makes, not this file.
+    elevenLabsRate: Number(envEnum("JARVIS_ELEVENLABS_RATE", ELEVENLABS_RATES, "16000")),
     fishAudioKey,
     fishModel: envString("JARVIS_FISH_MODEL", "s2.1-pro-free"),
     fishEndpoint: envString("JARVIS_FISH_ENDPOINT", "wss://api.fish.audio/v1/tts/live"),

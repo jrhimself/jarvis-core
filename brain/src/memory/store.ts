@@ -32,7 +32,7 @@ export type FactKind = "voorkeur" | "feit" | "persoon" | "gewoonte" | "conclusie
 const REVISIONS_PER_FACT = 20;
 
 /** Which kind of call spent the tokens: the conversation itself, or a background pass. */
-export type UsageKind = "turn" | "distil" | "consolidate" | "recipes" | "supervise";
+export type UsageKind = "turn" | "distil" | "consolidate" | "recipes" | "supervise" | "core";
 
 /** One metered call to the model. */
 export interface UsageEntry {

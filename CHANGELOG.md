@@ -15,6 +15,129 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.14.0] - 2026-12-14
+
+### Added
+
+- **The model is picked on the screen.** A picker in the HUD's header switches the model JARVIS
+  answers on -- Opus 5.5, Sonnet 5.5, Haiku 5.5, or the deployment's own `JARVIS_MODEL` -- for the
+  whole deployment, from the next turn on. The choice is kept in the database like the language
+  and survives a restart; every open page follows it. New wire messages: `set_model` from the
+  page, `model` (the current one and the options) from the brain. Escalation keeps working on top
+  of it: a raised turn comes back down to the model that was picked.
+
+### Changed
+
+- **The agents JARVIS directs always run on Opus 5.5.** The self-development worker and the
+  stand-in that looks a question up ran on `sonnet`; they now run on `claude-opus-5-5`, whatever
+  the conversation was switched to. The runners on the far side of a delegate are started by
+  the delegate pack and are pinned there.
+
+## [2.13.0] - 2026-12-14
+
+### Added
+
+- **JARVIS' own jobs are in the ring.** A job he handed to a runner on another machine joins the
+  orbit round the swarm as a session like the others, by its call sign, taken from the runner
+  board: busy while it works, waiting beside the state line when he has passed its question on to
+  the owner, idle at the back when its runner stopped. There is no window to bring to the front, so
+  its panel says so instead of offering one.
+
+### Changed
+
+- **No fixed slot list.** `Delegate.slots` is optional, and core no longer reads it where the
+  delegate has `occupancy()`: the board shows every slot the far side reports or a job is in, and
+  the look that lets go of finished jobs takes a job whose slot is no longer busy as ended. With
+  delegate-ssh 0.5.0 the far side opens a slot for every job while its machine has room, so how many
+  jobs run side by side is a matter of memory, not of a setting. The runner tools no longer list
+  slot numbers in their descriptions.
+- **A question JARVIS answers himself does not stand on the screen as waiting.** A runner is noted
+  as asking only once its question goes to the owner; one he answered is working again.
+- **No more counting free slots.** JARVIS opens a session when he hands a job on and closes it when
+  the job is over, so how many places are free is his to manage. The System panel no longer ends
+  on a "3 slots idle" row, a job's row no longer names its slot, and a session without a call sign
+  is shown as `RUN` rather than by its slot number. The delegate's health row says what is running
+  ("2 running", "nothing running") instead of "1 of 3 slots free", including when the pack's own
+  probe still words it the old way.
+
+## [2.12.1] - 2026-12-14
+
+### Changed
+
+- **The core keeps itself small, and nobody is asked.** Past thirty core facts, `remember` used
+  to tell the assistant to ask the owner which one could stop being core, and it did, after every
+  fact it promoted. A model now chooses which core facts are least needed in an arbitrary
+  conversation and demotes them until twenty-four are left, in the background, saying nothing.
+  Demotion removes nothing: the fact is still recalled and still volunteered when a question
+  reaches for it. It runs when a fact is promoted, by the assistant or by distillation, when the
+  service starts, and after the weekly pass; `node dist/consolidate-cli.js core` runs it by hand.
+- **Consolidation runs on Opus.** A weekly judgement over the whole fact table with nobody waiting
+  for it is where the strongest model belongs. It is also told that a core fact's hit count means
+  nothing: a fact already in every prompt never needs looking up.
+
+### Fixed
+
+- **A consolidation that could not reach the model is a failure.** It was caught inside the pass,
+  which then returned an empty summary, so the heartbeat recorded a quiet week and the self-check
+  never heard that the pass had not run for weeks.
+
+## [2.12.0] - 2026-12-14
+
+### Added
+
+- **ElevenLabs in studio quality, when asked for.** `JARVIS_ELEVENLABS_MODEL` picks the model:
+  the fast `eleven_flash_v2_5` stays the default, and `eleven_multilingual_v2` reads with the
+  most life at twice the credit per character. `JARVIS_ELEVENLABS_RATE` picks what it streams at:
+  16 kHz stays the default, 24 kHz is on every plan and 44.1 kHz from Pro. A model that refuses a
+  language to hold to is not sent one.
+- **A turn says the rate of its audio.** The `voice` frame carries `rate`, and the HUD builds each
+  turn's buffers at it in a context running at the device's own rate, where it used to squeeze
+  every voice through a 16 kHz context. Recorded lines are kept per model and rate, so a line
+  from before plays at its own speed or is recorded again.
+
+## [2.11.1] - 2026-12-14
+
+### Fixed
+
+- **A Piper voice reads only its own language.** Asking for a voice without naming a language set
+  it for both, and a Piper voice is one language: after "use Cori", Dutch answers were read by
+  `en_GB-cori-high` as if they were English. `set_voice` now sets a Piper voice for the language
+  its id starts with and says which language kept its voice, refuses a language the voice cannot
+  read before anything is fetched, and a stored Piper voice that does not fit its language is
+  passed over for the deployment's own. ElevenLabs and Fish voices are multilingual and unchanged.
+
+## [2.11.0] - 2026-12-14
+
+### Changed
+
+- **JARVIS closes what is over himself.** Nobody sits at a delegated runner's keyboard, so a slot
+  left for somebody to close only held up the next job. A job the model reads as over is closed
+  whether or not the runner wrote its own `DONE:`; without it the record ends quietly and the
+  message says so, with it the job is announced as before. A runner whose screen has stood still
+  for two hours is closed and the chat told, instead of offered with buttons. The one exception is
+  a runner waiting for the owner's answer to a question, which stays open as long as that takes.
+  The buttons remain for a slot that will not close.
+- **A delegated job goes by a call sign, not a slot.** "Runner 11" was a different job every
+  afternoon. Each job is given a star name when it is handed on, from the back of the list the
+  agent radar hands out from the front, never one still in use or among the last six, and kept in
+  `dev_tasks.callsign`. Every chat message, spoken answer and runner row on the screen uses it;
+  jobs from before keep their slot.
+
+### Fixed
+
+- **A Close button closes its own job and nothing after it.** A button for a finished job closed
+  whatever ran in that slot when it was pressed, once the next job an hour later. The button now
+  carries the far side's job name, the delegate's `kill(slot, job)` passes it on, and the far side
+  refuses a slot that holds another job by then. A button from before names closes nothing and
+  says why. Needs delegate-ssh with `kill <slot> <job>`.
+
+### Added
+
+- **A runner whose account has run out is held, not judged.** A pane that ends on Claude's usage
+  limit is recognised before the model reads it, which would have called it stuck and closed it.
+  The owner is told once, the slot is kept, and every look tells the runner to carry on until it
+  does.
+
 ## [2.10.1] - 2026-12-11
 
 ### Fixed

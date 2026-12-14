@@ -23,6 +23,9 @@
   const CAP_CHUNK = 1600;
   const CAP_PREROLL = 20;
   const CAP_ANSWER_MS = 2000;
+  /* The rate of a turn's audio when its voice frame does not give one. The
+     context itself runs at the device's own rate and resamples each turn, so
+     a 24 kHz voice is not squeezed through a 16 kHz context on its way out. */
   const VOICE_SR = 16000;
   const VOICE_LEAD = 0.12;
   const VOICE_FIRST_MS = 9000;
@@ -460,7 +463,7 @@ registerProcessor('mic-tap', MicTap);
     const voice = {
       ctx: null, gain: null, an: null, freq: null, fx: 'none',
       echo: null, timbre: null, timbreAmount: 0,
-      turnId: null, ok: false, done: false, gapWarned: false, armed: false,
+      turnId: null, ok: false, done: false, gapWarned: false, armed: false, rate: 16000,
       sources: new Set(), nextStart: 0, playing: false,
       firstTimer: null, stallTimer: null, levelIv: null,
       lastSeq: null,
@@ -899,6 +902,12 @@ registerProcessor('mic-tap', MicTap);
         }
         return;
       }
+      if (m.kind === 'model') {
+        if (typeof m.model === 'string' && Array.isArray(m.options)) {
+          bus.emit('model', { model: m.model, options: m.options });
+        }
+        return;
+      }
       if (m.kind === 'ui_lang') {
         if (m.lang === 'nl' || m.lang === 'en') bus.emit('uiLang', m.lang);
         return;
@@ -1213,6 +1222,13 @@ registerProcessor('mic-tap', MicTap);
       send({ kind: 'set_lang', lang });
     }
 
+    /* For the whole deployment, like set_lang: the brain answers every open
+       page with a `model` message, this one included. */
+    function setModel(model) {
+      if (typeof model !== 'string' || !model) return;
+      send({ kind: 'set_model', model });
+    }
+
     /* Closing a window throws away the only copy on screen. The brain keeps the
        contents, so telling it which one went is enough to be asked for it back
        in words. It answers nothing: the screen is reporting, not asking. */
@@ -1520,14 +1536,14 @@ registerProcessor('mic-tap', MicTap);
       if (voice.ctx) return voice.ctx;
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
-      try { voice.ctx = new AC({ sampleRate: VOICE_SR }); }
-      catch (e) {
-        try { voice.ctx = new AC(); } catch (e2) { return null; }
-      }
+      try { voice.ctx = new AC(); } catch (e) { return null; }
       voice.gain = voice.ctx.createGain();
       voice.gain.gain.value = 1;
       voice.an = voice.ctx.createAnalyser();
-      voice.an.fftSize = 512;
+      /* The level is the RMS of one analyser window. 512 samples was 32 ms at
+         16 kHz; at the device's rate the window is widened to stay near that,
+         or the orb would twitch with every vowel. */
+      voice.an.fftSize = voice.ctx.sampleRate > 32000 ? 2048 : voice.ctx.sampleRate > 16000 ? 1024 : 512;
       voice.an.smoothingTimeConstant = 0.7;
       voice.freq = new Uint8Array(voice.an.frequencyBinCount);
       voice.gain.connect(voice.an);
@@ -1729,7 +1745,7 @@ registerProcessor('mic-tap', MicTap);
       resumeVoiceCtx();
       let buf;
       try {
-        buf = ctx.createBuffer(1, pcm.length, VOICE_SR);
+        buf = ctx.createBuffer(1, pcm.length, voice.rate || VOICE_SR);
         buf.copyToChannel(pcm, 0);
       } catch (e) { return; }
       const src = ctx.createBufferSource();
@@ -1825,6 +1841,7 @@ registerProcessor('mic-tap', MicTap);
       }
       voice.turnId = turn && turn.id;
       voice.ok = true;
+      voice.rate = m.rate > 0 ? m.rate : VOICE_SR;
       ensureVoiceCtx();
       setVoiceFx(m.fx);
       resumeVoiceCtx();
@@ -1919,6 +1936,7 @@ registerProcessor('mic-tap', MicTap);
       onFocus(fn) { return bus.on('focus', fn); },
       onLang(fn) { return bus.on('lang', fn); },
       onUiLang(fn) { return bus.on('uiLang', fn); },
+      onModel(fn) { return bus.on('model', fn); },
       onConnection(fn) { return bus.on('connection', fn); },
       /** What live packs keep on screen: fn({pack, topic, data}) per reading. */
       onLive(fn) { return bus.on('kind:live', fn); },
@@ -1931,6 +1949,7 @@ registerProcessor('mic-tap', MicTap);
       say,
       packAction,
       setLang,
+      setModel,
       displayClosed,
       cancelTurn,
       resumeAudio: resumeVoiceCtx,

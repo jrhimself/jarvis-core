@@ -62,6 +62,15 @@ export type ClientMessage =
     }
   | {
       /**
+       * Switch the model JARVIS answers on, for the whole deployment. Only a
+       * model the brain offered in a `model` message is accepted; every open
+       * HUD hears the change as a `model` message.
+       */
+      kind: "set_model";
+      model: string;
+    }
+  | {
+      /**
        * The language this page's conversation speaks and answers in, for this
        * connection only: a wall screen can talk English while the deployment
        * stays Dutch. Null goes back to the deployment's language. Nothing is
@@ -368,13 +377,15 @@ export type ServerMessage =
       lang?: SpeechLang;
       /** Post-processing the HUD should put the audio through. */
       fx?: SpeechFx;
+      /** Samples per second of this turn's audio. Absent means 16000. */
+      rate?: number;
     }
   | {
       kind: "audio";
       turnId: string;
       /** Chunk order, so the client can spot a gap. */
       seq: number;
-      /** Base64 raw PCM: signed 16-bit little-endian, mono, 16 kHz. */
+      /** Base64 raw PCM: signed 16-bit little-endian, mono, at the rate the turn's `voice` gave. */
       data: string;
       /** Per-character timings within this chunk, when the voice provides them. */
       alignment?: {
@@ -452,6 +463,16 @@ export type ServerMessage =
        */
       kind: "ui_lang";
       lang: SpeechLang;
+    }
+  | {
+      /**
+       * The model JARVIS answers on and what may be picked instead. Sent when
+       * the page connects and whenever it is switched, from this page or any
+       * other.
+       */
+      kind: "model";
+      model: string;
+      options: ModelOption[];
     }
   | {
       /** Whether the brain can transcribe; false means the browser should. */
@@ -624,6 +645,12 @@ export interface BrainMetrics {
 /** Stages the HUD shows while a turn is being handled. */
 export type PipelineStage = "stt" | "llm" | "tool" | "memory" | "tts";
 
+/** A model the screen can switch JARVIS to: its id, and what the screen calls it. */
+export interface ModelOption {
+  id: string;
+  label: string;
+}
+
 export type WsMessage = ClientMessage | ServerMessage;
 
 const GONE_REASONS: readonly DisplayGone[] = [
@@ -660,6 +687,13 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     const { lang } = value;
     if (lang !== "nl" && lang !== "en") return null;
     return { kind: "set_lang", lang };
+  }
+
+  if (value["kind"] === "set_model") {
+    const { model } = value;
+    // An id, never text: whether it is one the brain offers is the brain's call.
+    if (typeof model !== "string" || !/^[a-z0-9][a-z0-9.-]{0,63}$/.test(model)) return null;
+    return { kind: "set_model", model };
   }
 
   if (value["kind"] === "session_lang") {
