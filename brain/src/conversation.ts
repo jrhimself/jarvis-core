@@ -33,6 +33,7 @@ import {
   voiceConfigured,
   voiceCreditsLeft,
   voiceProviderName,
+  voiceRate,
   type Alignment,
   type SpeakingVoice,
 } from "./voice/index.js";
@@ -606,7 +607,8 @@ export class Conversation {
       voice,
       spoken,
       ready,
-      play: (clip, text) => play(clip.toString("base64"), spreadAlignment(text, pcmDurationMs(clip.length))),
+      play: (clip, text) =>
+        play(clip.toString("base64"), spreadAlignment(text, pcmDurationMs(clip.length, voiceRate(config)))),
     };
   }
 

@@ -368,13 +368,15 @@ export type ServerMessage =
       lang?: SpeechLang;
       /** Post-processing the HUD should put the audio through. */
       fx?: SpeechFx;
+      /** Samples per second of this turn's audio. Absent means 16000. */
+      rate?: number;
     }
   | {
       kind: "audio";
       turnId: string;
       /** Chunk order, so the client can spot a gap. */
       seq: number;
-      /** Base64 raw PCM: signed 16-bit little-endian, mono, 16 kHz. */
+      /** Base64 raw PCM: signed 16-bit little-endian, mono, at the rate the turn's `voice` gave. */
       data: string;
       /** Per-character timings within this chunk, when the voice provides them. */
       alignment?: {
