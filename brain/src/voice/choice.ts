@@ -17,6 +17,7 @@ import type { SpeechLang } from "@jarvis/shared";
 import { loadConfig, type Config } from "../config.js";
 import type { SettingStore } from "../language.js";
 import { memory } from "../memory/store.js";
+import { voiceSpeaks } from "./catalogue.js";
 import { defaultVoiceFor } from "./index.js";
 import type { VoiceProvider } from "./types.js";
 
@@ -49,10 +50,19 @@ export class VoiceChoice {
     return this.chosen(lang) ?? defaultVoiceFor(this.config, lang);
   }
 
-  /** What was asked for, or null while nobody has asked. */
+  /**
+   * What was asked for, or null while nobody has asked.
+   *
+   * A stored voice that cannot read this language counts as not asked for: an
+   * English Piper voice kept for Dutch, from before `set_voice` knew better,
+   * would go on reading Dutch as English. The deployment's own voice is right
+   * where that one is wrong, and nobody has to find the row to delete it.
+   */
   chosen(lang: SpeechLang): string | null {
     const stored = this.store.setting(voiceSetting(this.config.voiceProvider, lang));
-    return stored === null || stored === "" ? null : stored;
+    if (stored === null || stored === "") return null;
+    const speaks = voiceSpeaks(this.config.voiceProvider, { id: stored });
+    return speaks === null || speaks.includes(lang) ? stored : null;
   }
 
   /** Reads this language with that voice from now on. False when it already did. */

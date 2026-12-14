@@ -21,7 +21,14 @@ import type { SpeechLang } from "@jarvis/shared";
 
 import type { Config } from "./config.js";
 import { languageName } from "./language.js";
-import { installVoice, matchVoices, remoteVoices, voiceInstalled, type RemoteVoice } from "./voice/catalogue.js";
+import {
+  installVoice,
+  matchVoices,
+  remoteVoices,
+  voiceInstalled,
+  voiceSpeaks,
+  type RemoteVoice,
+} from "./voice/catalogue.js";
 import { DEFAULT_VOICE, type VoiceChoice } from "./voice/choice.js";
 import { preloadPiperVoice } from "./voice/piper.js";
 import {
@@ -31,6 +38,7 @@ import {
   voicesCanBeFetched,
   type VoiceOption,
 } from "./voice/index.js";
+import type { VoiceProvider } from "./voice/types.js";
 
 export const VOICE_SERVER_NAME = "voice";
 export const VOICE_TOOLS = [`mcp__${VOICE_SERVER_NAME}__*`];
@@ -120,6 +128,42 @@ export function voiceReset(langs: readonly SpeechLang[], voices: readonly string
   return `${which} is read by the deployment's own voice again (${voices.join(", ")}).`;
 }
 
+/** Where a voice that was asked for goes: the languages it can read, or why none. */
+export type Fit = { langs: SpeechLang[]; note: string } | { refused: string };
+
+/**
+ * Narrows a request to the languages the voice can read. Pure.
+ *
+ * Asked for both, a voice that reads one is set for that one and the other
+ * keeps what it had, said in the answer so the model can tell the person. Asked
+ * for a language the voice cannot read, nothing changes: a Piper voice handed
+ * another language reads it in its own accent, which is worse than no change.
+ */
+export function fitVoice(
+  provider: VoiceProvider,
+  option: VoiceOption,
+  asked: readonly SpeechLang[],
+  keeps: (lang: SpeechLang) => string,
+): Fit {
+  const speaks = voiceSpeaks(provider, option);
+  if (speaks === null) return { langs: [...asked], note: "" };
+  const langs = asked.filter((lang) => speaks.includes(lang));
+  const reads = speaks[0] === undefined ? (option.language ?? "another language") : languageName(speaks[0]);
+  if (langs.length === 0) {
+    const which = asked.length === 2 ? "Dutch or English" : languageName(asked[0] as SpeechLang);
+    return {
+      refused:
+        `${option.name} (${option.id}) reads only ${reads}, so it cannot read ${which}. Nothing changed. ` +
+        `Call list_voices and offer a voice in that language instead.`,
+    };
+  }
+  const note = asked
+    .filter((lang) => !langs.includes(lang))
+    .map((lang) => ` ${languageName(lang)} keeps ${keeps(lang)}: ${option.name} reads only ${reads}.`)
+    .join("");
+  return { langs, note };
+}
+
 function langsOf(which: "both" | "en" | "nl"): SpeechLang[] {
   return which === "both" ? ["nl", "en"] : [which];
 }
@@ -175,7 +219,9 @@ export function createVoiceServer(config: Config, choice: VoiceChoice) {
       "somebody asks for a voice by name -- 'use Cori', 'spreek met Jessica', 'a different voice " +
       "for English'. Name it as it was asked for: the id is looked up here, and a voice that is " +
       "not on the machine yet is fetched. `default` puts the deployment's own voice back. The " +
-      "change holds until somebody asks for another one, surviving restarts.",
+      "change holds until somebody asks for another one, surviving restarts. A Piper voice reads " +
+      "only the language its id starts with (en_GB-..., nl_NL-...); it is set for that language " +
+      "alone, and the answer says which language kept its voice.",
     {
       voice: z.string().describe("the voice as a person names it, its exact id, or `default`"),
       lang: WHICH.optional().describe("which language it reads: both (the default), en, or nl"),
@@ -196,18 +242,25 @@ export function createVoiceServer(config: Config, choice: VoiceChoice) {
         return say(`The voices of ${voiceProviderName(config)} could not be listed: ${reasonFor(error)}.`);
       }
 
+      const fit = (option: VoiceOption): Fit => fitVoice(config.voiceProvider, option, langs, (lang) => choice.for(lang));
+
       // No catalogue at all: the id is the user's to give, as it was before any
       // of this existed.
       if (options === null) {
-        for (const each of langs) choice.set(each, wanted);
-        return say(voiceSwitched(langs, { id: wanted, name: wanted }, [], null));
+        const given = { id: wanted, name: wanted };
+        const fits = fit(given);
+        if ("refused" in fits) return say(fits.refused);
+        for (const each of fits.langs) choice.set(each, wanted);
+        return say(voiceSwitched(fits.langs, given, [], null) + fits.note);
       }
 
       const [here, ...alsoHere] = matchVoices(options, wanted);
       if (here !== undefined) {
-        const failure = await use(config, choice, langs, here.id);
+        const fits = fit(here);
+        if ("refused" in fits) return say(fits.refused);
+        const failure = await use(config, choice, fits.langs, here.id);
         if (failure !== null) return say(failure);
-        return say(voiceSwitched(langs, here, alsoHere, null));
+        return say(voiceSwitched(fits.langs, here, alsoHere, null) + fits.note);
       }
 
       if (!voicesCanBeFetched(config)) {
@@ -233,6 +286,11 @@ export function createVoiceServer(config: Config, choice: VoiceChoice) {
         );
       }
 
+      // Before the download: a voice that cannot read the language asked for is
+      // tens of megabytes for nothing.
+      const fits = fit(found);
+      if ("refused" in fits) return say(fits.refused);
+
       let fetched = 0;
       try {
         // A voice may be published under a name whose files are already here --
@@ -241,9 +299,9 @@ export function createVoiceServer(config: Config, choice: VoiceChoice) {
       } catch (error) {
         return say(`${found.id} could not be fetched: ${reasonFor(error)}.`);
       }
-      const failure = await use(config, choice, langs, found.id);
+      const failure = await use(config, choice, fits.langs, found.id);
       if (failure !== null) return say(failure);
-      return say(voiceSwitched(langs, found, alsoFound, fetched));
+      return say(voiceSwitched(fits.langs, found, alsoFound, fetched) + fits.note);
     },
   );
 

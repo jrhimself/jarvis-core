@@ -462,6 +462,14 @@ dashboard -- so there the id is taken as given. A name that is not an id is look
 than guessed at: `cori` finds `en_GB-cori-high`, and the highest quality of several wins
 while the rest are offered as alternatives.
 
+A Piper voice reads one language, the one its id starts with. Given another it does not
+refuse: `en_GB-cori-high` reads Dutch words as if they were English. So a Piper voice asked
+for "both" is set for its own language only, and the other language keeps its voice; asked
+for a language it cannot read, nothing changes. A stored Piper voice that does not fit its
+language -- left by a version that set one voice for both -- is passed over for the
+deployment's own. ElevenLabs and Fish voices read any language their model does and are not
+narrowed.
+
 A Piper voice that is not on the machine yet is two files and a download, so `set_voice`
 fetches it: the published collection's index says which files and how big, each is verified
 against the size and digest it declares, and a voice that would not load leaves the
