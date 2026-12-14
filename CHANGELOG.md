@@ -15,6 +15,27 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.12.1] - 2026-12-14
+
+### Changed
+
+- **The core keeps itself small, and nobody is asked.** Past thirty core facts, `remember` used
+  to tell the assistant to ask the owner which one could stop being core, and it did, after every
+  fact it promoted. A model now chooses which core facts are least needed in an arbitrary
+  conversation and demotes them until twenty-four are left, in the background, saying nothing.
+  Demotion removes nothing: the fact is still recalled and still volunteered when a question
+  reaches for it. It runs when a fact is promoted, by the assistant or by distillation, when the
+  service starts, and after the weekly pass; `node dist/consolidate-cli.js core` runs it by hand.
+- **Consolidation runs on Opus.** A weekly judgement over the whole fact table with nobody waiting
+  for it is where the strongest model belongs. It is also told that a core fact's hit count means
+  nothing: a fact already in every prompt never needs looking up.
+
+### Fixed
+
+- **A consolidation that could not reach the model is a failure.** It was caught inside the pass,
+  which then returned an empty summary, so the heartbeat recorded a quiet week and the self-check
+  never heard that the pass had not run for weeks.
+
 ## [2.12.0] - 2026-12-14
 
 ### Added
