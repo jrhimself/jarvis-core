@@ -15,6 +15,26 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.15.0] - 2026-12-14
+
+### Added
+
+- **JARVIS keeps quiet during a call.** A watcher on the owner's machine reports the call state
+  to a new doorbell, `POST /call/state` (`{"state":"ringing"|"incall"|"idle"}`, bearer
+  `JARVIS_CALL_TOKEN`; no token, no route). While a call rings or runs, every unprompted line --
+  pack announcements, finished jobs, scheduled results -- is held instead of said. Ten seconds
+  after the call ends (`JARVIS_CALL_GRACE_SECONDS`) everything held is said as one message: a
+  small model, given the persona, opens with an apology for interrupting in its own words and
+  tells it all as one piece of conversation, not a list; without the model the lines are said
+  behind a fixed apology. A call picked up again within the pause keeps it all for the end of
+  that one. Answers to questions are never held. A call not heard to end within four hours is
+  treated as over. Model use is recorded under the new usage kind `catch-up`.
+
+### Changed
+
+- The bearer-token and body reading the runner report used is shared with the new doorbell
+  (`brain/src/bell.ts`), so the two cannot drift apart.
+
 ## [2.14.0] - 2026-12-14
 
 ### Added
