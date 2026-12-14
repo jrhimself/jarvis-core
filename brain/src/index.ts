@@ -21,6 +21,7 @@ import { warmEmbeddings } from "./memory/embedding.js";
 import { serveMedia } from "./media.js";
 import { serveMemoryApi } from "./memory/api.js";
 import { memory } from "./memory/store.js";
+import { keepCoreSmall } from "./memory/core-trim.js";
 import { distilPending } from "./memory/distiller.js";
 import { backfill } from "./memory/tools.js";
 import { startProactive } from "./proactive/index.js";
@@ -260,6 +261,11 @@ async function main(): Promise<void> {
   void distilPending(store).catch((error: unknown) =>
     console.error("could not distil what was left over:", error),
   );
+
+  // A core that grew past its bounds while nothing was trimming it -- a pass
+  // that could not reach the model, a fact imported by hand -- is put right
+  // here rather than waiting for the next fact to be promoted.
+  keepCoreSmall(store);
 
   startCheckpointing(store, config.memoryPath);
   const stopProactive = startProactive(config, store);

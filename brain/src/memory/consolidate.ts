@@ -3,7 +3,7 @@
  *
  * The per-conversation distiller (distiller.ts) decides what is worth writing
  * down, right after it happened, on a cheap model. This is the slower,
- * judgement-heavy counterpart: once a week, on a stronger model, it rereads
+ * judgement-heavy counterpart: once a week, on the strongest model, it rereads
  * the whole fact table and proposes repairs — merging duplicates, resolving
  * contradictions, dropping what has clearly gone stale, and promoting or
  * demoting what belongs in the core set.
@@ -18,6 +18,7 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
 
 import { loadConfig, ownerName } from "../config.js";
+import { trimCore } from "./core-trim.js";
 import type { Fact, MemoryStore } from "./store.js";
 import { recordUsage } from "./usage.js";
 
@@ -36,7 +37,8 @@ Zoek naar:
 Achter elk feit staat hoe vaak het is opgezocht en wanneer voor het laatst. Gebruik dat
 als signaal, nooit als bewijs: veel opgezocht is een argument voor core, nooit opgezocht is
 een argument om iets nog eens kritisch te lezen — maar een feit dat zelden ter sprake komt
-en gewoon waar is (een verjaardag, een allergie) blijft staan.
+en gewoon waar is (een verjaardag, een allergie) blijft staan. Voor een feit dat al in core staat
+zegt het niets: dat staat in elke prompt en hoeft dus nooit opgezocht te worden.
 
 Wees terughoudend. Bij twijfel doe je NIETS met dat feit. Verwijderen van iets
 dat ${owner} verteld heeft is erger dan een beetje redundantie laten staan. Stel
@@ -146,7 +148,8 @@ let running = false;
 /**
  * Runs one consolidation pass over the whole fact table. Safe to call by
  * hand or from a timer: it returns a no-op summary if a pass is already in
- * flight or there is nothing in memory to look at.
+ * flight or there is nothing in memory to look at, and throws when the model
+ * could not be asked, so the heartbeat records a failure rather than a quiet week.
  */
 export async function consolidate(
   store: MemoryStore,
@@ -176,7 +179,9 @@ export async function consolidate(
     for await (const message of query({
       prompt,
       options: {
-        model: "sonnet",
+        // Once a week, nobody waiting, and every call it gets wrong is a fact
+        // lost or a duplicate kept: this is where the strongest model belongs.
+        model: "opus",
         systemPrompt: instructions(ownerName(loadConfig())),
         tools: [],
         allowedTools: [],
@@ -227,10 +232,18 @@ export async function consolidate(
       }
     }
 
+    // This pass weighs facts one at a time and never counts the core; the trim
+    // does, and leaves a core that is already within bounds alone.
+    const trim = await trimCore(store);
+    summary.demoted += trim.demoted.length;
+
     return summary;
   } catch (error) {
+    // Thrown on, not swallowed: a pass that returned an empty summary here was
+    // recorded as a quiet week, and weeks of a model it could not reach went
+    // by without the self-check ever hearing of it.
     console.error("memory: consolidation failed:", error);
-    return summary;
+    throw error;
   } finally {
     running = false;
   }

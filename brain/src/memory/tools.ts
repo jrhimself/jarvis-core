@@ -10,6 +10,7 @@ import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { formatLocal, type DisplayPayload, type PackDisplay } from "@jarvis/shared";
 
+import { keepCoreSmall } from "./core-trim.js";
 import { embed, fromBlob, similarity, toBlob } from "./embedding.js";
 import type { CorpusRun, Fact, FactKind, MemoryStore, RevisionReason, Session } from "./store.js";
 
@@ -276,33 +277,16 @@ function render(fact: Fact): string {
 }
 
 /**
- * How many characters of core facts still read as a system prompt rather than a
- * filing cabinet. Passing it drops nothing -- it warns, once, because the fix is
- * for someone to decide what stops being core, and a program cannot make that
- * call by looking at timestamps.
+ * The block of core facts that goes into the system prompt.
+ *
+ * Served whole, however big: a core out of bounds is trimmed by `trimCore`,
+ * which demotes, rather than here, where clipping would hide facts at random.
  */
-const CORE_BUDGET = 6000;
-
-/** Past this many, `remember` starts saying so instead of quietly adding another. */
-const CORE_SOFT_MAX = 30;
-
-let budgetWarned = false;
-
-/** The block of core facts that goes into the system prompt. */
 export function coreBlock(store: MemoryStore): string {
   const facts = store.core();
   if (facts.length === 0) return "";
 
   const lines = facts.map((f) => `- ${f.subject}: ${f.body}`);
-  const size = lines.reduce((sum, line) => sum + line.length + 1, 0);
-  if (size > CORE_BUDGET && !budgetWarned) {
-    budgetWarned = true;
-    console.warn(
-      `memory: ${facts.length} core facts take ${size} characters, past the ${CORE_BUDGET} ` +
-        "a prompt should spend on them. Nothing was dropped; demote what no longer belongs.",
-    );
-  }
-
   return [
     "Dit weet je al over dit huishouden. Gebruik het zonder ernaar te vragen:",
     ...lines,
@@ -427,16 +411,11 @@ export function createMemoryServer(store: MemoryStore, display?: PackDisplay) {
         core: args.core,
         source: args.mine ? "jarvis" : "owner",
       });
-      if (!args.core) return ok(`Stored as #${fact.id}.`);
-
-      // A full core is not an error and not something to solve silently: the
-      // assistant is the one in the conversation, so it is the one that can ask.
-      const count = store.core().length;
-      if (count <= CORE_SOFT_MAX) return ok(`Stored as #${fact.id}.`);
-      return ok(
-        `Stored as #${fact.id}. There are now ${count} core facts, which is more than a ` +
-          "prompt should carry. Say so, and ask which one can stop being core.",
-      );
+      // A full core used to be handed to the owner as a question -- which fact
+      // can stop being core -- every time. That is a curation call, not theirs to
+      // make, so it is made in the background and the answer says nothing of it.
+      if (args.core) keepCoreSmall(store);
+      return ok(`Stored as #${fact.id}.`);
     },
     { annotations: { readOnlyHint: false, idempotentHint: true } },
   );
