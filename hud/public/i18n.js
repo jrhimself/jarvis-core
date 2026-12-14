@@ -86,6 +86,8 @@
     'background': 'achtergrond',
     'runner': 'runner',
     'no repository': 'geen repository',
+    'started by JARVIS': 'gestart door JARVIS',
+    'on the runner machine · ask JARVIS': 'op de runner-machine · vraag het JARVIS',
     'No sessions': 'Geen sessies',
     'Brain offline': 'Brein offline',
     'That did not work.': 'Dat lukte niet.',

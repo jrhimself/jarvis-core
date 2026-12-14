@@ -544,7 +544,7 @@ export function createDevServer(
     "Read what a delegated runner is showing right now. Use it when " +
       "the user asks how a handed-over job is going.",
     {
-      slot: z.number().int().describe(`Which runner, by slot: ${dev.delegationSlots.join(" or ")}. dev_status says which job, by name, is in which slot`),
+      slot: z.number().int().describe("Which runner, by slot number. dev_status says which job, by name, is in which slot"),
       lines: z.number().int().min(10).max(200).default(60)
         .describe("How many pane lines to read back"),
     },
@@ -561,7 +561,7 @@ export function createDevServer(
       "or a correction he wants passed on. Runner questions you can answer yourself are " +
       "answered without this tool; use it when the user tells you what to say to one.",
     {
-      slot: z.number().int().describe(`Which runner, by slot: ${dev.delegationSlots.join(" or ")}. dev_status says which job, by name, is in which slot`),
+      slot: z.number().int().describe("Which runner, by slot number. dev_status says which job, by name, is in which slot"),
       message: z.string().min(1).describe("What to tell the runner, complete enough to act on"),
     },
     async (args) => {

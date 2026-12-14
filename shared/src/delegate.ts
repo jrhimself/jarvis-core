@@ -52,25 +52,33 @@ export type Closed = { ok: true } | { ok: false; error: string };
 /**
  * Somewhere to send work that is too big to do here.
  *
- * `slots` are the places a job can land, named by number because that is what
- * the user hears: "slot four is busy" is a sentence, "the second delegation
- * target" is not. An implementation with a single destination reports `[1]`.
+ * A slot is where one job runs, named by number because the runner tools need
+ * an address. How many there are is the far side's business, not a setting:
+ * a far side that opens a place for every job it is handed, for as long as the
+ * machine has room, has no list to report, and core never counts on one.
  */
 export interface Delegate {
   /** Whether anything can actually be handed on. False for `NO_DELEGATE`. */
   readonly available: boolean;
 
-  /** Every slot this delegate has, whether busy or not. */
-  readonly slots: readonly number[];
+  /**
+   * Every slot this delegate has, for one that has a fixed set.
+   *
+   * Optional, and read only when `occupancy()` is missing: a delegate whose
+   * far side opens slots on demand leaves it out, and what is running then
+   * comes from `occupancy()` alone.
+   */
+  readonly slots?: readonly number[];
 
-  /** Which slots are idle, or null when the far side could not be reached. */
+  /** Which slots a job could land in now, or null when the far side could not be reached. */
   free(): Promise<number[] | null>;
 
   /**
-   * Every slot and what is in it, or null when the far side could not be
-   * reached.
+   * Every slot in use, and what is in it, or null when the far side could not
+   * be reached. A far side may list a free slot or two as well.
    *
-   * Optional, and the reason it exists next to `free()` is the supervision: a
+   * What the board and the supervision read when it is there. It exists next
+   * to `free()` for the supervision: a
    * slot that is busy with a job this assistant did not hand it is a slot
    * whose own job has ended, and no amount of reading that screen will say so
    * -- the screen belongs to somebody else's work. A delegate that cannot name
@@ -109,8 +117,8 @@ export interface Delegate {
   /**
    * Gives a slot back once its job is over.
    *
-   * There are only ever a couple of them, and a runner nobody closed holds one
-   * for as long as the machine stays up. Whether a job is over is not something
+   * A runner nobody closed holds its share of the machine for as long as the
+   * machine stays up, and that share is the next job's. Whether a job is over is not something
    * this seam can tell, so the decision stays with the caller and this is only
    * the door.
    *
@@ -167,7 +175,7 @@ export interface RunnerRow {
   };
 }
 
-/** Every delegation slot, and whether the far side could be asked at all. */
+/** Every slot in use or holding a job, and whether the far side could be asked at all. */
 export interface RunnerBoard {
   reachable: boolean;
   runners: RunnerRow[];
