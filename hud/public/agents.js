@@ -8,8 +8,11 @@
 
    A pack that watches the coding sessions on a workstation publishes them on
    the `agents` topic: who is busy, who is waiting for an answer, who is done,
-   and where two of them work on the same file. Each session is a small orb of
-   its own on an orbit round the swarm, placed by what it is doing; one that
+   and where two of them work on the same file. The jobs JARVIS handed to a
+   runner on another machine join them from the runner board, since the radar
+   does not look there: sessions like the rest, only without a window here.
+   Each session is a small orb of its own on an orbit round the swarm, placed
+   by what it is doing; one that
    waits for the user, or is done, leaves the orbit and stands beside the state
    line. The panel lists them and shows the one selected, with the button that
    brings its window to the front -- which is the only thing this file ever
@@ -34,7 +37,7 @@
   const ACTS = ['think', 'read', 'write', 'term', 'web'];
   const ACT_LABEL = { think: 'thinking', read: 'reading', write: 'writing', term: 'terminal', web: 'web' };
   const SPEED = { think: 'slow', write: 'fast', term: 'fast' };
-  const HOST_LABEL = { desktop: 'desktop app', terminal: 'terminal', tmux: 'tmux', background: 'background', runner: 'runner' };
+  const HOST_LABEL = { desktop: 'desktop app', terminal: 'terminal', tmux: 'tmux', background: 'background', runner: 'runner', jarvis: 'started by JARVIS' };
   const WAIT_LABEL = { permission: 'waits for approval', question: 'asks a question', plan: 'plan ready' };
   const WAIT_SHORT = { permission: 'waiting', question: 'question', plan: 'plan' };
   /* Under a session beside the state line: the caption above it already says
@@ -66,7 +69,9 @@
 
   let link = null;
   let pack = '';
-  let agents = [];
+  let agents = [];       // what the orbit shows: the pack's sessions, then JARVIS' own jobs
+  let packAgents = [];
+  let jobAgents = [];
   let laps = [];
   let clockOffset = 0;
   let selectedId = null;
@@ -113,6 +118,9 @@
   const inPanel = () => [...shown(), ...agents.filter((a) => a.quiet)];
   const lapOf = (a) => laps.find((l) => l.a === a.id || l.b === a.id) || null;
   const byId = (id) => agents.find((a) => a.id === id) || null;
+  /* A job JARVIS handed on runs on another machine: there is no window here
+     to bring to the front, and he is the one watching it. */
+  const ownJob = (a) => !!a && a.host === 'jarvis';
 
   function stateLine(a) {
     if (a.state === 'wait') return t(WAIT_LABEL[a.waitKind] || 'waits for approval');
@@ -342,9 +350,51 @@
     if (!data || !Array.isArray(data.agents)) return;
     const before = new Map(agents.map((a) => [a.id, a.state]));
     pack = String(fromPack || pack);
-    agents = data.agents.filter((a) => a && typeof a.id === 'string');
+    packAgents = data.agents.filter((a) => a && typeof a.id === 'string');
     laps = Array.isArray(data.laps) ? data.laps : [];
     if (typeof data.now === 'number') clockOffset = Date.now() - data.now;
+    took(before);
+  }
+
+  /* One of JARVIS' own jobs, from a row of the runner board, in the shape the
+     radar gives its sessions. What its last screen was judged to mean decides
+     where it stands: a question he passed on to the user is a session waiting
+     for an answer, like any other; one whose runner stopped, or has stood
+     still, is idle at the back. */
+  function jobAgent(r) {
+    const job = r && r.job;
+    if (!job || typeof job.id !== 'number') return null;
+    const note = r.note || null;
+    const a = {
+      id: 'jarvis-job-' + job.id,
+      callsign: String(job.name || 'JOB ' + job.id).toUpperCase(),
+      title: String(job.topic || ''),
+      host: 'jarvis',
+      repo: '#' + job.id,
+      act: 'think',
+      canFocus: false,
+      state: 'busy',
+    };
+    if (r.busy === false || (note && note.state === 'stalled')) a.state = 'idle';
+    else if (note && note.state === 'asking') {
+      const at = Date.parse(note.at);
+      a.state = 'wait';
+      a.waitKind = 'question';
+      a.waitSince = Number.isNaN(at) ? now() : at;
+      if (note.text) a.tool = note.text;
+    } else if (note && note.state === 'done') a.state = 'done';
+    return a;
+  }
+
+  function applyJobs(board) {
+    const before = new Map(agents.map((a) => [a.id, a.state]));
+    jobAgents = board && Array.isArray(board.runners) ? board.runners.map(jobAgent).filter(Boolean) : [];
+    took(before);
+  }
+
+  /* A new reading from either side: the pack's sessions or JARVIS' jobs. */
+  function took(before) {
+    agents = [...packAgents, ...jobAgents];
     if (!build()) return;
     if (agents.some((a) => a.state === 'wait' && before.has(a.id) && before.get(a.id) !== 'wait')) chime();
     /* Whether someone was already waiting when the first reading came: that
@@ -522,11 +572,12 @@
     if (other) setText(p.lapText, t('Overlap') + ': ' + other.callsign + (lap.file ? ' · ' + lap.file : ''));
     setClass(p.button, 'ag-btn' + (sel.state === 'wait' ? ' wait' : ''));
     p.button.dataset.open = sel.id;
+    p.button.hidden = ownJob(sel);
     p.button.disabled = sel.canFocus === false;
     if (sel.canFocus === false) p.button.title = t('Type once in that session first');
     else p.button.removeAttribute('title');
     setText(p.buttonText, t(sel.state === 'wait' ? 'Answer in window' : 'Open window'));
-    setText(p.hint, t('double-click also opens'));
+    setText(p.hint, t(ownJob(sel) ? 'on the runner machine · ask JARVIS' : 'double-click also opens'));
   }
 
   /* The list scrolls; this many rows fit before it does. */
@@ -1900,6 +1951,7 @@
 
   function open(a) {
     if (!a) return;
+    if (ownJob(a)) { say(a.callsign + ' · ' + t('on the runner machine · ask JARVIS')); return; }
     if (a.canFocus === false) { say(t('Type once in that session first')); return; }
     if (!link || typeof link.packAction !== 'function') { say(t('Brain offline')); return; }
     say('→ ' + a.callsign);
@@ -2015,6 +2067,7 @@
         l.onLive((m) => { if (m && m.topic === TOPIC) apply(m.pack, m.data); });
       }
       if (typeof l.on === 'function') {
+        l.on('runners', applyJobs);
         l.on('transcript', (m) => heard(m && m.text, !!(m && m.final)));
         l.on('utterance', (m) => { if (m && clean(m.text)) heard(m.text, true, m.turnId); });
         l.on('spoken', (m) => { if (m) spoken(m.text, m.turnId); });
@@ -2034,5 +2087,7 @@
     wordsRelease,
     /** Test hook: draw a reading without a brain. */
     _apply: apply,
+    /** Test hook: draw a runner board without a brain. */
+    _applyJobs: applyJobs,
   };
 })();

@@ -1791,7 +1791,6 @@ html.is-focusing .footer {
 .fit-item.runner-stalled .t,
 .fit-item.runner-stalled .sub { color: var(--orange); }
 .fit-item.runner-done .sub { color: var(--cyan-bright); }
-.fit-item.runner-idle .body { color: var(--text-muted); }
 .list.facts-list li {
   display: block;
   padding: 3px 0;

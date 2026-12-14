@@ -383,24 +383,25 @@
     return Math.floor(h / 24) + 'd';
   }
 
-  /* One row per runner that has something to show: what it works on, whether
+  /* One row per session that has something to show: what it works on, whether
      the far side calls it busy, what its last screen was judged to mean, and
-     for how long. Idle slots with nothing on them fold into one line, so three
-     empty slots cost one row and not three. */
+     for how long. An empty slot is not shown at all: JARVIS opens a session
+     when he hands a job on and closes it when the job is over, so how many
+     places are free is his to manage and says nothing to the owner. */
   function runnerRows(board) {
     if (!board || !Array.isArray(board.runners) || !board.runners.length) return { html: '', shown: false };
     if (!board.reachable) {
       return { html: rowHtml('mark', 'RUN', 'Runners unreachable', 'the delegate did not answer'), shown: true };
     }
     let html = '';
-    let idle = 0;
     board.runners.forEach(function (r) {
       const job = r.job || null;
       const note = r.note || null;
-      if (!job && r.busy === false) { idle += 1; return; }
-      /* A job goes by its call sign, like the sessions round the orb; the slot
-         is only what a job from before call signs, or a stranger's, shows. */
-      const t = (job && job.name) || 'R' + r.slot;
+      if (!job && r.busy === false) return;
+      /* A job goes by its call sign, like the sessions round the orb. The slot
+         number is only the runner tools' address, so a job without a call
+         sign is a session like any other. */
+      const t = (job && job.name) || 'RUN';
       if (!job) {
         html += rowHtml('', t, 'Busy', 'not started by JARVIS');
         return;
@@ -414,11 +415,9 @@
       else bits.push('working');
       bits.push(ageOf(job.since));
       if (job.learning) bits.push('learning');
-      if (job.name) bits.push('slot ' + r.slot);
       bits.push('#' + job.id);
       html += rowHtml(cls, t, job.topic || 'a job', bits.filter(Boolean).join(' · '));
     });
-    if (idle) html += rowHtml('runner-idle', 'RUN', idle + (idle === 1 ? ' slot idle' : ' slots idle'), '');
     return { html: html, shown: true };
   }
 

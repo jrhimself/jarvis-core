@@ -546,6 +546,8 @@ export async function onQuestion(
         const sent = await seam.reply(report.slot, mind.answer);
         if (sent.ok) {
           job.answered += 1;
+          // Answered, so working again: nothing on the screen waits for the owner.
+          noteRunner(report.slot, { state: "working", at: Date.now() });
           await bot.send(chatId, answeredMessage(report, question, mind.answer));
           return;
         }
@@ -557,6 +559,9 @@ export async function onQuestion(
     }
   }
 
+  // On the screen before it is said: the board, and the orbit with it, is where
+  // the owner sees which session waits for him, and only this one does.
+  noteRunner(report.slot, { state: "asking", text: toOwner, at: Date.now() });
   const replyable = seam.reply !== undefined;
   const messageId = await bot.send(chatId, questionMessage(report, toOwner, why, replyable));
   if (messageId !== null && replyable) {
@@ -650,14 +655,14 @@ export interface Watched {
 }
 
 /**
- * Looks in on runners that have been quiet too long.
+ * Looks in on runners that have been quiet too long, and lets go of the ones that ended.
  *
  * The runner's own Stop hook is the ordinary way to hear from it; this is for
  * the rest. A runner stuck on a prompt never ends a turn and so never reports,
  * and one whose session died reports nothing at all -- both look, from here,
  * exactly like a runner hard at work. A screen that changed is judged like a
- * report; one that has not changed for `STALL_MS` is `stalled`; a slot that is
- * not running any more, or that this delegate no longer has, is `gone`.
+ * report; one that has not changed for `STALL_MS` is `stalled`; a job whose
+ * slot is not among the busy `slots` any more is `gone`.
  *
  * `running` names the job each slot holds now, where the far side names them.
  * A slot holding a different job than this one is the one case that needs no
@@ -932,16 +937,17 @@ export async function supervise(
     ]);
 
     // On the screen before anything is said about it: the board is where the
-    // owner looks to see what a runner is doing, and a question waiting there is
-    // the one thing on it that asks something of him.
-    noteRunner(
-      report.slot,
-      verdict.state === "done"
-        ? { state: "done", text: verdict.summary, at: Date.now() }
-        : verdict.state === "asking"
-          ? { state: "asking", text: verdict.question, at: Date.now() }
+    // owner looks to see what a runner is doing. A question is noted where it
+    // is decided who answers it (`onQuestion`): one JARVIS answers himself never
+    // asks anything of the owner, and must not stand on the screen as if it did.
+    if (verdict.state !== "asking") {
+      noteRunner(
+        report.slot,
+        verdict.state === "done"
+          ? { state: "done", text: verdict.summary, at: Date.now() }
           : { state: "working", at: Date.now() },
-    );
+      );
+    }
     await actOn(bot, chatId, report, verdict, close, seam);
     return verdict;
   } catch (error) {

@@ -15,7 +15,7 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
-## [2.13.0] - 2026-12-14
+## [2.14.0] - 2026-12-14
 
 ### Added
 
@@ -32,6 +32,54 @@ rather than narrated: [README](README.md) for what it is and how it learns,
   stand-in that looks a question up ran on `sonnet`; they now run on `claude-opus-5-5`, whatever
   the conversation was switched to. The runners on the far side of a delegate are started by
   the delegate pack and are pinned there.
+
+## [2.13.0] - 2026-12-14
+
+### Added
+
+- **JARVIS' own jobs are in the ring.** A job he handed to a runner on another machine joins the
+  orbit round the swarm as a session like the others, by its call sign, taken from the runner
+  board: busy while it works, waiting beside the state line when he has passed its question on to
+  the owner, idle at the back when its runner stopped. There is no window to bring to the front, so
+  its panel says so instead of offering one.
+
+### Changed
+
+- **No fixed slot list.** `Delegate.slots` is optional, and core no longer reads it where the
+  delegate has `occupancy()`: the board shows every slot the far side reports or a job is in, and
+  the look that lets go of finished jobs takes a job whose slot is no longer busy as ended. With
+  delegate-ssh 0.5.0 the far side opens a slot for every job while its machine has room, so how many
+  jobs run side by side is a matter of memory, not of a setting. The runner tools no longer list
+  slot numbers in their descriptions.
+- **A question JARVIS answers himself does not stand on the screen as waiting.** A runner is noted
+  as asking only once its question goes to the owner; one he answered is working again.
+- **No more counting free slots.** JARVIS opens a session when he hands a job on and closes it when
+  the job is over, so how many places are free is his to manage. The System panel no longer ends
+  on a "3 slots idle" row, a job's row no longer names its slot, and a session without a call sign
+  is shown as `RUN` rather than by its slot number. The delegate's health row says what is running
+  ("2 running", "nothing running") instead of "1 of 3 slots free", including when the pack's own
+  probe still words it the old way.
+
+## [2.12.1] - 2026-12-14
+
+### Changed
+
+- **The core keeps itself small, and nobody is asked.** Past thirty core facts, `remember` used
+  to tell the assistant to ask the owner which one could stop being core, and it did, after every
+  fact it promoted. A model now chooses which core facts are least needed in an arbitrary
+  conversation and demotes them until twenty-four are left, in the background, saying nothing.
+  Demotion removes nothing: the fact is still recalled and still volunteered when a question
+  reaches for it. It runs when a fact is promoted, by the assistant or by distillation, when the
+  service starts, and after the weekly pass; `node dist/consolidate-cli.js core` runs it by hand.
+- **Consolidation runs on Opus.** A weekly judgement over the whole fact table with nobody waiting
+  for it is where the strongest model belongs. It is also told that a core fact's hit count means
+  nothing: a fact already in every prompt never needs looking up.
+
+### Fixed
+
+- **A consolidation that could not reach the model is a failure.** It was caught inside the pass,
+  which then returned an empty summary, so the heartbeat recorded a quiet week and the self-check
+  never heard that the pass had not run for weeks.
 
 ## [2.12.0] - 2026-12-14
 

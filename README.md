@@ -223,11 +223,18 @@ sentences about what the conversation was about. Per conversation rather than ev
 because a conversation is the smallest unit that makes sense of itself, and out of the answer's way
 because deciding mid-sentence what deserves remembering makes it slower and more long-winded.
 
-**Weekly, on a stronger model.** Consolidation rereads the entire fact table and proposes repairs:
+**Weekly, on the strongest model.** Consolidation rereads the entire fact table and proposes repairs:
 merge duplicates, resolve contradictions, drop what has gone stale, promote or demote what belongs
 in the core. Deliberately conservative — every proposed operation is validated against the facts that
 really exist, and losing something the owner said is worse than leaving redundancy in place. How
 often a fact was looked up is a signal, never a proof.
+
+**The core keeps itself small.** Past thirty facts, or six thousand characters, a model chooses which
+core facts are least needed in an arbitrary conversation and demotes them until twenty-four are left.
+Nobody is asked: demotion removes nothing, the fact is still recalled and still volunteered when a
+question reaches for it, and which detail stops riding along in every prompt is not a choice the
+owner should have to make. It runs when a fact is promoted, when the service starts and after the
+weekly pass, and `node dist/consolidate-cli.js core` runs it by hand.
 
 **Recipes, from its own tool calls.** Every turn records which tools it used and with what. The same
 weekly pass reads three weeks of that back and writes down the patterns that keep resolving to the
