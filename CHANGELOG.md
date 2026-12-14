@@ -15,6 +15,25 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.11.0] - 2026-12-14
+
+### Changed
+
+- **JARVIS closes what is over himself.** Nobody sits at a delegated runner's keyboard, so a slot
+  left for somebody to close only held up the next job. A job the model reads as over is closed
+  whether or not the runner wrote its own `DONE:`; without it the record ends quietly and the
+  message says so, with it the job is announced as before. A runner whose screen has stood still
+  for two hours is closed and the chat told, instead of offered with buttons. The one exception is
+  a runner waiting for the owner's answer to a question, which stays open as long as that takes.
+  The buttons remain for a slot that will not close.
+
+### Added
+
+- **A runner whose account has run out is held, not judged.** A pane that ends on Claude's usage
+  limit is recognised before the model reads it, which would have called it stuck and closed it.
+  The owner is told once, the slot is kept, and every look tells the runner to carry on until it
+  does.
+
 ## [2.10.1] - 2026-12-11
 
 ### Fixed

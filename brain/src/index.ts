@@ -38,7 +38,7 @@ import {
   handleRunnerPress,
   handleRunnerReply,
   lookIn,
-  sayStalled,
+  onStalled,
   supervise,
   type RunnerSeam,
 } from "./dev/runners.js";
@@ -154,6 +154,12 @@ async function main(): Promise<void> {
           console.error("runners: could not say a job is done:", error),
         );
       }
+    },
+    // Quietly: the message about the closed slot has already gone out, and a
+    // job that ended without its own DONE is not one to announce as ready.
+    closed: (slot, summary) => {
+      endDelegated(store.devConnection(), slot, { state: "finished", detail: summary }, new Date());
+      refreshBoard();
     },
   };
 
@@ -414,13 +420,24 @@ async function main(): Promise<void> {
                 await bot.send(config.suggestChat, goneMessage(job.slot, job.task));
               }
             },
-            // A pane that has stopped moving is the owner's to look at: nothing
-            // is closed and nothing is typed in without him, because a job that
-            // is only slow would lose its work either way.
+            // Nobody sits at a runner, so a pane that has stopped moving is
+            // closed -- unless it waits for the owner's answer to its question.
+            // What it never pushed, the far side keeps.
             async (job, stillFor) => {
-              await sayStalled(bot, config.suggestChat, job, stillFor, runnerSeam);
+              const came = await onStalled(bot, config.suggestChat, job, stillFor, closeSlot, runnerSeam);
+              if (came === "closed") {
+                updateDevTask(
+                  db,
+                  job.id,
+                  { state: "failed", detail: "the runner's screen stood still and its slot was closed" },
+                  new Date(),
+                );
+                refreshBoard();
+              }
             },
             Date.now(),
+            // A runner out of usage is told to carry on at every look.
+            (slot, text) => runnerSeam.reply?.(slot, text) ?? Promise.resolve(),
           );
         })
         .catch((error: unknown) => console.error("runners: could not look in:", error));

@@ -6,7 +6,7 @@
  * means the second job has nowhere to go, and the reason is a window nobody
  * closed a fortnight ago.
  *
- * Closing it automatically is the wrong fix. A runner is handed the work JARVIS
+ * Closing every quiet pane is the wrong fix. A runner is handed the work JARVIS
  * judged too big to do here, which is exactly the work that stops halfway to ask
  * something only the owner can answer -- a design choice, a name, whether the
  * awkward case is worth the code. A pane that has gone quiet is that question
@@ -15,7 +15,9 @@
  *
  * So the far side reports, and the judgement happens here: the instruction that
  * was given is on this side, and only something holding both can tell an ending
- * from a question.
+ * from a question. Nobody sits at a runner's keyboard, so nothing is left for
+ * somebody to come along and close: once the judgement is that a job is over,
+ * the slot is closed.
  *
  * A question is JARVIS' first. He knows what was asked, what the owner told him
  * over the months, and what any careful developer would decide without asking;
@@ -36,17 +38,22 @@
  * every second -- elapsed time, tokens, the file it is reading -- so a pane that
  * is byte for byte what it was two hours ago is not working: it is waiting
  * for something it will not get, or its session is dead with the window still
- * up. That is told once per standstill, with the buttons that close the slot and
- * the offer to type a reply into it, and again if the screen moves and stops
- * again.
+ * up. Such a slot is closed and the owner told so -- unless the thing it waits
+ * for is the owner's own answer to a question it asked, which is worth waiting
+ * for however long it takes.
  *
- * An ending closes the slot by itself, but only when two things agree: the model
- * reads the screen as finished, and the runner wrote its own `DONE:` line, which
- * its brief asks it to end every turn with. Slots are opened on demand, so one
- * left standing is not a window somebody might still be looking at -- it is the
- * next job's place. An ending the runner did not declare itself ("definitively
- * stuck", in the model's words) is still offered with a button, because that is
- * the case where a person may want to look before the pane is gone.
+ * An ending closes the slot by itself. Slots are opened on demand, so one left
+ * standing is not a window somebody might still be looking at -- it is the next
+ * job's place. Whether the runner wrote its own `DONE:` line, which its brief
+ * asks it to end every turn with, decides only what the job's record says: a
+ * declared ending is finished work, one the model read as "definitively stuck"
+ * is closed with the model's words. Closing loses no work that matters: what a
+ * runner never pushed is the far side's to keep, and it does.
+ *
+ * A runner can also stop because the account behind it has run out. That is
+ * neither an ending nor a question and must not be judged as either: the slot
+ * is held, the owner is told once, and the runner is told to carry on at every
+ * look until it does.
  */
 
 import { query } from "@anthropic-ai/claude-agent-sdk";
@@ -104,6 +111,37 @@ runner that is still going must not be closed.`;
 /** The line that ends a runner's turn, in the words its brief asks for or the older ones. */
 const DONE_LINE = /^(?:DONE|KLAAR)\s*:\s*(.+)$/i;
 const QUESTION_LINE = /^(?:QUESTION|VRAAG)\s*:\s*(.+)$/i;
+
+/**
+ * Claude's own words when the account behind a runner has run out: "You've hit
+ * your limit", "...your session limit", "Usage limit reached", with the time it
+ * resets after them. Read from the strings in the CLI rather than guessed, and
+ * kept loose on the words in between, because they change between versions.
+ */
+const LIMIT_LINE =
+  /you(?:'|’)ve hit your (?:[\w-]+ )?limit|usage limit reached|(?:session|weekly|5-hour|opus|sonnet|fable) limit reached/i;
+
+/** How far up from the bottom of a pane a limit still counts as the news. */
+const LIMIT_WINDOW = 12;
+
+/**
+ * The line saying the account ran out, when that is how the pane ends.
+ *
+ * Only near the bottom: a runner that read about limits an hour ago, or quoted
+ * one in a summary, is not out of anything now.
+ */
+export function hitLimit(tail: string): string | null {
+  const lines = tail
+    .split("\n")
+    .map((l) => l.replace(/^[\s●⏺•*>⎿-]+/u, "").trim())
+    .filter((l) => l !== "")
+    .slice(-LIMIT_WINDOW);
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const line = lines[i];
+    if (line !== undefined && LIMIT_LINE.test(line)) return line;
+  }
+  return null;
+}
 
 /**
  * Reads the model's one line back.
@@ -310,6 +348,30 @@ export function goneMessage(slot: number, task: string): string {
   ].join("\n");
 }
 
+/** The message that says a runner's account ran out, and what happens next. */
+export function limitMessage(report: RunnerReport, line: string): string {
+  return [
+    `<b>Runner ${report.slot} has hit its usage limit</b>`,
+    "",
+    escapeHtml(line),
+    "",
+    "I will keep its slot and tell it to carry on once the limit resets.",
+    "",
+    `<i>${escapeHtml(firstLine(report.task))}</i>`,
+  ].join("\n");
+}
+
+/** The message that says a runner that stood still was closed. */
+export function stalledClosedMessage(slot: number, task: string, stillFor: number): string {
+  return [
+    `<b>Runner ${slot} stopped moving, so I closed it</b>`,
+    "",
+    `Its screen had not changed in ${howLong(stillFor)} and it was not waiting for you.`,
+    "",
+    `<i>${escapeHtml(firstLine(task))}</i>`,
+  ].join("\n");
+}
+
 /** The opening line of a brief, as a reminder of which job this was. */
 function firstLine(task: string): string {
   return (
@@ -378,6 +440,12 @@ export interface RunnerSeam {
   consider?: (report: RunnerReport, question: string) => Promise<Consideration>;
   /** Told when a runner declared its job done, so the job's record can say so. */
   finished?: (slot: number, summary: string) => void;
+  /**
+   * Told when a slot was closed on the model's reading alone, without the
+   * runner's own `DONE:`, so the job's record ends too rather than being found
+   * later as a runner that vanished.
+   */
+  closed?: (slot: number, summary: string) => void;
 }
 
 /** What one job's questions have cost so far. */
@@ -403,6 +471,7 @@ export function forget(slot: number): void {
   lastScreen.delete(slot);
   stillSince.delete(slot);
   toldStalled.delete(slot);
+  limited.delete(slot);
   for (const [key, held] of withOwner) if (held === slot) withOwner.delete(key);
   forgetRunner(slot);
 }
@@ -504,6 +573,18 @@ const stillSince = new Map<number, number>();
 /** Slots whose current standstill has already been passed on, so it is said once. */
 const toldStalled = new Set<number>();
 
+/** Slots whose runner is out of usage, held until it carries on. */
+const limited = new Set<number>();
+
+/** What a runner is told when its limit may have reset. */
+export const CARRY_ON = "Your usage limit has reset. Carry on with the job where you left off.";
+
+/** Whether a slot's runner is waiting for the owner's answer to a question. */
+function waitingOnOwner(slot: number): boolean {
+  for (const held of withOwner.values()) if (held === slot) return true;
+  return false;
+}
+
 /** One job that is with a runner, as the look needs it. */
 export interface Watched {
   /**
@@ -548,6 +629,7 @@ export async function lookIn(
   gone: (job: Watched, why: "stopped" | "taken") => Promise<void>,
   stalled: (job: Watched, stillFor: number) => Promise<void>,
   now: number,
+  nudge?: (slot: number, text: string) => Promise<unknown>,
 ): Promise<void> {
   for (const job of watched) {
     if (!slots.includes(job.slot)) {
@@ -566,6 +648,15 @@ export async function lookIn(
     }
     const heard = Math.max(lastHeard.get(job.slot) ?? 0, job.since);
     if (now - heard < QUIET_MS) continue;
+
+    // Out of usage is neither stuck nor done. It is told to carry on at every
+    // look, which costs nothing while the limit holds and is all it needs once
+    // the limit has reset, and its screen is never timed as a standstill.
+    if (limited.has(job.slot)) {
+      lastHeard.set(job.slot, now);
+      if (nudge !== undefined) await nudge(job.slot, CARRY_ON);
+      continue;
+    }
 
     const read = await tail(job.slot, 120);
     if (!read.ok) {
@@ -645,12 +736,46 @@ export async function sayStalled(
   if (replyable) withOwner.set(messageKey(chatId, messageId), job.slot);
 }
 
+/** What a standstill came to. */
+export type Standstill = "closed" | "waiting" | "offered";
+
+/**
+ * Deals with a runner whose screen has stopped moving.
+ *
+ * Nobody is at its keyboard, so a pane that stands still is waiting for
+ * something it will not get, or its session is dead: either way the slot is the
+ * next job's, and it is closed. The one wait that is not hopeless is the owner's
+ * answer to a question JARVIS passed on to him, and that is left standing. A
+ * slot that will not close falls back to the message with the buttons, so the
+ * owner can try.
+ */
+export async function onStalled(
+  bot: Sender,
+  chatId: string,
+  job: Watched,
+  stillFor: number,
+  close: CloseSlot,
+  seam: RunnerSeam = {},
+): Promise<Standstill> {
+  if (waitingOnOwner(job.slot)) return "waiting";
+  const result = await close(job.slot);
+  if (result.ok) {
+    offered.delete(job.slot);
+    forget(job.slot);
+    if (chatId !== "") await bot.send(chatId, stalledClosedMessage(job.slot, job.task, stillFor));
+    return "closed";
+  }
+  console.error(`runners: could not close stalled slot ${job.slot}: ${result.error}`);
+  await sayStalled(bot, chatId, job, stillFor, seam);
+  return "offered";
+}
+
 /**
  * Says what a verdict means, and closes the slot when the job is over.
  *
  * Split from `supervise` so what happens after a judgement can be exercised
- * without a model: a runner that declared itself done is closed and the message
- * says so; anything less certain gets the buttons it always had.
+ * without a model: a job that is over is closed and the message says so, and
+ * only a slot that will not close gets the buttons.
  */
 export async function actOn(
   bot: Sender,
@@ -669,18 +794,40 @@ export async function actOn(
   const body = doneMessage(report, verdict.summary);
   const declared = declaredDone(report.tail);
   if (declared) seam.finished?.(report.slot, verdict.summary);
-  if (close !== undefined && declared) {
+  if (close !== undefined) {
     const result = await close(report.slot);
     if (result.ok) {
+      if (!declared) seam.closed?.(report.slot, verdict.summary);
       offered.delete(report.slot);
       forget(report.slot);
-      await bot.send(chatId, settled(body, true));
+      await bot.send(
+        chatId,
+        settled(body, true, declared ? "" : "It ended without saying DONE itself."),
+      );
       return;
     }
     console.error(`runners: could not close slot ${report.slot}: ${result.error}`);
   }
   const messageId = await bot.send(chatId, body, buttonsFor(report.slot));
   if (messageId !== null) offered.set(report.slot, { chatId, messageId, body });
+}
+
+/**
+ * A runner whose account ran out: its slot is held and the owner told, once.
+ *
+ * Told once per limit rather than per report, because every "carry on" that
+ * meets the same limit ends another turn with the same line.
+ */
+export async function onLimit(
+  bot: Sender,
+  chatId: string,
+  report: RunnerReport,
+  line: string,
+): Promise<void> {
+  if (limited.has(report.slot)) return;
+  limited.add(report.slot);
+  noteRunner(report.slot, { state: "stalled", text: "usage limit", at: Date.now() });
+  if (chatId !== "") await bot.send(chatId, limitMessage(report, line));
 }
 
 /** Slots with a judgement already in flight, so a burst is judged once. */
@@ -712,6 +859,16 @@ export async function supervise(
 ): Promise<Verdict> {
   if (chatId === "") return { state: "working" };
   lastHeard.set(report.slot, Date.now());
+
+  // Before the model: a pane that ends on the account running out would be read
+  // as stuck, and stuck is now closed.
+  const limit = hitLimit(report.tail);
+  if (limit !== null) {
+    await onLimit(bot, chatId, report, limit);
+    return { state: "working" };
+  }
+  limited.delete(report.slot);
+
   if (judging.has(report.slot)) return { state: "working" };
   judging.add(report.slot);
 

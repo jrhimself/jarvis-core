@@ -14,12 +14,16 @@ import { test } from "node:test";
 import {
   actOn,
   buttonsFor,
+  CARRY_ON,
   declaredDone,
   doneMessage,
+  forget,
   handleRunnerPress,
   handleRunnerReply,
+  hitLimit,
   lookIn,
   onQuestion,
+  onStalled,
   OWN_ANSWERS_PER_JOB,
   pressed,
   questionMessage,
@@ -30,6 +34,7 @@ import {
   settled,
   STALL_MS,
   stalledMessage,
+  supervise,
 } from "../dist/dev/runners.js";
 import { readReport } from "../dist/dev/report-endpoint.js";
 import type { Press } from "../dist/telegram.js";
@@ -245,21 +250,30 @@ test("a job the runner declared done closes its slot without asking", async () =
   assert.match(sent[0]?.html ?? "", /Slot closed/);
 });
 
-test("an ending the runner did not declare still waits for a press", async () => {
+test("an ending the runner did not declare closes too, and its record ends without fanfare", async () => {
   const { bot, sent } = sender();
-  let asked = false;
+  const closed: number[] = [];
+  const ended: string[] = [];
+  const finished: string[] = [];
   await actOn(
     bot,
     "chat",
     { ...REPORT, tail: "ik kom hier niet verder" },
     { state: "done", summary: "gestrand" },
-    async () => {
-      asked = true;
+    async (slot) => {
+      closed.push(slot);
       return { ok: true };
     },
+    {
+      closed: (_slot, summary) => ended.push(summary),
+      finished: (_slot, summary) => finished.push(summary),
+    },
   );
-  assert.equal(asked, false);
-  assert.equal(sent[0]?.buttons, true);
+  assert.deepEqual(closed, [11]);
+  assert.deepEqual(ended, ["gestrand"]);
+  assert.deepEqual(finished, [], "only a declared ending is announced as finished work");
+  assert.equal(sent[0]?.buttons, false);
+  assert.match(sent[0]?.html ?? "", /Slot closed\. It ended without saying DONE itself\./);
 });
 
 test("a slot that will not close falls back to the buttons", async () => {
@@ -552,6 +566,107 @@ test("a standstill offers the buttons, and a reply when one can be typed in", as
 
   await sayStalled(bot, "chat", job, STALL_MS, { reply: async () => ({ ok: true }) });
   assert.match(sent[1] ?? "", /Reply to this message/);
+});
+
+test("a standstill closes the slot and says so, without buttons", async () => {
+  const { bot, sent } = messages();
+  const closed: number[] = [];
+  const came = await onStalled(
+    bot,
+    "chat",
+    { id: 7, slot: 37, task: "build it", since: 0 },
+    STALL_MS,
+    async (slot) => {
+      closed.push(slot);
+      return { ok: true };
+    },
+  );
+  assert.equal(came, "closed");
+  assert.deepEqual(closed, [37]);
+  assert.match(sent[0] ?? "", /stopped moving, so I closed it/);
+  assert.match(sent[0] ?? "", /2 hours/);
+});
+
+test("a runner waiting for the owner's answer is left standing however long it waits", async () => {
+  const { bot, sent } = messages();
+  await onQuestion(bot, "chat", { ...REPORT, slot: 38 }, "which licence?", {
+    consider: async () => ({ ask: "Which licence should the new package carry?" }),
+    reply: async () => ({ ok: true }),
+  });
+  const came = await onStalled(
+    bot,
+    "chat",
+    { id: 8, slot: 38, task: "build it", since: 0 },
+    STALL_MS,
+    async () => assert.fail("a question with the owner is not closed"),
+  );
+  assert.equal(came, "waiting");
+  assert.equal(sent.length, 1, "only the question itself was sent");
+  forget(38);
+});
+
+test("a standstill that will not close falls back to the buttons", async () => {
+  const { bot, sent } = messages();
+  const came = await onStalled(
+    bot,
+    "chat",
+    { id: 9, slot: 39, task: "build it", since: 0 },
+    STALL_MS,
+    async () => ({ ok: false, error: "ssh timed out" }),
+  );
+  assert.equal(came, "offered");
+  assert.match(sent[0] ?? "", /has stopped moving/);
+});
+
+test("the account running out is recognised at the bottom of a pane, and only there", () => {
+  for (const tail of [
+    "● working\n  ⎿  You've hit your limit · resets 5pm (Europe/Amsterdam)\n❯ ",
+    "You’ve hit your session limit ∙ resets 4:30pm",
+    "● Usage limit reached. Your limit will reset at 17:00.",
+  ]) {
+    assert.notEqual(hitLimit(tail), null, `should be a limit: ${tail}`);
+  }
+  assert.equal(hitLimit("● Context limit reached, compacting\n❯ "), null);
+  assert.equal(hitLimit("● DONE: PR open\n❯ "), null);
+  const old = ["You've hit your limit · resets 5pm", ...Array.from({ length: 20 }, (_, i) => `line ${i}`)];
+  assert.equal(hitLimit(old.join("\n")), null, "a limit far up the screen is history");
+});
+
+test("a runner out of usage is told once, never judged, and nudged at every look", async () => {
+  const { bot, sent } = messages();
+  const report = { slot: 40, task: "build it\nmore", tail: "⎿  You've hit your limit · resets 5pm" };
+  const store = {} as never;
+  const close = async () => assert.fail("out of usage is not over");
+
+  assert.equal((await supervise(store, bot, "chat", report, close)).state, "working");
+  assert.equal((await supervise(store, bot, "chat", report, close)).state, "working");
+  assert.equal(sent.length, 1);
+  assert.match(sent[0] ?? "", /has hit its usage limit/);
+  assert.match(sent[0] ?? "", /<i>build it<\/i>/);
+
+  // A look after QUIET_MS types the nudge instead of reading or timing the screen.
+  const nudged: Array<[number, string]> = [];
+  const job = { id: 10, slot: 40, task: "build it", since: 0 };
+  const look = (now: number) =>
+    lookIn(
+      [job],
+      [40],
+      new Map<number, string>(),
+      async () => assert.fail("a limited screen is not read"),
+      async () => {},
+      async () => assert.fail("not gone"),
+      async () => assert.fail("never a standstill"),
+      now,
+      async (slot, text) => nudged.push([slot, text]),
+    );
+  const later = Date.now() + QUIET_MS;
+  await look(later);
+  await look(later + STALL_MS + QUIET_MS);
+  assert.deepEqual(nudged, [
+    [40, CARRY_ON],
+    [40, CARRY_ON],
+  ]);
+  forget(40);
 });
 
 test("a standstill in an unconfigured chat is not sent anywhere", async () => {
