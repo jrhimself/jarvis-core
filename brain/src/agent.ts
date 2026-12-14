@@ -48,6 +48,7 @@ import {
 } from "./dev-tools.js";
 import { SelfDevelopment } from "./dev/run.js";
 import { Escalation, type ModelSwitch } from "./escalate.js";
+import { modelChoice } from "./model-choice.js";
 import {
   createInsightServer,
   INSIGHT_SERVER_NAME,
@@ -329,7 +330,7 @@ export class AgentSession {
    * conversation would be a cost nobody could trace back to a cause.
    */
   #escalation = new Escalation({
-    base: config.model,
+    base: modelChoice().current,
     raised: config.escalateModel,
     heavyPrefixes: [`mcp__${DEV_SERVER_NAME}__`],
   });
@@ -491,7 +492,7 @@ export class AgentSession {
     this.#stream = query({
       prompt: input(),
       options: {
-        model: config.model,
+        model: this.#escalation.base,
         ...(config.fallbackModel === "" ? {} : { fallbackModel: config.fallbackModel }),
         // Brakes, not budgets: they exist so a turn that has started going in
         // circles ends in a sentence rather than in a bill. A turn that trips
@@ -829,6 +830,8 @@ export class AgentSession {
       sources: [],
     };
     this.#active = active;
+    // A model picked on the screen since the last turn applies from this one on.
+    await this.#raise(this.#escalation.rebase(modelChoice().current));
     await this.#raise(this.#escalation.startTurn());
 
     // Facts the question already reaches for, found locally in a few milliseconds

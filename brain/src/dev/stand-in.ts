@@ -14,6 +14,8 @@
 
 import { query } from "@anthropic-ai/claude-agent-sdk";
 
+import { AGENT_MODEL } from "../model-choice.js";
+
 /** The only tools the stand-in has: reading the web, nothing that writes. */
 export const STAND_IN_TOOLS = ["WebSearch", "WebFetch"];
 
@@ -30,7 +32,7 @@ web does not give a reliable answer, say so in one sentence instead of guessing.
  * Looks one question up. Resolves with the answer, or null when nothing usable
  * came back in time; never rejects.
  */
-export async function lookUp(question: string, language: string, model = "sonnet"): Promise<string | null> {
+export async function lookUp(question: string, language: string, model = AGENT_MODEL): Promise<string | null> {
   const started = Date.now();
   const run = async (): Promise<string | null> => {
     let text = "";
