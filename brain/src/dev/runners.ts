@@ -61,6 +61,7 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 import type { Closed } from "@jarvis/shared";
 
 import { forgetRunner, noteRunner } from "./board.js";
+import { capitalised } from "./callsigns.js";
 import { escapeHtml } from "./notify.js";
 import { loadConfig, ownerName } from "../config.js";
 import { coreBlock, recallFacts } from "../memory/tools.js";
@@ -72,6 +73,13 @@ import type { Press } from "../telegram.js";
 /** What the far side sends when a delegated runner falls quiet. */
 export interface RunnerReport {
   slot: number;
+  /**
+   * The far side's name for the job, when it sends one. It travels in the Close
+   * button, so a press closes this job and never a later one in the same slot.
+   */
+  job?: string;
+  /** The job's call sign, when this process handed it on. */
+  name?: string;
   /** The brief the runner was started with. */
   task: string;
   /** The last screen of its pane. */
@@ -299,7 +307,7 @@ export async function consider(
 /** The message that offers to close a slot. */
 export function doneMessage(report: RunnerReport, summary: string): string {
   return [
-    `<b>Runner ${report.slot} is done</b>`,
+    `<b>${escapeHtml(who(report.slot, report.name))} is done</b>`,
     "",
     escapeHtml(summary),
     "",
@@ -315,7 +323,7 @@ export function questionMessage(
   replyable = false,
 ): string {
   return [
-    `<b>Runner ${report.slot} is waiting for you</b>`,
+    `<b>${escapeHtml(who(report.slot, report.name))} is waiting for you</b>`,
     "",
     escapeHtml(question),
     ...(why === "" ? [] : ["", `<i>${escapeHtml(why)}</i>`]),
@@ -328,7 +336,7 @@ export function questionMessage(
 /** The message that says JARVIS answered a runner himself, and what. */
 export function answeredMessage(report: RunnerReport, question: string, answer: string): string {
   return [
-    `<b>Runner ${report.slot} asked, and I answered</b>`,
+    `<b>${escapeHtml(who(report.slot, report.name))} asked, and I answered</b>`,
     "",
     `<b>Q</b> ${escapeHtml(question)}`,
     `<b>A</b> ${escapeHtml(answer)}`,
@@ -338,9 +346,9 @@ export function answeredMessage(report: RunnerReport, question: string, answer: 
 }
 
 /** The message that says a runner went away without finishing. */
-export function goneMessage(slot: number, task: string): string {
+export function goneMessage(slot: number, task: string, name?: string | null): string {
   return [
-    `<b>Runner ${slot} stopped</b>`,
+    `<b>${escapeHtml(who(slot, name))} stopped</b>`,
     "",
     "It ended without saying the job was done.",
     "",
@@ -351,7 +359,7 @@ export function goneMessage(slot: number, task: string): string {
 /** The message that says a runner's account ran out, and what happens next. */
 export function limitMessage(report: RunnerReport, line: string): string {
   return [
-    `<b>Runner ${report.slot} has hit its usage limit</b>`,
+    `<b>${escapeHtml(who(report.slot, report.name))} has hit its usage limit</b>`,
     "",
     escapeHtml(line),
     "",
@@ -362,14 +370,28 @@ export function limitMessage(report: RunnerReport, line: string): string {
 }
 
 /** The message that says a runner that stood still was closed. */
-export function stalledClosedMessage(slot: number, task: string, stillFor: number): string {
+export function stalledClosedMessage(
+  slot: number,
+  task: string,
+  stillFor: number,
+  name?: string | null,
+): string {
   return [
-    `<b>Runner ${slot} stopped moving, so I closed it</b>`,
+    `<b>${escapeHtml(who(slot, name))} stopped moving, so I closed it</b>`,
     "",
     `Its screen had not changed in ${howLong(stillFor)} and it was not waiting for you.`,
     "",
     `<i>${escapeHtml(firstLine(task))}</i>`,
   ].join("\n");
+}
+
+/**
+ * What a runner is called at the start of a message: its job's call sign, or
+ * its slot for a job this process did not hand on.
+ */
+function who(slot: number, name?: string | null): string {
+  const sign = name?.trim();
+  return sign ? capitalised(sign) : `Runner ${slot}`;
 }
 
 /** The opening line of a brief, as a reminder of which job this was. */
@@ -382,29 +404,46 @@ function firstLine(task: string): string {
   );
 }
 
-/** The two answers to "it is finished", in the order they are shown. */
-export function buttonsFor(slot: number): { text: string; data: string }[] {
+/** The most Telegram carries back from a button. */
+const MAX_BUTTON_DATA = 64;
+
+/**
+ * The two answers to "it is finished", in the order they are shown.
+ *
+ * Close names the job as well as the slot, so a press closes that job and
+ * nothing that has borrowed the slot since.
+ */
+export function buttonsFor(slot: number, job?: string | null): { text: string; data: string }[] {
+  const named = `${TAG}:close:${slot}:${job ?? ""}`;
+  const close = job && !job.includes(":") && named.length <= MAX_BUTTON_DATA ? named : `${TAG}:close:${slot}`;
   return [
-    { text: "Close", data: `${TAG}:close:${slot}` },
+    { text: "Close", data: close },
     { text: "Keep open", data: `${TAG}:keep:${slot}` },
   ];
 }
 
 /** A press on one of those buttons, or null when it belongs to something else. */
-export function pressed(data: string): { action: "close" | "keep"; slot: number } | null {
-  const [tag, action, rawSlot] = data.split(":");
+export function pressed(
+  data: string,
+): { action: "close" | "keep"; slot: number; job?: string } | null {
+  const [tag, action, rawSlot, job] = data.split(":");
   if (tag !== TAG || rawSlot === undefined) return null;
   if (action !== "close" && action !== "keep") return null;
   // Digits rather than Number(): an empty tail parses as zero, which is a slot
   // number, and a button that closes "slot 0" would eventually find one.
   if (!/^\d+$/.test(rawSlot)) return null;
-  return { action, slot: Number(rawSlot) };
+  return { action, slot: Number(rawSlot), ...(job ? { job } : {}) };
 }
 
 /** What a message becomes once it has been answered. */
 export function settled(body: string, closed: boolean, detail = ""): string {
   const note = closed ? "Slot closed." : "Kept open.";
-  return `${body}\n\n<i>${escapeHtml(detail === "" ? note : `${note} ${detail}`)}</i>`;
+  return noted(body, detail === "" ? note : `${note} ${detail}`);
+}
+
+/** A message with a line added under it. */
+function noted(body: string, note: string): string {
+  return `${body}\n\n<i>${escapeHtml(note)}</i>`;
 }
 
 /**
@@ -428,7 +467,7 @@ export function declaredDone(tail: string): boolean {
 }
 
 /** Closes a slot over the delegate seam. */
-export type CloseSlot = (slot: number) => Promise<Closed>;
+export type CloseSlot = (slot: number, job?: string) => Promise<Closed>;
 
 /** Types a message into a slot's runner over the delegate seam. */
 export type ReplySlot = (slot: number, text: string) => Promise<Closed>;
@@ -457,7 +496,7 @@ interface Asking {
 const asking = new Map<number, Asking>();
 
 /** Questions that went to the owner, by chat and message, so a reply finds its runner. */
-const withOwner = new Map<string, number>();
+const withOwner = new Map<string, { slot: number; name?: string }>();
 
 const messageKey = (chatId: string, messageId: number) => `${chatId}:${messageId}`;
 
@@ -472,7 +511,7 @@ export function forget(slot: number): void {
   stillSince.delete(slot);
   toldStalled.delete(slot);
   limited.delete(slot);
-  for (const [key, held] of withOwner) if (held === slot) withOwner.delete(key);
+  for (const [key, held] of withOwner) if (held.slot === slot) withOwner.delete(key);
   forgetRunner(slot);
 }
 
@@ -520,7 +559,9 @@ export async function onQuestion(
 
   const replyable = seam.reply !== undefined;
   const messageId = await bot.send(chatId, questionMessage(report, toOwner, why, replyable));
-  if (messageId !== null && replyable) withOwner.set(messageKey(chatId, messageId), report.slot);
+  if (messageId !== null && replyable) {
+    withOwner.set(messageKey(chatId, messageId), { slot: report.slot, ...(report.name ? { name: report.name } : {}) });
+  }
 }
 
 /**
@@ -536,15 +577,16 @@ export async function handleRunnerReply(
 ): Promise<boolean> {
   if (said.replyTo === undefined || reply === undefined) return false;
   const key = messageKey(said.chatId, said.replyTo);
-  const slot = withOwner.get(key);
-  if (slot === undefined) return false;
+  const held = withOwner.get(key);
+  if (held === undefined) return false;
 
-  const sent = await reply(slot, said.text);
+  const name = who(held.slot, held.name);
+  const sent = await reply(held.slot, said.text);
   if (sent.ok) {
     withOwner.delete(key);
-    await bot.send(said.chatId, `Passed on to runner ${slot}.`);
+    await bot.send(said.chatId, `Passed on to ${escapeHtml(name)}.`);
   } else {
-    await bot.send(said.chatId, `Runner ${slot} did not take it: ${escapeHtml(sent.error)}`);
+    await bot.send(said.chatId, `${escapeHtml(name)} did not take it: ${escapeHtml(sent.error)}`);
   }
   return true;
 }
@@ -581,7 +623,7 @@ export const CARRY_ON = "Your usage limit has reset. Carry on with the job where
 
 /** Whether a slot's runner is waiting for the owner's answer to a question. */
 function waitingOnOwner(slot: number): boolean {
-  for (const held of withOwner.values()) if (held === slot) return true;
+  for (const held of withOwner.values()) if (held.slot === slot) return true;
   return false;
 }
 
@@ -603,6 +645,8 @@ export interface Watched {
   since: number;
   /** The far side's name for it, when the far side names its jobs. */
   job?: string | null;
+  /** Its call sign, when it has one. */
+  name?: string | null;
 }
 
 /**
@@ -672,7 +716,13 @@ export async function lookIn(
       lastScreen.set(job.slot, read.text);
       stillSince.set(job.slot, now);
       toldStalled.delete(job.slot);
-      await report({ slot: job.slot, task: job.task, tail: read.text });
+      await report({
+        slot: job.slot,
+        task: job.task,
+        tail: read.text,
+        ...(job.job ? { job: job.job } : {}),
+        ...(job.name ? { name: job.name } : {}),
+      });
       continue;
     }
 
@@ -700,9 +750,10 @@ export function stalledMessage(
   task: string,
   stillFor: number,
   replyable = false,
+  name?: string | null,
 ): string {
   return [
-    `<b>Runner ${slot} has stopped moving</b>`,
+    `<b>${escapeHtml(who(slot, name))} has stopped moving</b>`,
     "",
     `Its screen has not changed in ${howLong(stillFor)}. It is waiting for something, or it is gone.`,
     ...(replyable ? ["", "Reply to this message and I will type your answer into it."] : []),
@@ -714,10 +765,8 @@ export function stalledMessage(
 /**
  * Passes a standstill on to the owner, with the two ways out of it.
  *
- * Nothing here is decided on the owner's behalf. A pane that has stopped is
- * either a question in a shape the judge did not recognise or a session that
- * died, and those want opposite things done to them -- an answer typed in, or
- * the slot given back. Both are one tap away, and neither happens by itself.
+ * Only for a slot that would not close by itself (`onStalled`): an answer to
+ * type in, or another try at giving the slot back, both one tap away.
  */
 export async function sayStalled(
   bot: Sender,
@@ -729,11 +778,13 @@ export async function sayStalled(
   if (chatId === "") return;
   const replyable = seam.reply !== undefined;
   noteRunner(job.slot, { state: "stalled", text: `no change in ${howLong(stillFor)}`, at: Date.now() });
-  const body = stalledMessage(job.slot, job.task, stillFor, replyable);
-  const messageId = await bot.send(chatId, body, buttonsFor(job.slot));
+  const body = stalledMessage(job.slot, job.task, stillFor, replyable, job.name);
+  const messageId = await bot.send(chatId, body, buttonsFor(job.slot, job.job));
   if (messageId === null) return;
   offered.set(job.slot, { chatId, messageId, body });
-  if (replyable) withOwner.set(messageKey(chatId, messageId), job.slot);
+  if (replyable) {
+    withOwner.set(messageKey(chatId, messageId), { slot: job.slot, ...(job.name ? { name: job.name } : {}) });
+  }
 }
 
 /** What a standstill came to. */
@@ -758,11 +809,11 @@ export async function onStalled(
   seam: RunnerSeam = {},
 ): Promise<Standstill> {
   if (waitingOnOwner(job.slot)) return "waiting";
-  const result = await close(job.slot);
+  const result = await close(job.slot, job.job ?? undefined);
   if (result.ok) {
     offered.delete(job.slot);
     forget(job.slot);
-    if (chatId !== "") await bot.send(chatId, stalledClosedMessage(job.slot, job.task, stillFor));
+    if (chatId !== "") await bot.send(chatId, stalledClosedMessage(job.slot, job.task, stillFor, job.name));
     return "closed";
   }
   console.error(`runners: could not close stalled slot ${job.slot}: ${result.error}`);
@@ -795,7 +846,7 @@ export async function actOn(
   const declared = declaredDone(report.tail);
   if (declared) seam.finished?.(report.slot, verdict.summary);
   if (close !== undefined) {
-    const result = await close(report.slot);
+    const result = await close(report.slot, report.job);
     if (result.ok) {
       if (!declared) seam.closed?.(report.slot, verdict.summary);
       offered.delete(report.slot);
@@ -808,7 +859,7 @@ export async function actOn(
     }
     console.error(`runners: could not close slot ${report.slot}: ${result.error}`);
   }
-  const messageId = await bot.send(chatId, body, buttonsFor(report.slot));
+  const messageId = await bot.send(chatId, body, buttonsFor(report.slot, report.job));
   if (messageId !== null) offered.set(report.slot, { chatId, messageId, body });
 }
 
@@ -902,33 +953,48 @@ export async function supervise(
 }
 
 /**
- * Takes a press and closes the slot, or leaves it alone.
+ * Takes a press and closes the job it was for, or leaves it alone.
  *
- * The slot travels in the button rather than in a table: there are two of them,
- * the answer is worth nothing an hour later, and a restart in between should
- * leave a stale button that closes nothing rather than one that closes whatever
- * is running in that slot now.
+ * The slot and the job travel in the button rather than in a table, and the
+ * job is what makes a stale button harmless. A slot is reused, so a button
+ * that named only the slot closed whatever ran there by the time it was
+ * pressed -- once the next job, an hour after the one it was offered for had
+ * ended. Now the far side refuses a job that is no longer in the slot, and a
+ * button from before buttons named their job closes nothing at all.
  */
 export async function handleRunnerPress(
   bot: Sender,
-  close: (slot: number) => Promise<Closed>,
+  close: CloseSlot,
   press: Press,
 ): Promise<boolean> {
   const answer = pressed(press.data);
   if (answer === null) return false;
 
-  const offer = offered.get(answer.slot);
+  // The offer for this very message, not merely for this slot: the slot may
+  // have had a newer job, and a newer message, since.
+  const held = offered.get(answer.slot);
+  const offer = held !== undefined && held.messageId === press.messageId ? held : undefined;
   const body = offer?.body ?? `<b>Runner ${answer.slot}</b>`;
 
   if (answer.action === "keep") {
-    offered.delete(answer.slot);
+    if (offer !== undefined) offered.delete(answer.slot);
     await bot.acknowledge(press.queryId, "Kept open.");
     await bot.settle(press.chatId, press.messageId, settled(body, false));
     return true;
   }
 
-  const result = await close(answer.slot);
-  offered.delete(answer.slot);
+  if (answer.job === undefined) {
+    await bot.acknowledge(press.queryId, "Nothing was closed.");
+    await bot.settle(
+      press.chatId,
+      press.messageId,
+      noted(body, "Nothing was closed: this button is from before jobs had names, so it cannot tell which job it was for."),
+    );
+    return true;
+  }
+
+  const result = await close(answer.slot, answer.job);
+  if (offer !== undefined) offered.delete(answer.slot);
   if (result.ok) forget(answer.slot);
   await bot.acknowledge(press.queryId, result.ok ? "Slot closed." : "That did not work.");
   await bot.settle(

@@ -60,12 +60,15 @@ function body(req: IncomingMessage): Promise<string | null> {
 /** Whether a parsed body is the report it claims to be. */
 export function readReport(payload: unknown): RunnerReport | null {
   if (typeof payload !== "object" || payload === null) return null;
-  const value = payload as { slot?: unknown; task?: unknown; tail?: unknown };
+  const value = payload as { slot?: unknown; job?: unknown; task?: unknown; tail?: unknown };
   const slot = value.slot;
   if (typeof slot !== "number" || !Number.isInteger(slot) || slot < 0) return null;
   if (typeof value.task !== "string" || typeof value.tail !== "string") return null;
   if (value.tail.trim() === "") return null;
-  return { slot, task: value.task, tail: value.tail };
+  // The job's name, when the far side sends one, goes into a button and from
+  // there back over SSH: a short token without spaces or colons, or nothing.
+  const job = typeof value.job === "string" && /^[\w.-]{1,48}$/.test(value.job) ? value.job : undefined;
+  return { slot, task: value.task, tail: value.tail, ...(job === undefined ? {} : { job }) };
 }
 
 /**

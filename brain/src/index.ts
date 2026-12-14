@@ -40,9 +40,10 @@ import {
   lookIn,
   onStalled,
   supervise,
+  type RunnerReport,
   type RunnerSeam,
 } from "./dev/runners.js";
-import { delegatedDevTasks, endDelegated, updateDevTask } from "./dev/store.js";
+import { delegatedDevTasks, delegatedOn, endDelegated, updateDevTask } from "./dev/store.js";
 import { pullRequestIn, spokenReady } from "./dev/notify.js";
 import { pullRequestTarget, rememberOffer } from "./dev/trial.js";
 import { channelsFor, notify, spoken, type Channel, type Notice } from "./notify.js";
@@ -125,8 +126,23 @@ async function main(): Promise<void> {
   // What the runner supervisor can do over the delegate seam, which is the
   // pack's business rather than core's: close a slot, type into it, and mark
   // the job's record when the runner says it is done.
-  const closeSlot = async (slot: number) => {
-    const closed = await (await packSummary()).delegate.kill(slot);
+  // A report carries the slot and, from a far side that names jobs, the job.
+  // The call sign is this side's, so it is added here -- but only from the row
+  // for that same job: a slot that has moved on to another job since is not
+  // to be reported under the new job's name.
+  const named = (report: RunnerReport): RunnerReport => {
+    const task = delegatedOn(store.devConnection(), report.slot);
+    if (task === null) return report;
+    if (report.job !== undefined && task.job && task.job !== report.job) return report;
+    const job = report.job ?? task.job ?? undefined;
+    return {
+      ...report,
+      ...(job ? { job } : {}),
+      ...(task.callsign ? { name: task.callsign } : {}),
+    };
+  };
+  const closeSlot = async (slot: number, job?: string) => {
+    const closed = await (await packSummary()).delegate.kill(slot, job);
     if (closed.ok) forgetRunner(slot);
     refreshBoard();
     return closed;
@@ -175,7 +191,7 @@ async function main(): Promise<void> {
     if (
       serveRunnerReport(req, res, config.runnerToken, (report) => {
         if (bot === null) return;
-        void supervise(store, bot, config.suggestChat, report, closeSlot, runnerSeam);
+        void supervise(store, bot, config.suggestChat, named(report), closeSlot, runnerSeam);
       })
     ) {
       return;
@@ -370,6 +386,7 @@ async function main(): Promise<void> {
         task: task.instruction,
         since: Date.parse(task.createdAt),
         job: task.job,
+        name: task.callsign ?? null,
       }));
       if (watched.length === 0) return;
       void packSummary()
@@ -417,7 +434,7 @@ async function main(): Promise<void> {
               // A job from weeks ago that nobody closed off is tidied quietly;
               // only one that was still news is worth a message.
               if (Date.now() - job.since < RUNNER_NEWS_MS) {
-                await bot.send(config.suggestChat, goneMessage(job.slot, job.task));
+                await bot.send(config.suggestChat, goneMessage(job.slot, job.task, job.name));
               }
             },
             // Nobody sits at a runner, so a pane that has stopped moving is

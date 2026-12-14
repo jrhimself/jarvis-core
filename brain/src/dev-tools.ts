@@ -36,6 +36,7 @@ import { z } from "zod";
 
 import type { Config } from "./config.js";
 import { DAILY_LIMIT, MAX_FILES, slugify } from "./dev/guard.js";
+import { capitalised, runnerName } from "./dev/callsigns.js";
 import { SelfDevelopment } from "./dev/run.js";
 import { describePullRequest } from "./dev/pull-requests.js";
 import { answerFirst, lookUp } from "./dev/stand-in.js";
@@ -81,6 +82,12 @@ function refused(text: string) {
 }
 
 /** One task as short facts, for the model to speak from. */
+/** A delegated job by its name, with the slot the runner tools take when it has a name. */
+function onSlot(task: DevTask): string {
+  const name = runnerName(task);
+  return task.callsign && task.slot !== null ? `${name} (slot ${task.slot})` : name;
+}
+
 export function describeTask(task: DevTask): string {
   const head = `"${task.instruction}"`;
   switch (task.state) {
@@ -95,9 +102,9 @@ export function describeTask(task: DevTask): string {
     case "abandoned":
       return `${head}: dropped, ${task.detail}.`;
     case "delegated":
-      return `${head}: handed to runner ${task.slot ?? "?"}, because ${task.detail}.`;
+      return `${head}: handed to ${onSlot(task)}, because ${task.detail}.`;
     case "finished":
-      return `${head}: runner ${task.slot ?? "?"} finished it -- ${task.detail}.`;
+      return `${head}: ${runnerName(task)} finished it -- ${task.detail}.`;
     default:
       return `${head}: failed, ${task.detail}.`;
   }
@@ -257,7 +264,7 @@ export function createDevServer(
       if (route.size === "big") {
         const handed = await dev.delegateBig(args.instruction, route.reason, now);
         return handed.ok
-          ? ok(`Runner ${handed.slot} has it, because ${route.reason}.`)
+          ? ok(`${handed.name} has it, in slot ${handed.slot}, because ${route.reason}.`)
           : refused(handed.error);
       }
 
@@ -350,7 +357,7 @@ export function createDevServer(
           ? {
               ok: true,
               text:
-                `Runner ${handed.slot} is building the ability, because ${verdict.reason}. You answer ` +
+                `${handed.name} is building the ability, because ${verdict.reason}. You answer ` +
                 "its questions and the user hears when it is done. Say that you are learning to do this yourself.",
             }
           : { ok: false, text: handed.error };
@@ -537,7 +544,7 @@ export function createDevServer(
     "Read what a delegated runner is showing right now. Use it when " +
       "the user asks how a handed-over job is going.",
     {
-      slot: z.number().int().describe(`Which runner: ${dev.delegationSlots.join(" or ")}`),
+      slot: z.number().int().describe(`Which runner, by slot: ${dev.delegationSlots.join(" or ")}. dev_status says which job, by name, is in which slot`),
       lines: z.number().int().min(10).max(200).default(60)
         .describe("How many pane lines to read back"),
     },
@@ -554,12 +561,12 @@ export function createDevServer(
       "or a correction he wants passed on. Runner questions you can answer yourself are " +
       "answered without this tool; use it when the user tells you what to say to one.",
     {
-      slot: z.number().int().describe(`Which runner: ${dev.delegationSlots.join(" or ")}`),
+      slot: z.number().int().describe(`Which runner, by slot: ${dev.delegationSlots.join(" or ")}. dev_status says which job, by name, is in which slot`),
       message: z.string().min(1).describe("What to tell the runner, complete enough to act on"),
     },
     async (args) => {
       const sent = await dev.replyToRunner(args.slot, args.message);
-      return sent.ok ? ok(`Runner ${args.slot} has it.`) : refused(sent.error);
+      return sent.ok ? ok(`${capitalised(dev.runnerOn(args.slot))} has it.`) : refused(sent.error);
     },
     { annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: true } },
   );
@@ -584,7 +591,7 @@ export function createDevServer(
       return ok(
         [
           `Task ${args.task} is dropped.`,
-          dropped.closed === null ? "" : `Runner ${dropped.closed} is closed.`,
+          dropped.closed === null ? "" : `${capitalised(runnerName(dropped.task))} is closed.`,
           waiting ? `Its pull request stays open for the user to close: ${dropped.task.prUrl}` : "",
           "Say in one short sentence that you stopped it and why.",
         ]

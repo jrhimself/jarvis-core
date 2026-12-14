@@ -317,6 +317,13 @@ look until it does. A job whose runner has disappeared is marked as failed. A jo
 over has its slot closed: one the runner declared done itself is recorded as finished and announced,
 one it did not is recorded quietly. What a runner never pushed is the far side's to keep.
 
+Each delegated job goes by a call sign in the same style as the coding sessions round the orb —
+CYGNUS, PERSEUS, HYDRA — chosen when it is handed on and kept with the job, so the chat, the voice
+and the screen all say which job and not which slot. The slot is only the runner tools' address.
+A Close button names the job as well as the slot, and the far side refuses to close a slot that
+holds another job by then: slots are reused, and a button for a job long over must not take down
+the next one.
+
 Which of the two it is comes from `brain/src/dev/guard.ts`, from a described shape — which
 repository, which files, does this need a package, a secret, another machine — and never from asking
 the model whether something is small. The verdict is carried through the spoken confirmation rather

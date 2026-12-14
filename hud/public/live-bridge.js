@@ -398,7 +398,9 @@
       const job = r.job || null;
       const note = r.note || null;
       if (!job && r.busy === false) { idle += 1; return; }
-      const t = 'R' + r.slot;
+      /* A job goes by its call sign, like the sessions round the orb; the slot
+         is only what a job from before call signs, or a stranger's, shows. */
+      const t = (job && job.name) || 'R' + r.slot;
       if (!job) {
         html += rowHtml('', t, 'Busy', 'not started by JARVIS');
         return;
@@ -412,6 +414,7 @@
       else bits.push('working');
       bits.push(ageOf(job.since));
       if (job.learning) bits.push('learning');
+      if (job.name) bits.push('slot ' + r.slot);
       bits.push('#' + job.id);
       html += rowHtml(cls, t, job.topic || 'a job', bits.filter(Boolean).join(' · '));
     });

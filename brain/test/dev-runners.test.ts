@@ -18,6 +18,7 @@ import {
   declaredDone,
   doneMessage,
   forget,
+  goneMessage,
   handleRunnerPress,
   handleRunnerReply,
   hitLimit,
@@ -84,6 +85,25 @@ test("the buttons offer closing and leaving open, in that order", () => {
   assert.equal(keep?.data, "runner:keep:4");
 });
 
+test("Close names the job it is for, and a press brings the name back", () => {
+  const [close] = buttonsFor(11, "slot-11-20261214-125235");
+  assert.equal(close?.data, "runner:close:11:slot-11-20261214-125235");
+  assert.deepEqual(pressed(close?.data ?? ""), { action: "close", slot: 11, job: "slot-11-20261214-125235" });
+  // A name Telegram could not carry back whole is left out rather than cut.
+  assert.equal(buttonsFor(11, "x".repeat(80))[0]?.data, "runner:close:11");
+  assert.equal(buttonsFor(11, "a:b")[0]?.data, "runner:close:11");
+});
+
+test("a runner is named by its call sign wherever it is spoken of", () => {
+  const report = { slot: 11, task: "add a tool", tail: "", name: "CYGNUS" };
+  assert.match(doneMessage(report, "PR open"), /<b>CYGNUS is done<\/b>/);
+  assert.match(questionMessage(report, "which name?"), /<b>CYGNUS is waiting for you<\/b>/);
+  assert.match(goneMessage(11, "x", "PERSEUS"), /<b>PERSEUS stopped<\/b>/);
+  assert.match(stalledMessage(11, "x", STALL_MS, false, "HYDRA"), /<b>HYDRA has stopped moving<\/b>/);
+  // A job from before call signs still says which slot it was in.
+  assert.match(doneMessage({ slot: 11, task: "x", tail: "" }, "PR open"), /<b>Runner 11 is done<\/b>/);
+});
+
 test("what a runner reports is escaped before it becomes a message", () => {
   const report = { slot: 4, task: "gevraagd: fix <b>x</b>", tail: "" };
   assert.match(doneMessage(report, "klaar met <script>"), /&lt;script&gt;/);
@@ -132,20 +152,31 @@ const press = (data: string): Press => ({
 
 test("pressing close asks the delegate to close that slot", async () => {
   const { bot, acknowledged } = recorder();
-  const closedSlots: number[] = [];
+  const closedSlots: Array<[number, string | undefined]> = [];
 
   const handled = await handleRunnerPress(
     bot,
-    async (slot) => {
-      closedSlots.push(slot);
+    async (slot, job) => {
+      closedSlots.push([slot, job]);
       return { ok: true };
     },
-    press("runner:close:5"),
+    press("runner:close:5:slot-5-20261214-120000"),
   );
 
   assert.equal(handled, true);
-  assert.deepEqual(closedSlots, [5]);
+  assert.deepEqual(closedSlots, [[5, "slot-5-20261214-120000"]]);
   assert.deepEqual(acknowledged, ["Slot closed."]);
+});
+
+test("a Close button that does not name its job closes nothing", async () => {
+  const { bot, acknowledged, settledWith } = recorder();
+  await handleRunnerPress(
+    bot,
+    async () => assert.fail("a button from before names cannot tell which job it was for"),
+    press("runner:close:11"),
+  );
+  assert.deepEqual(acknowledged, ["Nothing was closed."]);
+  assert.match(settledWith[0] ?? "", /before jobs had names/);
 });
 
 test("pressing leave open closes nothing", async () => {
@@ -170,12 +201,12 @@ test("a slot that refuses to close says so rather than pretending", async () => 
 
   await handleRunnerPress(
     bot,
-    async () => ({ ok: false, error: "slot 4 is not running" }),
-    press("runner:close:4"),
+    async () => ({ ok: false, error: "slot 4 holds another job now; slot-4-20261214-120000 is already over" }),
+    press("runner:close:4:slot-4-20261214-120000"),
   );
 
   assert.deepEqual(acknowledged, ["That did not work."]);
-  assert.match(settledWith[0] ?? "", /slot 4 is not running/);
+  assert.match(settledWith[0] ?? "", /holds another job now/);
 });
 
 test("a press that is not ours is left for whoever it belongs to", async () => {
@@ -204,6 +235,16 @@ test("a report needs a slot, a brief and something on the screen", () => {
     { slot: 4, tail: "output" },
   ]) {
     assert.equal(readReport(payload), null, `should be refused: ${JSON.stringify(payload)}`);
+  }
+});
+
+test("a report keeps the job's name when it is one a button can carry, and drops it otherwise", () => {
+  const job = "slot-11-20261214-125235";
+  assert.equal(readReport({ slot: 11, job, task: "t", tail: "x" })?.job, job);
+  for (const bad of ["a b", "a:b", "x".repeat(60), 7, ""]) {
+    const read = readReport({ slot: 11, job: bad, task: "t", tail: "x" });
+    assert.notEqual(read, null, "a bad name does not lose the report");
+    assert.equal(read?.job, undefined, `should be dropped: ${JSON.stringify(bad)}`);
   }
 });
 
@@ -373,7 +414,7 @@ test("a question that is the owner's goes to him, and his reply goes to the runn
   // Message 101 was the question; a reply to it reaches runner 22.
   assert.equal(await handleRunnerReply(bot, reply, { chatId: "chat", text: "yes", replyTo: 101 }), true);
   assert.deepEqual(typed, [[22, "yes"]]);
-  assert.match(sent[1] ?? "", /Passed on to runner 22/);
+  assert.match(sent[1] ?? "", /Passed on to Runner 22/);
 
   // A reply to anything else is ordinary chat.
   assert.equal(await handleRunnerReply(bot, reply, { chatId: "chat", text: "hi", replyTo: 5 }), false);
