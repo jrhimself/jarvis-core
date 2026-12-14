@@ -18,11 +18,18 @@ export function sameToken(given: string, expected: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** The bearer token on a request, or the empty string when there is none. */
+/**
+ * The bearer token on a request, or the empty string when there is none.
+ *
+ * Split by hand rather than matched: the header is whatever the caller sent, and
+ * a pattern with a run of whitespace before a greedy rest backtracks over a
+ * header made of spaces.
+ */
 export function bearer(req: IncomingMessage): string {
-  const header = req.headers.authorization ?? "";
-  const match = /^Bearer\s+(.+)$/i.exec(header.trim());
-  return match?.[1]?.trim() ?? "";
+  const header = (req.headers.authorization ?? "").trim();
+  const gap = header.search(/\s/);
+  if (gap < 0 || header.slice(0, gap).toLowerCase() !== "bearer") return "";
+  return header.slice(gap).trim();
 }
 
 /** Reads a request body, refusing anything over `maxBytes` rather than buffering it. */
