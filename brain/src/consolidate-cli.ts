@@ -6,11 +6,13 @@
  * store, runs one consolidation pass, and prints a summary of what changed.
  *
  * `node dist/consolidate-cli.js recipes` runs only the recipe pass, which is
- * cheap and touches no facts — handy while tuning it.
+ * cheap and touches no facts — handy while tuning it. `core` runs only the core
+ * trim, which demotes nothing while the core is within bounds.
  */
 
 import { loadConfig } from "./config.js";
 import { consolidate } from "./memory/consolidate.js";
+import { coreExcess, trimCore } from "./memory/core-trim.js";
 import { learnRecipes } from "./memory/recipes.js";
 import { memory } from "./memory/store.js";
 
@@ -23,6 +25,16 @@ async function main(): Promise<void> {
   try {
     if (only === "recipes") {
       await learnRecipes(store);
+      return;
+    }
+    if (only === "core") {
+      const before = store.core().length;
+      if (coreExcess(store.core()) === 0) {
+        console.log(`memory: the core holds ${before} facts, within bounds; nothing to trim`);
+        return;
+      }
+      const trim = await trimCore(store);
+      console.log(`memory: core went from ${before} to ${before - trim.demoted.length} facts`);
       return;
     }
 
