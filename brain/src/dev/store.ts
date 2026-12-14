@@ -82,6 +82,14 @@ export interface DevTask {
    * whether the work on that screen is still its own.
    */
   job?: string | null;
+  /**
+   * The call sign a delegated job goes by -- in the chat, out loud and on the
+   * screen -- in the same style as the coding sessions round the orb.
+   *
+   * Chosen when the job is handed on and kept with it, rather than read off
+   * the slot: "runner 11" was a different job every afternoon.
+   */
+  callsign?: string | null;
 }
 
 /** Attempts at one gap in a week before JARVIS stops and asks instead. */
@@ -131,6 +139,10 @@ export function migrateDev(db: DatabaseSync): void {
   if (!columns.some((column) => column.name === "job")) {
     db.exec("ALTER TABLE dev_tasks ADD COLUMN job TEXT");
   }
+  // And the name a delegated job goes by, so it survives a restart.
+  if (!columns.some((column) => column.name === "callsign")) {
+    db.exec("ALTER TABLE dev_tasks ADD COLUMN callsign TEXT");
+  }
 }
 
 /** node:sqlite hands back null-prototype rows; this shapes one. */
@@ -151,6 +163,7 @@ function row(raw: Record<string, unknown>): DevTask {
     log: raw.log === null || raw.log === undefined ? null : String(raw.log),
     gap: raw.gap === null || raw.gap === undefined ? null : String(raw.gap),
     job: raw.job === null || raw.job === undefined ? null : String(raw.job),
+    callsign: raw.callsign === null || raw.callsign === undefined ? null : String(raw.callsign),
   };
 }
 
@@ -175,7 +188,7 @@ export function updateDevTask(
   patch: Partial<
     Pick<
       DevTask,
-      "state" | "branch" | "worktree" | "prUrl" | "prNumber" | "slot" | "job" | "detail" | "log"
+      "state" | "branch" | "worktree" | "prUrl" | "prNumber" | "slot" | "job" | "callsign" | "detail" | "log"
     >
   >,
   at: Date,
@@ -188,6 +201,7 @@ export function updateDevTask(
     prNumber: "pr_number",
     slot: "slot",
     job: "job",
+    callsign: "callsign",
     detail: "detail",
     log: "log",
   };
@@ -247,6 +261,29 @@ export function delegatedDevTasks(db: DatabaseSync): DevTask[] {
     .prepare("SELECT * FROM dev_tasks WHERE state = 'delegated' AND slot IS NOT NULL ORDER BY id")
     .all() as Array<Record<string, unknown>>;
   return rows.map(row);
+}
+
+/**
+ * The call signs that may not be given to the next job: every job still with a
+ * runner, and the latest few handed on, so a new job does not take the name of
+ * the one that just ended.
+ */
+export function takenCallsigns(db: DatabaseSync, recent: number): string[] {
+  const rows = db
+    .prepare(
+      `SELECT callsign FROM dev_tasks WHERE callsign IS NOT NULL
+         AND (state = 'delegated' OR id IN (SELECT id FROM dev_tasks WHERE callsign IS NOT NULL ORDER BY id DESC LIMIT ?))`,
+    )
+    .all(recent) as Array<Record<string, unknown>>;
+  return rows.map((raw) => String(raw.callsign));
+}
+
+/** The delegated job a slot holds now, as this process knows it. */
+export function delegatedOn(db: DatabaseSync, slot: number): DevTask | null {
+  const found = db
+    .prepare("SELECT * FROM dev_tasks WHERE state = 'delegated' AND slot = ? ORDER BY id DESC LIMIT 1")
+    .get(slot) as Record<string, unknown> | undefined;
+  return found === undefined ? null : row(found);
 }
 
 /**

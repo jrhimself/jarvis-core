@@ -15,6 +15,38 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.11.0] - 2026-12-14
+
+### Changed
+
+- **JARVIS closes what is over himself.** Nobody sits at a delegated runner's keyboard, so a slot
+  left for somebody to close only held up the next job. A job the model reads as over is closed
+  whether or not the runner wrote its own `DONE:`; without it the record ends quietly and the
+  message says so, with it the job is announced as before. A runner whose screen has stood still
+  for two hours is closed and the chat told, instead of offered with buttons. The one exception is
+  a runner waiting for the owner's answer to a question, which stays open as long as that takes.
+  The buttons remain for a slot that will not close.
+- **A delegated job goes by a call sign, not a slot.** "Runner 11" was a different job every
+  afternoon. Each job is given a star name when it is handed on, from the back of the list the
+  agent radar hands out from the front, never one still in use or among the last six, and kept in
+  `dev_tasks.callsign`. Every chat message, spoken answer and runner row on the screen uses it;
+  jobs from before keep their slot.
+
+### Fixed
+
+- **A Close button closes its own job and nothing after it.** A button for a finished job closed
+  whatever ran in that slot when it was pressed, once the next job an hour later. The button now
+  carries the far side's job name, the delegate's `kill(slot, job)` passes it on, and the far side
+  refuses a slot that holds another job by then. A button from before names closes nothing and
+  says why. Needs delegate-ssh with `kill <slot> <job>`.
+
+### Added
+
+- **A runner whose account has run out is held, not judged.** A pane that ends on Claude's usage
+  limit is recognised before the model reads it, which would have called it stuck and closed it.
+  The owner is told once, the slot is kept, and every look tells the runner to carry on until it
+  does.
+
 ## [2.10.1] - 2026-12-11
 
 ### Fixed

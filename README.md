@@ -306,13 +306,23 @@ answer follows from the brief, from what he knows, or from ordinary engineering 
 is typed into the runner through the delegate's `reply`, and the owner is told what was asked and
 answered. What is the owner's to decide — taste, money, access, anything that cannot be undone — or
 what JARVIS is unsure of goes to the owner's chat. A reply to that message goes back into the runner.
-After five answers in one job, or the same question twice, the owner hears of it instead. Runners
-that stay quiet for half an hour are looked in on from this side, because one stuck on a prompt never
-ends a turn. A pane that is byte for byte what it was two hours ago is not working on anything — a
-runner at work redraws its own line every second — so that standstill goes to the chat once, with
-the buttons that close the slot and the offer to type an answer into it, and again if the screen
-moves and stops again. A job whose runner has disappeared is marked as failed. A job the runner
-declared done has its slot closed, and its record says what the runner left behind.
+After five answers in one job, or the same question twice, the owner hears of it instead. Nobody sits
+at a runner's keyboard, so JARVIS closes what is over himself. Runners that stay quiet for half an
+hour are looked in on from this side, because one stuck on a prompt never ends a turn. A pane that is
+byte for byte what it was two hours ago is not working on anything — a runner at work redraws its own
+line every second — so its slot is closed and the chat told, unless it is waiting for the owner's
+answer to a question, which it may do as long as it takes. A runner whose account has run out is
+neither stuck nor done: its slot is held, the owner is told once, and it is told to carry on at every
+look until it does. A job whose runner has disappeared is marked as failed. A job the model reads as
+over has its slot closed: one the runner declared done itself is recorded as finished and announced,
+one it did not is recorded quietly. What a runner never pushed is the far side's to keep.
+
+Each delegated job goes by a call sign in the same style as the coding sessions round the orb —
+CYGNUS, PERSEUS, HYDRA — chosen when it is handed on and kept with the job, so the chat, the voice
+and the screen all say which job and not which slot. The slot is only the runner tools' address.
+A Close button names the job as well as the slot, and the far side refuses to close a slot that
+holds another job by then: slots are reused, and a button for a job long over must not take down
+the next one.
 
 Which of the two it is comes from `brain/src/dev/guard.ts`, from a described shape — which
 repository, which files, does this need a package, a secret, another machine — and never from asking

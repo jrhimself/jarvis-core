@@ -113,8 +113,14 @@ export interface Delegate {
    * for as long as the machine stays up. Whether a job is over is not something
    * this seam can tell, so the decision stays with the caller and this is only
    * the door.
+   *
+   * `job`, the far side's name for the job as `send` returned it, asks for that
+   * job only: a slot that has been handed to another job since is refused
+   * rather than closed. Slots are reused, and a button for a job that was long
+   * over once closed the next job to borrow its slot. A delegate that names no
+   * jobs ignores it.
    */
-  kill(slot: number): Promise<Closed>;
+  kill(slot: number, job?: string): Promise<Closed>;
 }
 
 /** The default: nothing to hand work to, and honest about it. */
@@ -142,6 +148,8 @@ export interface RunnerRow {
   job?: {
     /** The dev task's number, the one `abandon_dev_task` takes. */
     id: number;
+    /** The job's call sign, the name it goes by everywhere, when it has one. */
+    name?: string;
     /** What it is about, in one line. */
     topic: string;
     /** When it was handed on, ISO 8601. */

@@ -102,6 +102,7 @@ export function composeBoard(
         : {
             job: {
               id: job.id,
+              ...(job.callsign ? { name: job.callsign } : {}),
               topic: topicOf(job),
               since: job.createdAt,
               ...(job.gap ? { learning: true } : {}),
