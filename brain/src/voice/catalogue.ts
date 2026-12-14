@@ -23,7 +23,10 @@ import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 
+import type { SpeechLang } from "@jarvis/shared";
+
 import type { Config } from "../config.js";
+import type { VoiceProvider } from "./types.js";
 
 /** One voice a service can read with, as that service lists it. */
 export interface VoiceOption {
@@ -91,6 +94,26 @@ export function describePiperVoice(id: string): VoiceOption {
     ...(language === undefined ? {} : { language }),
     ...(quality === undefined ? {} : { note: quality }),
   };
+}
+
+/**
+ * The languages a voice can read, or null when it reads whatever it is given.
+ *
+ * A Piper voice is one model trained on one language. `en_GB-cori-high` given
+ * Dutch does not refuse: it reads the Dutch words as if they were English, and
+ * the result sounds like somebody trying to speak English. That is what a
+ * deployment heard after "use Cori" set the voice for both languages, which is
+ * what choosing a voice without naming a language did. ElevenLabs and Fish
+ * voices read any language their multilingual model does, whatever their label
+ * says, so they are not narrowed.
+ */
+export function voiceSpeaks(provider: VoiceProvider, option: Pick<VoiceOption, "id" | "language">): SpeechLang[] | null {
+  if (provider !== "piper") return null;
+  const code = (option.language ?? describePiperVoice(option.id).language ?? "").slice(0, 2).toLowerCase();
+  if (code === "nl" || code === "en") return [code];
+  // A voice without the language in its name may read anything; one with a
+  // language this deployment does not speak reads neither of its languages.
+  return code === "" ? null : [];
 }
 
 /** An ElevenLabs account's voices, or null when it has no key to ask with. */

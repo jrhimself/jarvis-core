@@ -15,6 +15,17 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.11.1] - 2026-12-14
+
+### Fixed
+
+- **A Piper voice reads only its own language.** Asking for a voice without naming a language set
+  it for both, and a Piper voice is one language: after "use Cori", Dutch answers were read by
+  `en_GB-cori-high` as if they were English. `set_voice` now sets a Piper voice for the language
+  its id starts with and says which language kept its voice, refuses a language the voice cannot
+  read before anything is fetched, and a stored Piper voice that does not fit its language is
+  passed over for the deployment's own. ElevenLabs and Fish voices are multilingual and unchanged.
+
 ## [2.11.0] - 2026-12-14
 
 ### Changed

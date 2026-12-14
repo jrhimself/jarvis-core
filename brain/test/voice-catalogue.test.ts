@@ -23,11 +23,12 @@ import {
   piperVoices,
   remoteVoices,
   voiceInstalled,
+  voiceSpeaks,
   voicesFromElevenLabs,
   voicesFromIndex,
 } from "../dist/voice/catalogue.js";
 import { DEFAULT_VOICE, VoiceChoice, voiceSetting } from "../dist/voice/choice.js";
-import { voiceLine, voiceReset, voicesAnswer, voiceSwitched } from "../dist/voice-tools.js";
+import { fitVoice, voiceLine, voiceReset, voicesAnswer, voiceSwitched } from "../dist/voice-tools.js";
 import type { SettingStore } from "../dist/language.js";
 import { tempDir, withEnv } from "./helpers.ts";
 
@@ -312,6 +313,53 @@ test("a chosen voice is kept per service and per language, and survives a restar
   assert.equal(choice.clear("en"), true);
   assert.equal(choice.clear("en"), false);
   assert.equal(choice.for("en"), "en-voice");
+});
+
+test("a Piper voice reads the language its id starts with; other services read any", () => {
+  assert.deepEqual(voiceSpeaks("piper", { id: "en_GB-cori-high" }), ["en"]);
+  assert.deepEqual(voiceSpeaks("piper", { id: "nl_BE-nathalie-medium" }), ["nl"]);
+  assert.deepEqual(voiceSpeaks("piper", { id: "de_DE-thorsten-high" }), []);
+  assert.equal(voiceSpeaks("piper", { id: "mystery" }), null, "no language in the name, no narrowing");
+  assert.equal(voiceSpeaks("elevenlabs", { id: "jessica", language: "en" }), null);
+  assert.equal(voiceSpeaks("fish", { id: "abc123" }), null);
+});
+
+test("an English Piper voice kept for Dutch is not read with: Dutch gets its own voice back", () => {
+  const config = configWith({
+    JARVIS_VOICE_PROVIDER: "piper",
+    JARVIS_PIPER_VOICE: "nl_NL-pim-medium",
+    JARVIS_PIPER_VOICE_EN: "en_GB-alan-medium",
+  });
+  // What "use Cori" left behind when a voice went to both languages.
+  const store = table({ [voiceSetting("piper", "nl")]: "en_GB-cori-high", [voiceSetting("piper", "en")]: "en_GB-cori-high" });
+  const choice = new VoiceChoice(store, config);
+  assert.equal(choice.for("nl"), "nl_NL-pim-medium");
+  assert.equal(choice.for("en"), "en_GB-cori-high");
+  // On a multilingual service an id stored for Dutch is used as it is.
+  const eleven = configWith({ ELEVENLABS_API_KEY: "e", JARVIS_VOICE_ID: "default-nl" });
+  const kept = table({ [voiceSetting("elevenlabs", "nl")]: "jessica" });
+  assert.equal(new VoiceChoice(kept, eleven).for("nl"), "jessica");
+});
+
+test("a voice asked for both languages is set for the ones it reads, and says which kept theirs", () => {
+  const cori = describePiperVoice("en_GB-cori-high");
+  const keeps = (lang: string) => (lang === "nl" ? "nl_NL-pim-medium" : "en_GB-alan-medium");
+
+  const both = fitVoice("piper", cori, ["nl", "en"], keeps);
+  assert.ok(!("refused" in both));
+  assert.deepEqual(both.langs, ["en"]);
+  assert.match(both.note, /Dutch keeps nl_NL-pim-medium: cori reads only English/);
+
+  const dutch = fitVoice("piper", cori, ["nl"], keeps);
+  assert.ok("refused" in dutch);
+  assert.match(dutch.refused, /reads only English, so it cannot read Dutch. Nothing changed/);
+
+  const german = fitVoice("piper", describePiperVoice("de_DE-thorsten-high"), ["nl", "en"], keeps);
+  assert.ok("refused" in german);
+  assert.match(german.refused, /reads only de_DE, so it cannot read Dutch or English/);
+
+  const jessica = fitVoice("elevenlabs", { id: "jessica", name: "Jessica", language: "en" }, ["nl", "en"], keeps);
+  assert.deepEqual(jessica, { langs: ["nl", "en"], note: "" });
 });
 
 test("every change is heard, and a change to the voice already read with is not one", () => {
