@@ -19,10 +19,28 @@ import type { Alignment, SpeakingVoice, VoiceHandlers } from "./types.js";
 
 export type { Alignment, VoiceHandlers } from "./types.js";
 
-/** Fastest model; ~75ms inference, Dutch among its languages. */
-const MODEL_ID = "eleven_flash_v2_5";
-/** Raw PCM is trivial to schedule gaplessly in a browser; mp3 chunks are not. */
-const OUTPUT_FORMAT = "pcm_16000";
+/**
+ * Where a stream opens: the model and the rate are the deployment's
+ * (`JARVIS_ELEVENLABS_MODEL`, `JARVIS_ELEVENLABS_RATE`), and the format is raw
+ * PCM because it is trivial to schedule gaplessly in a browser; mp3 chunks are
+ * not. Pure, so the address can be tested without a socket.
+ */
+export function streamUrl(config: Config, voice: string, lang: SpeechLang): string {
+  const model = config.elevenLabsModel;
+  // Only the v2.5 models take a language to hold to; the others answer the
+  // parameter with an error and read the language they are given anyway.
+  const pinned = forcesLanguage(model) ? `&language_code=${lang}` : "";
+  return (
+    // A path segment, and no longer one that only the env file can set.
+    `wss://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}/stream-input` +
+    `?model_id=${encodeURIComponent(model)}&output_format=pcm_${config.elevenLabsRate}${pinned}`
+  );
+}
+
+/** Whether a model accepts `language_code`: Flash and Turbo v2.5 do, the rest refuse it. */
+export function forcesLanguage(model: string): boolean {
+  return /^eleven_(flash|turbo)_v2_5$/.test(model);
+}
 /** Give up on a silent socket rather than leaving a turn hanging. */
 const CONNECT_TIMEOUT_MS = 8000;
 /**
@@ -67,10 +85,7 @@ export class Voice implements SpeakingVoice {
   }
 
   #connect(): void {
-    const url =
-      // A path segment, and no longer one that only the env file can set.
-      `wss://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(this.voice)}/stream-input` +
-      `?model_id=${MODEL_ID}&output_format=${OUTPUT_FORMAT}&language_code=${this.lang}`;
+    const url = streamUrl(this.config, this.voice, this.lang);
 
     const socket = new WebSocket(url, {
       headers: { "xi-api-key": this.config.elevenLabsKey },

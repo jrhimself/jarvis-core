@@ -31,7 +31,7 @@ import { onPlanUsage, planUsage } from "./plan.js";
 import { METRICS_INTERVAL_MS, readMetrics } from "./metrics.js";
 import { tileFeed } from "./tiles.js";
 import { brainVersion } from "./version.js";
-import { listenConfigured, listenUnavailableReason, openListener, type Listening } from "./voice/index.js";
+import { listenConfigured, listenUnavailableReason, openListener, voiceRate, type Listening } from "./voice/index.js";
 import { isWebTool } from "./web.js";
 import { decideUpgrade, holdForAuth, readAuthFrame, type GuardRequest } from "./ws-guard.js";
 
@@ -135,6 +135,7 @@ export function attachWebsocket(server: HttpsServer, path = "/ws"): WebSocketSer
             ...(reason === undefined ? {} : { reason }),
             ...(lang === undefined ? {} : { lang }),
             ...(fx === undefined ? {} : { fx }),
+            ...(available ? { rate: voiceRate(config) } : {}),
           }),
         onAudio: (turnId, seq, data, alignment) =>
           send(alignment === undefined

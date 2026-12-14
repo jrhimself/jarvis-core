@@ -16,6 +16,7 @@ import type { Config } from "../config.js";
 import { elevenLabsVoices, piperVoices, type VoiceOption } from "./catalogue.js";
 import { remainingCharacters, Voice, voiceIdFor } from "./elevenlabs.js";
 import { FishVoice, fishCreditsLeft, fishVoiceIdFor } from "./fish.js";
+import { PCM_RATE } from "./pace.js";
 import { PiperVoice, piperVoiceIdFor } from "./piper.js";
 import { Listener, type ListenerHandlers } from "./scribe.js";
 import { WhisperListener } from "./whisper.js";
@@ -59,6 +60,15 @@ export function voiceKeyVariable(config: Config): string {
 export function defaultVoiceFor(config: Config, lang: SpeechLang): string {
   if (config.voiceProvider === "piper") return piperVoiceIdFor(config, lang);
   return config.voiceProvider === "fish" ? fishVoiceIdFor(config, lang) : voiceIdFor(config, lang);
+}
+
+/**
+ * Samples per second of the PCM the chosen service produces, and so of every
+ * chunk a turn sends the HUD. ElevenLabs streams at the rate it is asked for;
+ * Fish and Piper are brought to 16 kHz on this side.
+ */
+export function voiceRate(config: Config): number {
+  return config.voiceProvider === "elevenlabs" ? config.elevenLabsRate : PCM_RATE;
 }
 
 /**

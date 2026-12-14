@@ -15,6 +15,20 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.12.0] - 2026-12-14
+
+### Added
+
+- **ElevenLabs in studio quality, when asked for.** `JARVIS_ELEVENLABS_MODEL` picks the model:
+  the fast `eleven_flash_v2_5` stays the default, and `eleven_multilingual_v2` reads with the
+  most life at twice the credit per character. `JARVIS_ELEVENLABS_RATE` picks what it streams at:
+  16 kHz stays the default, 24 kHz is on every plan and 44.1 kHz from Pro. A model that refuses a
+  language to hold to is not sent one.
+- **A turn says the rate of its audio.** The `voice` frame carries `rate`, and the HUD builds each
+  turn's buffers at it in a context running at the device's own rate, where it used to squeeze
+  every voice through a 16 kHz context. Recorded lines are kept per model and rate, so a line
+  from before plays at its own speed or is recorded again.
+
 ## [2.11.1] - 2026-12-14
 
 ### Fixed

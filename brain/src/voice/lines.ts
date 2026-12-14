@@ -38,7 +38,15 @@ export function lineKey(
   lang: SpeechLang,
   voice: string = defaultVoiceFor(config, lang),
 ): string {
-  const model = config.voiceProvider === "fish" ? config.fishModel : "";
+  // The model and the rate are part of what a recording is: a line kept from
+  // the fast model at 16 kHz would play at the wrong speed, in the wrong sound,
+  // once the deployment asks for another.
+  const model =
+    config.voiceProvider === "fish"
+      ? config.fishModel
+      : config.voiceProvider === "elevenlabs"
+        ? `${config.elevenLabsModel}@${config.elevenLabsRate}`
+        : "";
   const facts = [config.voiceProvider, model, voice, config.voiceSpeed, lang, text];
   return createHash("sha1").update(JSON.stringify(facts)).digest("hex");
 }

@@ -12,14 +12,18 @@
 
 import type { Alignment } from "./types.js";
 
-/** Samples per second of the raw PCM the voices produce and the HUD plays. */
+/**
+ * Samples per second of the raw PCM a voice produces when nobody asked for
+ * more: what Fish and Piper are brought to, and what the HUD assumes of a turn
+ * that does not say.
+ */
 export const PCM_RATE = 16_000;
 /** Bytes per sample: signed 16-bit. */
 const PCM_WIDTH = 2;
 
-/** How long a raw 16 kHz mono PCM clip plays, in milliseconds. */
-export function pcmDurationMs(bytes: number): number {
-  return (bytes / (PCM_RATE * PCM_WIDTH)) * 1000;
+/** How long a raw mono PCM clip plays at this rate, in milliseconds. */
+export function pcmDurationMs(bytes: number, rate: number = PCM_RATE): number {
+  return (bytes / (rate * PCM_WIDTH)) * 1000;
 }
 
 /** The text's characters spread evenly over the clip, one timing each. */
