@@ -15,6 +15,24 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.14.0] - 2026-12-14
+
+### Added
+
+- **The model is picked on the screen.** A picker in the HUD's header switches the model JARVIS
+  answers on -- Opus 5.5, Sonnet 5.5, Haiku 5.5, or the deployment's own `JARVIS_MODEL` -- for the
+  whole deployment, from the next turn on. The choice is kept in the database like the language
+  and survives a restart; every open page follows it. New wire messages: `set_model` from the
+  page, `model` (the current one and the options) from the brain. Escalation keeps working on top
+  of it: a raised turn comes back down to the model that was picked.
+
+### Changed
+
+- **The agents JARVIS directs always run on Opus 5.5.** The self-development worker and the
+  stand-in that looks a question up ran on `sonnet`; they now run on `claude-opus-5-5`, whatever
+  the conversation was switched to. The runners on the far side of a delegate are started by
+  the delegate pack and are pinned there.
+
 ## [2.13.0] - 2026-12-14
 
 ### Added

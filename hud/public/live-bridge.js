@@ -1019,6 +1019,28 @@
       }
     });
 
+    /* The model JARVIS answers on, picked in the header. Hidden until the brain
+       says what may be picked: an older brain never does, and a picker that
+       changes nothing is worse than none. */
+    (function () {
+      const pill = document.getElementById('pill-model');
+      const select = document.getElementById('model-select');
+      if (!pill || !select) return;
+      l.onModel(function (m) {
+        select.textContent = '';
+        m.options.forEach(function (option) {
+          if (!option || typeof option.id !== 'string') return;
+          const el = document.createElement('option');
+          el.value = option.id;
+          el.textContent = typeof option.label === 'string' ? option.label : option.id;
+          select.appendChild(el);
+        });
+        select.value = m.model;
+        pill.hidden = false;
+      });
+      select.addEventListener('change', function () { l.setModel(select.value); });
+    })();
+
     /* The screen has a language of its own, switched by asking JARVIS. */
     l.onUiLang(function (lang) {
       if (window.JarvisI18n) JarvisI18n.set(lang);

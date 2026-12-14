@@ -72,3 +72,15 @@ test("a pack action names a pack, an action and one id, and nothing else gets th
   assert.equal(parseClientMessage({ ...ok, requestId: "" }), null);
   assert.equal(parseClientMessage({ ...ok, id: 7 }), null);
 });
+
+test("a model switch carries an id, never free text", () => {
+  assert.deepEqual(parseClientMessage({ kind: "set_model", model: "claude-opus-5-5" }), {
+    kind: "set_model",
+    model: "claude-opus-5-5",
+  });
+  assert.deepEqual(parseClientMessage({ kind: "set_model", model: "sonnet" }), { kind: "set_model", model: "sonnet" });
+  assert.equal(parseClientMessage({ kind: "set_model", model: "" }), null);
+  assert.equal(parseClientMessage({ kind: "set_model", model: "opus --dangerously" }), null);
+  assert.equal(parseClientMessage({ kind: "set_model", model: 5 }), null);
+  assert.equal(parseClientMessage({ kind: "set_model" }), null);
+});

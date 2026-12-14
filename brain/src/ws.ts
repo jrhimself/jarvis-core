@@ -26,6 +26,7 @@ import { screenGone } from "./screens.js";
 import { addLiveSession } from "./live.js";
 import { packAction, withLiveHub } from "./packs/live.js";
 import { memory } from "./memory/store.js";
+import { modelChoice } from "./model-choice.js";
 import { FocusGate, panelOfDisplay } from "./focus.js";
 import { onPlanUsage, planUsage } from "./plan.js";
 import { METRICS_INTERVAL_MS, readMetrics } from "./metrics.js";
@@ -205,6 +206,10 @@ export function attachWebsocket(server: HttpsServer, path = "/ws"): WebSocketSer
     // The screen's own language, which only changes when somebody asks for it.
     send({ kind: "ui_lang", lang: interfaceLanguage().current });
     const forgetScreenLang = interfaceLanguage().onChange((lang) => send({ kind: "ui_lang", lang }));
+    // The model, for the picker in the header. Every page follows a switch made on any of them.
+    const models = modelChoice();
+    send({ kind: "model", model: models.current, options: models.options });
+    const forgetModel = models.onChange((model) => send({ kind: "model", model, options: models.options }));
 
     // Ask every dependency whether it actually answers, and tell the HUD.
     // "ready" alone only ever proved the websocket; a dead bridge or an
@@ -298,6 +303,13 @@ export function attachWebsocket(server: HttpsServer, path = "/ws"): WebSocketSer
       if (message.kind === "set_lang") {
         // Logged, and the lines for it recorded, by the listener in index.ts.
         language().set(message.lang);
+        return;
+      }
+
+      if (message.kind === "set_model") {
+        // Applied by each conversation at the start of its next turn, not in the middle of one.
+        if (modelChoice().set(message.model)) console.log(`ws: model switched to ${message.model} from the screen`);
+        else send({ kind: "model", model: modelChoice().current, options: modelChoice().options });
         return;
       }
 
@@ -398,6 +410,7 @@ export function attachWebsocket(server: HttpsServer, path = "/ws"): WebSocketSer
       forgetBoard();
       forgetLang();
       forgetScreenLang();
+      forgetModel();
       listener?.close();
       conversation.close();
     };

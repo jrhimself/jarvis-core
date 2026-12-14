@@ -17,6 +17,8 @@
 
 import { query, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 
+import { AGENT_MODEL } from "../model-choice.js";
+
 import { MAX_FILES, PROTECTED_PATHS, WORKER_MAX_TURNS } from "./guard.js";
 
 /** What the worker is told about the house style before it starts. */
@@ -100,7 +102,9 @@ export class DevWorker {
     this.#stream = query({
       prompt: input(),
       options: {
-        model: "sonnet",
+        // Not the conversation's model: the screen may have switched that to a quick
+        // one, and this writes code nobody watches it write.
+        model: AGENT_MODEL,
         systemPrompt: workerPrompt(),
         cwd: this.options.cwd,
         allowedTools: ["Read", "Write", "Edit", "Glob", "Grep"],

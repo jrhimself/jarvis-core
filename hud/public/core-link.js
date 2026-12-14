@@ -902,6 +902,12 @@ registerProcessor('mic-tap', MicTap);
         }
         return;
       }
+      if (m.kind === 'model') {
+        if (typeof m.model === 'string' && Array.isArray(m.options)) {
+          bus.emit('model', { model: m.model, options: m.options });
+        }
+        return;
+      }
       if (m.kind === 'ui_lang') {
         if (m.lang === 'nl' || m.lang === 'en') bus.emit('uiLang', m.lang);
         return;
@@ -1214,6 +1220,13 @@ registerProcessor('mic-tap', MicTap);
     function setLang(lang) {
       if (lang !== 'nl' && lang !== 'en') return;
       send({ kind: 'set_lang', lang });
+    }
+
+    /* For the whole deployment, like set_lang: the brain answers every open
+       page with a `model` message, this one included. */
+    function setModel(model) {
+      if (typeof model !== 'string' || !model) return;
+      send({ kind: 'set_model', model });
     }
 
     /* Closing a window throws away the only copy on screen. The brain keeps the
@@ -1923,6 +1936,7 @@ registerProcessor('mic-tap', MicTap);
       onFocus(fn) { return bus.on('focus', fn); },
       onLang(fn) { return bus.on('lang', fn); },
       onUiLang(fn) { return bus.on('uiLang', fn); },
+      onModel(fn) { return bus.on('model', fn); },
       onConnection(fn) { return bus.on('connection', fn); },
       /** What live packs keep on screen: fn({pack, topic, data}) per reading. */
       onLive(fn) { return bus.on('kind:live', fn); },
@@ -1935,6 +1949,7 @@ registerProcessor('mic-tap', MicTap);
       say,
       packAction,
       setLang,
+      setModel,
       displayClosed,
       cancelTurn,
       resumeAudio: resumeVoiceCtx,
