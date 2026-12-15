@@ -92,6 +92,7 @@
     'Brain offline': 'Brein offline',
     'That did not work.': 'Dat lukte niet.',
     'Type once in that session first': 'Typ eerst één keer iets in die sessie',
+    'open it on that machine': 'open hem op die machine',
     'for you': 'voor jou',
     'your turn': 'jouw beurt',
     'needs approval': 'goedkeuring nodig',
