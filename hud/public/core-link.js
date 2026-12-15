@@ -1188,7 +1188,9 @@ registerProcessor('mic-tap', MicTap);
       done({ ok: m.ok === true, message: typeof m.message === 'string' ? m.message : '' });
     });
 
-    function packAction(pack, action, id) {
+    /* `text` is one typed line, for the few actions that take one (a session's
+       new name); the brain hands it only to an action that declared it wants it. */
+    function packAction(pack, action, id, text) {
       return new Promise(function (resolve) {
         if (!connOk()) { resolve({ ok: false, message: 'Brain offline' }); return; }
         const requestId = uuid();
@@ -1197,7 +1199,9 @@ registerProcessor('mic-tap', MicTap);
           resolve({ ok: false, message: 'No answer' });
         }, 15000);
         pendingActions.set(requestId, function (result) { clearTimeout(timer); resolve(result); });
-        send({ kind: 'pack_action', requestId: requestId, pack: pack, action: action, id: id });
+        const msg = { kind: 'pack_action', requestId: requestId, pack: pack, action: action, id: id };
+        if (typeof text === 'string') msg.text = text;
+        send(msg);
       });
     }
 

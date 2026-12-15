@@ -140,7 +140,16 @@
     return t(ACT_LABEL[actOf(a)]);
   }
   const where = (a) => [a.repo, a.branch].filter(Boolean).join(' · ') || t('no repository');
-  const titleOf = (a) => (typeof a.title === 'string' ? a.title : '');
+  /* A name given here is shown at once, and held until the radar's own
+     reading says the same, or for long enough that it plainly never will. */
+  const renamed = new Map(); // id -> { title, until }
+  const titleOf = (a) => {
+    const given = renamed.get(a.id);
+    const own = typeof a.title === 'string' ? a.title : '';
+    if (given && (own === given.title || Date.now() > given.until)) renamed.delete(a.id);
+    else if (given) return given.title;
+    return own;
+  };
   const hostLine = (a) => t(HOST_LABEL[a.host] || 'session') + (a.os === 'wsl' ? ' (WSL)' : '');
 
   /* Elements are made once and then only changed: a panel rebuilt on every
@@ -252,6 +261,11 @@
 
     document.addEventListener('click', onClick, true);
     document.addEventListener('dblclick', onDoubleClick);
+    document.addEventListener('contextmenu', onContextMenu);
+    document.addEventListener('pointerdown', onPressStart, true);
+    document.addEventListener('pointermove', onPressMove, true);
+    document.addEventListener('pointerup', onPressEnd, true);
+    document.addEventListener('pointercancel', onPressEnd, true);
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('jarvis:ui-lang', () => { bayKey = ''; talk.shown = null; render(); });
     window.addEventListener('resize', () => { geo.labelW = 0; geo.labelH = 0; talk.body = 0; talk.h = 0; talk.shown = null; bayKey = ''; if (car) carMeasure(); kick(120); });
@@ -309,7 +323,7 @@
     p.callText = el('span', '', p.call);
     const right = el('div', 'ag-ph-r', head);
     const keys = el('div', 'ag-keys', right);
-    p.keys = [['1–9', 'select'], ['↵', 'open'], ['G', 'next waiting']].map(([key, what]) => {
+    p.keys = [['1–9', 'select'], ['↵', 'open'], ['F2', 'rename'], ['G', 'next waiting']].map(([key, what]) => {
       setText(el('kbd', '', keys), key);
       return { label: el('span', '', keys), what };
     });
@@ -324,7 +338,7 @@
     p.more = el('button', 'ag-more', col);
     p.more.type = 'button';
     p.more.hidden = true;
-    p.list.addEventListener('scroll', updateMore, { passive: true });
+    p.list.addEventListener('scroll', () => { updateMore(); placeNaming(); }, { passive: true });
     p.more.addEventListener('click', () => p.list.scrollBy({ top: p.list.clientHeight, behavior: still.matches || TABLET ? 'auto' : 'smooth' }));
 
     p.det = el('div', 'ag-det', p.grid);
@@ -337,12 +351,89 @@
     p.lap = el('p', 'ag-d-lap', p.det);
     el('span', 'ag-dia', p.lap);
     p.lapText = el('span', '', p.lap);
-    const actions = el('div', 'ag-d-actions', p.det);
-    p.button = el('button', 'ag-btn', actions);
-    p.button.type = 'button';
-    p.buttonText = el('span', '', p.button);
-    setText(el('kbd', '', p.button), '↵');
-    p.hint = el('span', 'ag-d-hint', actions);
+    buildGauge(p);
+  }
+
+  /* The context gauge: how full the session's context is, against the point
+     where Claude Code compacts it by itself, with the whole window behind it.
+     Made once, like the rest of the panel; only its text and classes change. */
+  const TICKS = 40;
+  function buildGauge(p) {
+    const cx = p.cx = { box: el('div', 'ag-cx', p.det) };
+    const lbl = el('div', 'ag-cx-lbl', cx.box);
+    cx.label = el('span', '', lbl);
+    cx.model = el('span', 'm', lbl);
+    const fig = el('div', 'ag-cx-fig', cx.box);
+    cx.n = el('b', '', fig);
+    cx.unit = el('em', '', fig);
+    const pct = el('span', 'pct', fig);
+    cx.pct = el('span', '', pct);
+    cx.of = el('small', '', pct);
+    cx.bar = el('div', 'ag-cx-bar', cx.box);
+    const ticks = el('div', 'ag-cx-ticks', cx.bar);
+    setVar(ticks, '--n', String(TICKS));
+    cx.ticks = Array.from({ length: TICKS }, () => el('i', '', ticks));
+    cx.mark = el('span', 'ag-cx-mark', cx.bar);
+    cx.markText = el('span', '', cx.mark);
+    const foot = el('div', 'ag-cx-foot', cx.box);
+    const left = el('span', 'left', foot);
+    cx.left = el('b', '', left);
+    cx.leftWhat = el('span', '', left);
+    const win = el('span', '', foot);
+    cx.winWhat = el('span', '', win);
+    cx.win = el('b', '', win);
+  }
+
+  /* 84213 -> 84k, 1000000 -> 1M, 1500000 -> 1.5M. */
+  function kTokens(n) {
+    if (n < 1000) return String(n);
+    if (n < 999500) return Math.round(n / 1000) + 'k';
+    return String(Math.round(n / 100000) / 10).replace(/\.0$/, '') + 'M';
+  }
+  /* claude-opus-5-5[1m] -> Opus 5.5; anything else as it came. */
+  function modelName(id) {
+    const m = /claude-(opus|sonnet|haiku|fable)-(\d+)-(\d+)/.exec(id || '');
+    return m ? m[1][0].toUpperCase() + m[1].slice(1) + ' ' + m[2] + '.' + m[3] : (id || '');
+  }
+  const count = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : null);
+
+  function renderGauge(a) {
+    const cx = parts.cx;
+    const used = count(a.tokens);
+    cx.box.hidden = used === null;
+    if (used === null) return;
+    const win = count(a.window) || null;
+    const cap = count(a.compactAt) && (!win || a.compactAt <= win) ? count(a.compactAt) : null;
+    /* Measured against the compact point when it is known: that is where the
+       session's room ends. Until a model has compacted once, the window. */
+    const end = cap || win;
+    const pct = end ? Math.round((used / end) * 100) : null;
+    setClass(cx.box, 'ag-cx' + (pct === null ? '' : pct >= 90 ? ' hot' : pct >= 70 ? ' warm' : ''));
+    setText(cx.label, t('Context'));
+    setText(cx.model, [modelName(a.model), win ? kTokens(win) : ''].filter(Boolean).join(' · '));
+    setText(cx.n, kTokens(used));
+    setText(cx.unit, t('tokens'));
+    cx.pct.parentElement.hidden = pct === null;
+    setText(cx.pct, pct === null ? '' : pct + '%');
+    setText(cx.of, t(cap ? 'of compact' : 'of window'));
+    cx.bar.hidden = !win;
+    cx.bar.parentElement.querySelector('.ag-cx-foot').hidden = !end;
+    if (win) {
+      const on = Math.min(TICKS, Math.max(1, Math.round((used / win) * TICKS)));
+      const past = cap ? Math.round((cap / win) * TICKS) : TICKS;
+      cx.ticks.forEach((tick, i) => setClass(tick, i < on ? (i === on - 1 ? 'on head' : 'on') : i >= past ? 'past' : ''));
+      cx.mark.hidden = !cap;
+      if (cap) {
+        setStyle(cx.mark, 'left', 'calc(' + ((past / TICKS) * 100).toFixed(2) + '% - 1px)');
+        setText(cx.markText, t('auto-compact') + ' ' + kTokens(cap));
+      }
+    }
+    if (end) {
+      setText(cx.left, kTokens(Math.max(0, end - used)));
+      setText(cx.leftWhat, ' ' + t(cap ? 'to compact' : 'free'));
+      setText(cx.winWhat, win ? t('window') + ' ' : '');
+      setText(cx.win, win ? kTokens(win) : '');
+    }
   }
 
   /* ---------- a new reading ---------- */
@@ -506,10 +597,11 @@
       el('i', '', button);
       const key = el('span', 'k', button);
       const name = el('b', '', button);
+      /* The title has the row; where a session works is on the right. */
       const mid = el('span', 'wr', button);
       const title = el('span', 'ti', mid);
       el('span', 'ag-dia', mid);
-      p.rows[i] = { li, button, key, name, title, repo: el('span', 'rp', mid), state: el('span', 'st', button) };
+      p.rows[i] = { li, button, key, name, mid, title, state: el('span', 'st', button) };
     }
     return p.rows[i];
   }
@@ -541,20 +633,21 @@
     rows.forEach((a, i) => {
       const r = row(i);
       if (r.li.parentElement !== p.list || p.list.children[i] !== r.li) p.list.insertBefore(r.li, p.list.children[i] || null);
-      setClass(r.button, 'ag-row ' + a.state + (a.quiet ? ' quiet' : '') + (lapOf(a) ? ' lap' : '') + (sel && a.id === sel.id ? ' sel' : ''));
+      const editing = !!naming && naming.id === a.id;
+      setClass(r.button, 'ag-row ' + a.state + (a.quiet ? ' quiet' : '') + (lapOf(a) ? ' lap' : '') + (sel && a.id === sel.id ? ' sel' : '') + (editing ? ' editing' : ''));
       r.button.dataset.ag = a.id;
       setText(r.key, i < 9 ? String(i + 1) : '');
       setText(r.name, a.callsign);
       setText(r.title, titleOf(a));
       r.title.hidden = titleOf(a) === '';
-      setText(r.repo, a.repo || t('no repository'));
       /* A quiet session still says what it is doing, in its own colour; the
          row is only dimmed. */
-      setClass(r.state, 'st' + (a.state === 'wait' ? ' ag-clock' : ''));
-      setText(r.state, stateShort(a));
+      setClass(r.state, 'st' + (a.state === 'wait' && !editing ? ' ag-clock' : ''));
+      setText(r.state, editing ? t('↵ save · esc') : stateShort(a));
     });
     for (let i = rows.length; i < p.rows.length; i++) p.rows[i].li.remove();
     sizeList();
+    placeNaming();
 
     p.det.hidden = !sel;
     if (!sel) return;
@@ -570,14 +663,7 @@
     setText(p.cmd, stateLine(sel) + (sel.tool ? ' · ' + sel.tool : ''));
     p.lap.hidden = !other;
     if (other) setText(p.lapText, t('Overlap') + ': ' + other.callsign + (lap.file ? ' · ' + lap.file : ''));
-    setClass(p.button, 'ag-btn' + (sel.state === 'wait' ? ' wait' : ''));
-    p.button.dataset.open = sel.id;
-    p.button.hidden = ownJob(sel);
-    p.button.disabled = sel.canFocus === false;
-    if (sel.canFocus === false) p.button.title = t('Type once in that session first');
-    else p.button.removeAttribute('title');
-    setText(p.buttonText, t(sel.state === 'wait' ? 'Answer in window' : 'Open window'));
-    setText(p.hint, t(ownJob(sel) ? 'on the runner machine · ask JARVIS' : 'double-click also opens'));
+    renderGauge(sel);
   }
 
   /* The list scrolls; this many rows fit before it does. */
@@ -604,7 +690,7 @@
   function tickClocks() {
     if (!parts || !waiting().length) return;
     inPanel().forEach((a, i) => {
-      if (a.state === 'wait' && parts.rows[i]) setText(parts.rows[i].state, stateShort(a));
+      if (a.state === 'wait' && parts.rows[i] && !(naming && naming.id === a.id)) setText(parts.rows[i].state, stateShort(a));
     });
   }
 
@@ -1960,6 +2046,134 @@
     });
   }
 
+  /* ---------- a session's own menu, and giving it a name ---------- */
+  function menuFor(a, x, y) {
+    if (!a || !window.JarvisMenu) return;
+    stopNaming(false);
+    select(a);
+    const job = ownJob(a);
+    const away = job ? t('on the runner machine · ask JARVIS') : '';
+    window.JarvisMenu.show({
+      x, y,
+      title: a.callsign,
+      meta: [a.repo, stateShort(a)].filter(Boolean).join(' · '),
+      items: [
+        { icon: 'rename', label: t('Rename'), key: 'F2', disabled: job, note: away, run: () => startNaming(a) },
+        { sep: true },
+        {
+          icon: 'window',
+          label: t(a.state === 'wait' ? 'Answer in window' : 'Open window'),
+          key: '↵',
+          disabled: job || a.canFocus === false,
+          note: away || (a.canFocus === false ? t('Type once in that session first') : ''),
+          run: () => open(a),
+        },
+      ],
+    });
+  }
+
+  /* The menu for the selected session, from the keyboard: beside its row. */
+  function menuForSelected() {
+    const a = selected();
+    const r = a && parts && parts.rows.find((x) => x.button.dataset.ag === a.id && x.li.isConnected);
+    if (!r) return;
+    const box = r.title.getBoundingClientRect();
+    menuFor(a, box.left, box.bottom + 4);
+  }
+
+  /* Renaming happens in the row: the title becomes a field, ↵ keeps it and Esc
+     does not. The field is not inside the row, which is a button, but laid over
+     it, so that a new reading that reorders the rows moves it along instead of
+     handing it to another session. */
+  let naming = null; // { id, input }
+  function startNaming(a) {
+    if (!a || !parts) return;
+    if (ownJob(a)) { say(a.callsign + ' · ' + t('on the runner machine · ask JARVIS')); return; }
+    if (!link || typeof link.packAction !== 'function') { say(t('Brain offline')); return; }
+    stopNaming(false);
+    select(a);
+    const input = el('input', 'ag-name', parts.list.parentElement);
+    input.type = 'text';
+    input.maxLength = 80;
+    input.spellcheck = false;
+    input.autocomplete = 'off';
+    input.value = titleOf(a);
+    input.setAttribute('aria-label', t('New name for') + ' ' + a.callsign);
+    naming = { id: a.id, input };
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); stopNaming(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); stopNaming(false); }
+    });
+    input.addEventListener('blur', () => { if (naming && naming.input === input) stopNaming(false); });
+    render();
+    input.focus({ preventScroll: true });
+    input.select();
+  }
+
+  function placeNaming() {
+    if (!naming || !parts) return;
+    const r = parts.rows.find((x) => x.button.dataset.ag === naming.id && x.li.isConnected);
+    if (!r) { stopNaming(false); return; }
+    const list = parts.list;
+    const top = list.offsetTop + r.li.offsetTop - list.scrollTop;
+    const inside = top >= list.offsetTop - 2 && top + r.li.offsetHeight <= list.offsetTop + list.clientHeight + 2;
+    naming.input.hidden = !inside;
+    setStyle(naming.input, 'top', (top + (r.li.offsetHeight - naming.input.offsetHeight) / 2) + 'px');
+    setStyle(naming.input, 'left', (list.offsetLeft + r.button.offsetLeft + r.mid.offsetLeft - 6) + 'px');
+    setStyle(naming.input, 'width', (r.mid.offsetWidth + 6) + 'px');
+  }
+
+  function stopNaming(keep) {
+    if (!naming) return;
+    const { id, input } = naming;
+    naming = null;
+    const name = input.value.replace(/\s+/g, ' ').trim();
+    input.remove();
+    const a = byId(id);
+    if (keep && a && name && name !== titleOf(a)) rename(a, name);
+    render();
+  }
+
+  function rename(a, name) {
+    renamed.set(a.id, { title: name, until: Date.now() + 60000 });
+    link.packAction(pack, 'rename', a.id, name).then((result) => {
+      if (result.ok) say(a.callsign + ' ' + t('is now called') + ' “' + name + '”');
+      else {
+        renamed.delete(a.id);
+        render();
+        say(a.callsign + ': ' + t(result.message || 'That did not work.'));
+      }
+    });
+  }
+
+  /* On the wall tablet there is no right button: a long press opens the menu. */
+  let press = null;
+  function onPressStart(e) {
+    if (e.pointerType !== 'touch' || !ui) return;
+    const hit = e.target instanceof Element ? e.target.closest('[data-ag]') : null;
+    if (!hit || !(ui.panel.contains(hit) || ui.toks.contains(hit))) return;
+    const x = e.clientX;
+    const y = e.clientY;
+    press = { x, y, fired: false, timer: setTimeout(() => { press.fired = true; menuFor(byId(hit.dataset.ag), x, y); }, 550) };
+  }
+  function onPressMove(e) {
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) { clearTimeout(press.timer); press = null; }
+  }
+  function onPressEnd() {
+    if (press) clearTimeout(press.timer);
+    /* The click that follows a long press is the press, not a tap. */
+    if (press && press.fired) setTimeout(() => { press = null; }, 0); else press = null;
+  }
+
+  function onContextMenu(e) {
+    if (!ui) return;
+    const hit = e.target instanceof Element ? e.target.closest('[data-ag]') : null;
+    if (!hit || !(ui.panel.contains(hit) || ui.toks.contains(hit))) return;
+    e.preventDefault();
+    if (press && press.fired) return;
+    menuFor(byId(hit.dataset.ag), e.clientX, e.clientY);
+  }
+
   function select(a) {
     if (!a) return;
     selectedId = a.id;
@@ -1979,10 +2193,10 @@
     if (!ui) return;
     const target = e.target instanceof Element ? e.target : null;
     if (!target) return;
+    if (press && press.fired) { e.preventDefault(); e.stopPropagation(); return; }
+    if (naming && naming.input === target) return;
     if (ui.orbitBtn && ui.orbitBtn.contains(target)) { switchOrbit(); return; }
     if (parts.fold.contains(target)) { foldPanel(); return; }
-    const button = target.closest('[data-open]');
-    if (button && ui.panel.contains(button)) { open(byId(button.dataset.open)); return; }
     const hit = target.closest('[data-ag]');
     if (hit && (ui.panel.contains(hit) || ui.toks.contains(hit))) { select(byId(hit.dataset.ag)); return; }
     if (ui.pill && ui.pill.contains(target)) {
@@ -2000,6 +2214,8 @@
 
   function onKey(e) {
     if (!ui || e.ctrlKey || e.metaKey || e.altKey) return;
+    /* An open menu has the keyboard: its own keys (1-3 for a model) are not a session's. */
+    if (window.JarvisMenu && window.JarvisMenu.isOpen()) return;
     const node = e.target;
     if (node && (/^(input|textarea|select)$/i.test(node.tagName) || node.isContentEditable)) return;
     const key = e.key;
@@ -2013,6 +2229,8 @@
       const n = Number.parseInt(key, 10);
       if (n >= 1 && n <= list.length) select(list[n - 1]);
       else if (key === 'Enter' && !(node && /^(button|a)$/i.test(node.tagName))) open(selected());
+      else if (key === 'F2') startNaming(selected());
+      else if (key === 'ContextMenu' || (key === 'F10' && e.shiftKey)) menuForSelected();
       else if (key === 'g' || key === 'G') {
         const first = waiting()[0];
         if (first) { select(first); open(first); } else used = false;

@@ -328,6 +328,18 @@ export interface PackLive {
    * the pack.
    */
   actions?: Readonly<Record<string, (id: string) => Promise<PackActionResult>>>;
+
+  /**
+   * Actions that take one short line typed on the screen besides the id: a
+   * session's new name.
+   *
+   * Kept apart from `actions` so that taking text is something a pack says
+   * per action. Core checks the line before it arrives (one line, 1 to
+   * `PACK_TEXT_MAX` characters, no control or format characters); the pack
+   * checks what it means. An action listed here is never called without
+   * text, and one in `actions` never gets any.
+   */
+  textActions?: Readonly<Record<string, (id: string, text: string) => Promise<PackActionResult>>>;
 }
 
 /**

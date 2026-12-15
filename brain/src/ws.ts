@@ -335,8 +335,8 @@ export function attachWebsocket(server: HttpsServer, path = "/ws"): WebSocketSer
       }
 
       if (message.kind === "pack_action") {
-        const { requestId, pack, action, id } = message;
-        void packAction(pack, action, id).then((result) =>
+        const { requestId, pack, action, id, text } = message;
+        void packAction(pack, action, id, text).then((result) =>
           send({ kind: "pack_action_result", requestId, ...result }),
         );
         return;

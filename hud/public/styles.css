@@ -384,18 +384,74 @@ html[data-live="0"] .accent-rail span { animation: none; }
 }
 html[data-live="0"] .pill .dot { animation: none; }
 .pill[hidden] { display: none; }
-.pill-model select {
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  color: inherit;
-  background: transparent;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
+/* The model picker: a pill that opens the desk's own menu (menu.js). */
+.pill-model { cursor: pointer; padding-right: 9px; font: 600 var(--t-label)/1.2 var(--font); }
+.pill-model-label { color: var(--ink-3); }
+.pill-model-val { color: var(--ink); }
+.pill-model-chev { width: 5px; height: 5px; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-2px) rotate(45deg); transition: transform 0.25s var(--ease); }
+.pill-model:hover { border-color: var(--panel-border-hot); }
+.pill-model:focus-visible { outline: 1px solid var(--cyan); outline-offset: 2px; }
+.pill-model[aria-expanded="true"] { border-color: var(--hair-hot); box-shadow: 0 0 14px -4px var(--cyan-glow); }
+.pill-model[aria-expanded="true"] .pill-model-chev { transform: translateY(1px) rotate(225deg); }
+
+/* ---------- the menu (menu.js): the agents panel's glass, opened anywhere ---------- */
+.jm {
+  position: fixed; z-index: 400; min-width: 15rem; max-width: min(24rem, calc(100vw - 16px)); padding: 6px; border-radius: 3px; color: var(--ink); font-family: var(--font);
+  background: linear-gradient(180deg, hsla(calc(var(--hue) + 8), 58%, 13%, 0.92), hsla(calc(var(--hue) + 12), 60%, 6%, 0.95));
+  box-shadow: inset 0 1px 0 hsla(var(--hue), 100%, 88%, 0.09), 0 0 0 1px hsla(var(--hue), 90%, 65%, 0.08), 0 22px 44px -16px rgba(0, 0, 0, 0.9), 0 0 30px -12px var(--cyan-glow);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2);
+  animation: jm-in 0.16s var(--ease);
 }
-.pill-model select:focus-visible { outline: 1px solid var(--cyan); outline-offset: 2px; }
-.pill-model option { color: #000; text-transform: none; }
+@keyframes jm-in { from { opacity: 0; transform: translateY(-3px) scale(0.98); } }
+.jm::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(165deg, hsla(var(--hue), 100%, 82%, 0.5), hsla(var(--hue), 90%, 65%, 0.12) 38%, hsla(var(--hue), 90%, 65%, 0.22));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.jm::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.85;
+  background:
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 0 0 / 12px 1px,
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 0 0 / 1px 12px,
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 100% 100% / 12px 1px,
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 100% 100% / 1px 12px;
+  background-repeat: no-repeat;
+}
+.jm-h { position: relative; display: flex; align-items: baseline; gap: 10px; padding: 6px 10px 8px; margin-bottom: 4px; min-width: 0; }
+.jm-h::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 1px; background: linear-gradient(90deg, var(--hair-2), var(--hair) 50%, transparent); }
+.jm-h b { display: flex; align-items: center; gap: 8px; flex: none; color: var(--cyan); font: 600 var(--t-label)/1.2 var(--font); letter-spacing: var(--caps); text-transform: uppercase; }
+.jm-h b::before { content: ""; width: 8px; height: 2px; background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+.jm-h span { min-width: 0; color: var(--ink-3); font: 400 var(--t-meta)/1.35 var(--mono); letter-spacing: 0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jm-i {
+  position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  width: 100%; height: 30px; padding: 0 8px 0 10px; border: 0; border-radius: 3px; background: none; cursor: pointer; text-align: left;
+  color: var(--ink); font: 400 var(--t-body)/1 var(--font); outline: 0;
+}
+.jm-i.two { height: 40px; }
+.jm-t { display: grid; gap: 3px; min-width: 0; }
+.jm-t span, .jm-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jm-t small { color: var(--ink-3); font: 400 var(--t-meta)/1.2 var(--mono); letter-spacing: 0.02em; }
+.jm-lead { display: grid; place-items: center; width: 16px; height: 16px; }
+.jm-lead svg { width: 14px; height: 14px; stroke: var(--ink-2); fill: none; stroke-width: 1.4; }
+.jm-chk { width: 6px; height: 10px; border: solid var(--cyan-bright); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); filter: drop-shadow(0 0 4px var(--cyan)); }
+.jm-i:hover, .jm-i:focus-visible, .jm-i.on { background: linear-gradient(90deg, hsla(var(--hue), 100%, 65%, 0.18), hsla(var(--hue), 100%, 65%, 0.04)); }
+.jm-i:hover::before, .jm-i:focus-visible::before, .jm-i.on::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; border-radius: 1px; background: var(--cyan-bright); box-shadow: 0 0 8px var(--cyan); }
+.jm-i:hover svg, .jm-i:focus-visible svg { stroke: var(--cyan-bright); }
+.jm-i[aria-disabled="true"] { color: var(--ink-3); cursor: default; }
+.jm-i[aria-disabled="true"]:hover { background: none; }
+.jm-i[aria-disabled="true"]:hover::before { content: none; }
+.jm-i[aria-disabled="true"] svg { stroke: var(--ink-3); }
+.jm kbd {
+  display: inline-block; min-width: 20px; padding: 3px 5px; text-align: center; border-radius: 3px; white-space: nowrap;
+  font: 500 var(--t-label)/1 var(--mono); letter-spacing: normal; text-transform: none;
+  color: var(--ink-2); background: hsla(var(--hue), 80%, 60%, 0.07); border: 1px solid var(--hair-2); border-bottom-color: hsla(var(--hue), 95%, 72%, 0.5);
+}
+.jm-i[aria-disabled="true"] kbd { opacity: 0.5; }
+.jm-sep { height: 1px; margin: 5px 10px; background: var(--hair); }
+@media (prefers-reduced-motion: reduce) { .jm { animation: none; } }
+html.tablet .jm { min-width: 20rem; padding: 8px; }
+html.tablet .jm-i { height: 48px; }
+html.tablet .jm-i.two { height: 58px; }
 
 @keyframes pill-pulse {
   0%, 100% { opacity: 0.7; box-shadow: 0 0 6px var(--cyan-glow); }
