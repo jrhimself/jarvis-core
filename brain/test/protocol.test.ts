@@ -73,6 +73,20 @@ test("a pack action names a pack, an action and one id, and nothing else gets th
   assert.equal(parseClientMessage({ ...ok, id: 7 }), null);
 });
 
+test("a pack action may carry one typed line, and only a clean one", () => {
+  const ok = { kind: "pack_action", requestId: "r2", pack: "agents", action: "rename", id: "6f1c-22ab" };
+  assert.deepEqual(parseClientMessage({ ...ok, text: "  HUD:   right-click menu " }), { ...ok, text: "HUD: right-click menu" });
+  assert.deepEqual(parseClientMessage({ ...ok, text: "x".repeat(80) }), { ...ok, text: "x".repeat(80) });
+  assert.equal(parseClientMessage({ ...ok, text: "x".repeat(81) }), null);
+  assert.equal(parseClientMessage({ ...ok, text: "   " }), null);
+  assert.equal(parseClientMessage({ ...ok, text: "two\nlines" }), null);
+  assert.equal(parseClientMessage({ ...ok, text: "tab\there" }), null);
+  assert.equal(parseClientMessage({ ...ok, text: "bidi\u202Eevil" }), null);
+  assert.equal(parseClientMessage({ ...ok, text: "sep\u2028x" }), null);
+  assert.equal(parseClientMessage({ ...ok, text: 42 }), null);
+  assert.equal(parseClientMessage({ ...ok, text: null }), null);
+});
+
 test("a model switch carries an id, never free text", () => {
   assert.deepEqual(parseClientMessage({ kind: "set_model", model: "claude-opus-5-5" }), {
     kind: "set_model",

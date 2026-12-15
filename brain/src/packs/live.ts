@@ -64,8 +64,11 @@ export interface LiveHub {
   readings(): Reading[];
   /** Hears every new reading. Returns the way to stop hearing them. */
   onReading(listener: (reading: Reading) => void): () => void;
-  /** Runs one action a pack offered. Never throws. */
-  act(pack: string, action: string, id: string): Promise<PackActionResult>;
+  /**
+   * Runs one action a pack offered. With `text`, only an action the pack
+   * listed in `textActions`; without it, only one in `actions`. Never throws.
+   */
+  act(pack: string, action: string, id: string, text?: string): Promise<PackActionResult>;
   /** The names of the packs that started live, for the log and the tests. */
   started(): string[];
   /** Stops every live pack. */
@@ -186,16 +189,25 @@ export function startLive(packs: readonly JarvisPack[], context: PackContext, de
       };
     },
 
-    act: async (pack, action, id) => {
-      const handler = running.get(pack)?.actions?.[action];
-      if (typeof handler !== "function") return { ok: false, message: "That action is not available." };
+    act: async (pack, action, id, text) => {
+      // Which list is asked is decided by whether text came, so a page cannot
+      // hand a line to an action that never said it takes one.
+      const live = running.get(pack);
+      let run: ((target: string) => Promise<PackActionResult>) | undefined;
+      if (text === undefined) {
+        run = live?.actions?.[action];
+      } else {
+        const handler = live?.textActions?.[action];
+        if (typeof handler === "function") run = (target) => handler(target, text);
+      }
+      if (typeof run !== "function") return { ok: false, message: "That action is not available." };
       let timer: NodeJS.Timeout | undefined;
       try {
         const timeout = new Promise<PackActionResult>((resolve) => {
           timer = setTimeout(() => resolve({ ok: false, message: "No answer in time." }), ACTION_TIMEOUT_MS);
           timer.unref();
         });
-        const result = await Promise.race([handler(id), timeout]);
+        const result = await Promise.race([run(id), timeout]);
         const message = shortLine(result?.message);
         return { ok: result?.ok === true, ...(message === undefined ? {} : { message }) };
       } catch (error) {
@@ -250,9 +262,9 @@ export function withLiveHub(then: (hub: LiveHub) => void): () => void {
 }
 
 /** Runs an action on the current hub, or says nothing is running yet. */
-export async function packAction(pack: string, action: string, id: string): Promise<PackActionResult> {
+export async function packAction(pack: string, action: string, id: string, text?: string): Promise<PackActionResult> {
   if (current === null) return { ok: false, message: "That action is not available yet." };
-  return current.act(pack, action, id);
+  return current.act(pack, action, id, text);
 }
 
 /** Stops the live packs, for the shutdown. */

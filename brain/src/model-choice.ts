@@ -35,15 +35,33 @@ export const OFFERED_MODELS: readonly ModelOption[] = [
 
 type Listener = (model: string) => void;
 
+/**
+ * A model as the screen names it.
+ *
+ * A family alias such as `sonnet` -- the deployment's default, and what
+ * `JARVIS_MODEL` usually says -- is the model of that family the screen
+ * offers. Kept apart, it stood on the list a second time as a bare "sonnet"
+ * beside "Sonnet 5.5", two entries for one model. Anything else is left as it
+ * is: a pinned version the list does not name is a real choice of its own.
+ */
+export function offeredFor(model: string): string {
+  const family = /^(opus|sonnet|haiku|fable)$/i.exec(model.trim())?.[1]?.toLowerCase();
+  if (family === undefined) return model;
+  return OFFERED_MODELS.find((option) => option.id.startsWith(`claude-${family}-`))?.id ?? model;
+}
+
 /** The conversation's model, where it is kept, and who wants to hear it change. */
 export class ModelChoice {
   readonly #listeners = new Set<Listener>();
+  /** The deployment's own model, for as long as nobody has chosen. */
+  private readonly fallback: string;
 
   constructor(
     private readonly store: SettingStore,
-    /** The deployment's own model, for as long as nobody has chosen. */
-    private readonly fallback: string,
-  ) {}
+    fallback: string,
+  ) {
+    this.fallback = offeredFor(fallback);
+  }
 
   /**
    * Everything the screen may pick from.
@@ -62,8 +80,10 @@ export class ModelChoice {
 
   /** The model to answer on now; read from the table every time, like the language. */
   get current(): string {
+    // A row written while the alias was still an entry of its own reads as the model it stood for.
     const stored = this.store.setting(MODEL_SETTING);
-    return stored !== null && this.#allowed(stored) ? stored : this.fallback;
+    const model = stored === null ? null : offeredFor(stored);
+    return model !== null && this.#allowed(model) ? model : this.fallback;
   }
 
   /**

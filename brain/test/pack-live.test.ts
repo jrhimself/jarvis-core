@@ -150,6 +150,37 @@ test("an action reaches the pack only when it offered it, and never throws", asy
   assert.deepEqual(await hub.act("agents", "broken", "a1"), { ok: false, message: "That did not work." });
 });
 
+test("a typed line reaches only an action that said it takes one", async () => {
+  const { deps: d } = deps();
+  const asked: string[] = [];
+  const hub = startLive(
+    [
+      livePack("agents", () => ({
+        actions: {
+          focus: async (id) => {
+            asked.push(`focus ${id}`);
+            return { ok: true };
+          },
+        },
+        textActions: {
+          rename: async (id, text) => {
+            asked.push(`rename ${id} ${text}`);
+            return { ok: true };
+          },
+        },
+      })),
+    ],
+    CONTEXT,
+    d,
+  );
+
+  assert.deepEqual(await hub.act("agents", "rename", "a1", "New name"), { ok: true });
+  // A line for an action that takes none, or no line for one that needs it, goes nowhere.
+  assert.equal((await hub.act("agents", "focus", "a1", "sneaky")).ok, false);
+  assert.equal((await hub.act("agents", "rename", "a1")).ok, false);
+  assert.deepEqual(asked, ["rename a1 New name"]);
+});
+
 test("a pack that is off, or throws, leaves the rest running", () => {
   const { deps: d, lines } = deps();
   const hub = startLive(

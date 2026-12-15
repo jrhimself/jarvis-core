@@ -129,7 +129,10 @@ per brain**, after `configured()` said yes:
 live: (context) => {
   const timer = setInterval(() => context.publish("agents", readSomething()), 5_000);
   context.signal.addEventListener("abort", () => clearInterval(timer));
-  return { actions: { focus: async (id) => ({ ok: true }) } };
+  return {
+    actions: { focus: async (id) => ({ ok: true }) },
+    textActions: { rename: async (id, text) => ({ ok: true }) },
+  };
 },
 ```
 
@@ -144,6 +147,12 @@ live: (context) => {
 - `actions` are what the HUD may ask of the pack, by name, with the id of one thing on screen and
   nothing else (`pack_action` on the websocket). An action that is not listed never reaches the
   pack; one that throws or takes longer than ten seconds is answered for it.
+- `textActions` are the few that also take one line the user typed -- a session's new name. Core
+  hands the line over already cleaned: one line, spaces collapsed, no control or format
+  characters, 1 to 80 characters (`PACK_TEXT_MAX`); anything else is refused before the pack
+  sees it. A message with text never reaches a plain action and one without never reaches a text
+  action, so neither can be asked for in the other's shape. The line is still the user's words:
+  pass it on, do not interpret it.
 - `signal` aborts when the brain stops: clear timers and close sockets on it.
 
 A pack with only `live` returns `{ servers: {}, tools: [] }` from `create`.

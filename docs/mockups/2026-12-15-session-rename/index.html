@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session rename · mockup</title>
+<link rel="stylesheet" href="hud.css">
+<style>
+  /* The page around the desk; the desk itself is hud.css. */
+  :root { --page: #070c14; --card: #0d1520; --line: #1e2a3a; --p-ink: #e6eef7; --p-ink-2: #a9b8c9; --p-ink-3: #6f8196; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--p-ink); font: 15px/1.6 "Segoe UI Variable Text", "Segoe UI", Inter, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1340px; margin: 0 auto; padding: 40px 30px 96px; }
+  .prose { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 30px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 19px; font-weight: 600; margin: 52px 0 14px; padding-top: 22px; border-top: 1px solid var(--line); }
+  p, li { color: var(--p-ink-2); max-width: 78ch; }
+  .sub { color: var(--p-ink-3); font: 13px "Cascadia Code", Consolas, monospace; margin-bottom: 22px; }
+  code { font: 13px "Cascadia Code", Consolas, monospace; color: #cfe6ff; background: #101b29; padding: 1px 5px; border-radius: 4px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 18px 26px; align-items: center; justify-content: center; margin: 22px 0 14px; }
+  .bar .grp { display: flex; align-items: center; gap: 8px; color: var(--p-ink-3); font: 12px "Cascadia Code", Consolas, monospace; }
+  .bar button { padding: 5px 11px; border-radius: 5px; border: 1px solid var(--line); background: var(--card); color: var(--p-ink-2); cursor: pointer; font: 13px "Segoe UI", sans-serif; }
+  .bar button[aria-pressed="true"] { border-color: hsl(200, 100%, 68%); color: #fff; background: #10243a; }
+  .try { text-align: center; color: var(--p-ink-3); font-size: 13px; margin: 0 0 14px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 14px 10px 0; border-top: 1px solid var(--line); color: var(--p-ink-2); }
+  th { font: 600 11px "Segoe UI", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--p-ink-3); border-top: 0; }
+  td b { color: var(--p-ink); font-weight: 600; }
+  .q { border: 1px solid var(--line); border-radius: 8px; background: var(--card); padding: 18px 20px; margin: 12px 0; }
+  .q h3 { margin: 0 0 6px; font-size: 16px; }
+  .q ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  .q li { padding-left: 26px; position: relative; }
+  .q li::before { content: attr(data-k); position: absolute; left: 0; font: 600 13px "Cascadia Code", monospace; color: var(--p-ink-3); }
+  .q .rec { color: hsl(150, 78%, 62%); font-size: 13px; margin-left: 6px; }
+  ol.how { padding-left: 20px; }
+  ol.how li { margin: 6px 0; }
+</style>
+</head>
+<body data-menu="a" data-rename="a" data-drop="a" data-align="off" data-ctx="bar">
+<main>
+  <div class="prose">
+    <h1>Renaming a session from the HUD</h1>
+    <div class="sub">2026-12-15 · the HUD, the radar and the agents pack · made-up sessions</div>
+    <p>Right-click a session in the agents panel and pick <b>Rename</b>. The new name is written into that
+      session the way <code>/rename</code> writes it, so Claude Code, the desktop app's list and the radar all
+      carry it. The model picker in the header gets the same menu instead of the system's white list, and the
+      bare "Sonnet" entry goes. The repository moves into a column of its own.</p>
+  </div>
+
+  <div class="bar" id="bar">
+    <div class="grp">Q1 menu <button data-set="menu" data-v="a">A · panel</button><button data-set="menu" data-v="b">B · strip</button></div>
+    <div class="grp">Q2 rename <button data-set="rename" data-v="a">A · in the row</button><button data-set="rename" data-v="b">B · small dialog</button></div>
+    <div class="grp">Q3 model <button data-set="drop" data-v="a">A · same menu</button><button data-set="drop" data-v="b">B · three side by side</button></div>
+    <div class="grp">Q5 context <button data-set="ctx" data-v="bar">A · bar</button><button data-set="ctx" data-v="ring">B · ring</button></div>
+    <div class="grp">Q4 columns <button data-set="align" data-v="now">today</button><button data-set="align" data-v="a">A · left</button><button data-set="align" data-v="b">B · right</button><button data-set="align" data-v="off">chosen · not in the list</button></div>
+  </div>
+  <p class="try">Try it: right-click a row (or select one and press <b>F2</b>), click the MODEL pill. Esc closes.</p>
+
+  <div class="desk" id="desk">
+    <div class="brand">J.A.R.V.I.S</div>
+    <div class="clock">08:14</div>
+    <div class="head">
+      <span class="pill"><span class="dot"></span>Brein online</span>
+      <span class="pill"><span class="dot"></span>Desk live</span>
+      <span class="pill pill-model" id="pill-model" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
+        <span class="lbl">Model</span><span class="val" id="model-val">Sonnet 5.5</span><span class="chev"></span>
+        <span class="seg" id="seg"><button data-m="opus">Opus</button><button data-m="sonnet" aria-pressed="true">Sonnet</button><button data-m="haiku">Haiku</button></span>
+      </span>
+      <span class="pill"><span class="dot"></span>2 agents</span>
+    </div>
+    <div class="swarm"></div>
+    <div class="state">STAND-BY</div>
+
+    <section class="ag-panel" id="panel">
+      <header class="ag-ph">
+        <h2>Agents</h2>
+        <div class="ag-stats"><span><b>7</b> sessies</span><span><b>0</b> voor jou</span><span class="w"><b>1</b> wacht</span><span><b>4</b> rustig</span></div>
+      </header>
+      <div class="ag-grid">
+        <div class="ag-col"><ol class="ag-list" id="list"></ol></div>
+        <div class="det">
+          <h3><span id="d-name">MIRA</span><span class="badge" id="d-badge">TERMINAL</span></h3>
+          <div class="dti" id="d-ti"></div>
+          <div class="meta" id="d-meta"></div>
+          <div class="cx" id="cx"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="cm sess" id="menu" role="menu" hidden>
+      <div class="cm-h"><b id="m-name">MIRA</b><span id="m-meta">ledger · terminal</span></div>
+      <button class="cm-i" role="menuitem" data-do="rename"><svg viewBox="0 0 14 14"><path d="M2 12h3l7-7-3-3-7 7z"/><path d="M8 3l3 3"/></svg><span>Hernoemen</span><kbd>F2</kbd></button>
+      <div class="cm-sep"></div>
+      <button class="cm-i" role="menuitem" data-do="open"><svg viewBox="0 0 14 14"><rect x="1.5" y="2.5" width="11" height="9" rx="1"/><path d="M1.5 5h11"/></svg><span>Open venster</span><kbd>↵</kbd></button>
+    </div>
+
+    <div class="cm" id="mdrop" role="listbox" hidden style="min-width: 17rem">
+      <div class="cm-h"><b>Model</b><span>waar JARVIS op antwoordt</span></div>
+      <button class="cm-i two" role="option" data-m="opus"><span></span><span>Opus 5.5<small>sterkst · traagst</small></span><kbd>1</kbd></button>
+      <button class="cm-i two" role="option" data-m="sonnet"><span></span><span>Sonnet 5.5<small>gebalanceerd</small></span><kbd>2</kbd></button>
+      <button class="cm-i two" role="option" data-m="haiku"><span></span><span>Haiku 5.5<small>snelst · goedkoopst</small></span><kbd>3</kbd></button>
+    </div>
+
+    <div class="rn" id="rn" hidden>
+      <div class="cm-h"><b>Hernoemen</b><span id="rn-who">MIRA · ledger</span></div>
+      <input id="rn-in" maxlength="80" spellcheck="false" aria-label="Nieuwe naam">
+      <div class="row2"><span class="hint">zelfde als /rename in de sessie</span><button class="ag-btn ghost" type="button" data-rn="cancel">Annuleren</button><button class="ag-btn" type="button" data-rn="ok">Opslaan <kbd>↵</kbd></button></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <div class="prose">
+    <h2>What changes, and what stays</h2>
+    <table>
+      <tr><th style="width:30%">Where</th><th>Change</th></tr>
+      <tr><td><b>Agents panel</b></td><td>Right-click a row: a menu in the panel's own glass, with <b>Rename</b> and <b>Open window</b>
+        (the button that is there today). F2 renames the selected row. Click, double-click, the number keys and ↵ do what they do today.</td></tr>
+      <tr><td><b>JARVIS' own jobs</b></td><td>The menu opens, Rename is greyed out with "on the runner machine": those sessions run on
+        the VM, where the radar does not reach.</td></tr>
+      <tr><td><b>Tablet</b></td><td>No right button there: a long press (half a second) opens the same menu.</td></tr>
+      <tr><td><b>Model pill</b></td><td>Opens the same menu instead of the system's white list. The entries are Opus 5.5, Sonnet 5.5 and
+        Haiku 5.5. The plain "Sonnet" was the deployment's default <code>sonnet</code>, an alias the list did not know and so added
+        as a fourth entry; the brain now reads that alias as Sonnet 5.5, so it is one entry and the pill says "Sonnet 5.5".</td></tr>
+      <tr><td><b>Session row</b></td><td>The repository stands in a column of its own instead of straight after the title; a long title
+        is cut short before that column. "geen repository" becomes a quiet dash.</td></tr>
+    </table>
+
+    <h2>How the name gets into the session</h2>
+    <ol class="how">
+      <li>The HUD sends the new name to the brain; the brain hands it to the agents pack, which posts it to the radar on the
+        laptop through the door it already uses (token, Tailscale). Core only passes text on to actions a pack declares as
+        taking text; every other action still takes an id and nothing else.</li>
+      <li>The radar writes into that session's transcript exactly what <code>/rename</code> writes: a <code>custom-title</code>
+        line, and the small <code>custom-title.json</code> beside it that lists read. A running session picks that line up
+        by itself the next time it writes its metadata (Claude Code reads the last part of its own file before it does).</li>
+      <li>So that it never waits on that, the radar's hook also hands the name to the session at the next prompt, through the
+        hook field Claude Code offers for exactly this (<code>sessionTitle</code>, the same as <code>/rename</code>).</li>
+      <li>The radar shows the new name at once, so the HUD does not flicker back to the old one in between.</li>
+    </ol>
+    <p>Names are one line, at most 80 characters, no control characters. Only a session the radar knows can be renamed, and
+      only through its own transcript file.</p>
+
+    <h2>Questions</h2>
+    <div class="q"><h3>1 · The menu's look</h3><ul>
+      <li data-k="A">Panel: the agents panel's glass, lit hairline and corner brackets, a header with the call sign, keys on the right. <span class="rec">recommended</span></li>
+      <li data-k="B">Strip: a narrow dark list in mono capitals, no header.</li></ul></div>
+    <div class="q"><h3>2 · Where you type the new name</h3><ul>
+      <li data-k="A">In the row itself: the title becomes a field, ↵ saves, Esc cancels. <span class="rec">recommended</span></li>
+      <li data-k="B">A small dialog under the row, with Save and Cancel.</li></ul></div>
+    <div class="q"><h3>3 · The model picker</h3><ul>
+      <li data-k="A">The same menu, opening under the pill, with a line per model. <span class="rec">recommended</span></li>
+      <li data-k="B">No list: the three models side by side inside the pill.</li></ul></div>
+    <div class="q"><h3>4 · The repository column</h3><ul>
+      <li data-k="A">Left-aligned: every repository starts on one line. <span class="rec">recommended</span></li>
+      <li data-k="B">Right-aligned, against the state.</li></ul></div>
+    <div class="q"><h3>5 · The context gauge</h3><ul>
+      <li data-k="A"><b>Chosen.</b> A bar of ticks over the whole window: the used part lit, a marker where Claude Code compacts by itself, the
+        stretch past it hatched. The figure large, the share of the compact point beside it. <span class="rec">recommended</span></li>
+      <li data-k="B">A ring, the orb's own figure: the share of the compact point in the middle, the numbers beside it.</li></ul>
+      <p style="margin:10px 0 0">Both turn amber from 70 % and orange from 90 % of the compact point. The window and the model come from
+        Claude Code itself (every hook event carries them). The compact point does not: Claude Code tunes it per model and does
+        not say where it is. The radar learns it from the session's own model, from the exact count Claude Code writes when it
+        compacts by itself (<code>preTokens</code>), and keeps it per model; until a model has compacted once, the marker is
+        left out and the share is taken of the window instead.</p></div>
+
+    <h2>Decisions</h2>
+    <table>
+      <tr><th style="width:4%">#</th><th style="width:22%">Question</th><th>Chosen on 2026-12-15</th></tr>
+      <tr><td>1</td><td><b>Menu</b></td><td>A · panel: the agents panel's glass, hairline and brackets, a header with the call sign, keys on the right.</td></tr>
+      <tr><td>2</td><td><b>Rename</b></td><td>A · in the row: the title becomes a field; ↵ saves, Esc cancels. F2 starts it on the selected row.</td></tr>
+      <tr><td>3</td><td><b>Model picker</b></td><td>A · the same menu under the pill. Opus 5.5, Sonnet 5.5, Haiku 5.5; the bare "Sonnet" goes.</td></tr>
+      <tr><td>4</td><td><b>Repository</b></td><td>Neither column: the repository leaves the list altogether, and the title has the row. Where a
+        session works (host · repository · branch) stays on the right, where there is room.</td></tr>
+      <tr><td>5</td><td><b>Open window</b></td><td>The button on the right goes, and so does the line that said how to open one. A window is
+        opened by double-clicking a session or from its menu; ↵ on the keyboard keeps working.</td></tr>
+      <tr><td>6</td><td><b>Tokens</b></td><td>The right side shows how many tokens are in the session's context, read by the radar from the
+        transcript's last answer at the end of each turn (input, cache and output together, as <code>/context</code> counts them),
+        set against the auto-compact point and the window. Numbers only; nothing of the conversation leaves the laptop.
+        "Very basic" was not good enough: the gauge is question 5.</td></tr>
+      <tr><td>7</td><td><b>Context gauge</b></td><td>A · the bar: the figure large with its share of the compact point, ticks over the whole window,
+        a marker at the auto-compact point (learned per model from Claude Code's own automatic compactions), the stretch past it
+        hatched; amber from 70 %, orange from 90 %. The model and window above it.</td></tr>
+    </table>
+  </div>
+</main>
+<script src="hud.js"></script>
+</body>
+</html>

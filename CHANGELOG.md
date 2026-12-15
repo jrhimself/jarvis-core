@@ -15,6 +15,39 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.16.0] - 2026-12-15
+
+### Added
+
+- **A session can be renamed from the screen.** Right-click a session in the agents panel or in
+  the ring (a long press on the tablet, F2 or the menu key from the keyboard) for its menu:
+  Rename and Open window. Rename turns the title into a field in the row; Enter keeps it, Esc
+  does not. The new name shows at once and is undone with a line if the pack says no. The agents
+  pack carries it to the session as if it had been typed there as `/rename`.
+- **Packs can take one typed line.** `PackLive.textActions` lists the actions that receive a line
+  the user typed along with the id; `pack_action` carries it as `text`. Core cleans it first --
+  one line, spaces collapsed, no control or format characters, at most 80 characters
+  (`PACK_TEXT_MAX`) -- and a line never reaches a plain action. See `docs/packs.md`, 4b.
+- **How full a session's context is.** The right side of the agents panel ends in a gauge: the
+  tokens in context, against the point where Claude Code compacts the session by itself, with
+  the whole window behind it. Cyan while there is room, amber from 70 % of that point, orange
+  from 90 %. Until a model has compacted once the point is unknown and the gauge measures against
+  the window. Drawn from `tokens`, `window`, `compactAt` and `model` on an agent, when the pack
+  sends them.
+
+### Changed
+
+- **The model picker and the session menu are the desk's own menu** (`hud/public/menu.js`): the
+  panel's glass, a header saying what it is about, and the keys on the right (1 to 3 pick a
+  model). The system's white drop-down is gone.
+- **The session list is the title and the state.** The repository moved to the right side, which
+  has room for it; the Open window button and its hint are gone from there, since double-click
+  and the menu open a window.
+- **The model picker offers each model once.** With `JARVIS_MODEL` left at its default, `sonnet`
+  was offered as a fourth option beside Sonnet 5.5. A family name (`opus`, `sonnet`, `haiku`,
+  `fable`) now stands for the offered model of that family, in the fallback and in a stored
+  choice.
+
 ## [2.15.0] - 2026-12-14
 
 ### Added

@@ -1021,24 +1021,57 @@
 
     /* The model JARVIS answers on, picked in the header. Hidden until the brain
        says what may be picked: an older brain never does, and a picker that
-       changes nothing is worse than none. */
+       changes nothing is worse than none. The list is the desk's own menu
+       (menu.js), one line per model with what it is for, never the system's
+       white drop-down. */
     (function () {
       const pill = document.getElementById('pill-model');
-      const select = document.getElementById('model-select');
-      if (!pill || !select) return;
+      const value = document.getElementById('model-val');
+      if (!pill || !value) return;
+      const t = function (text) { return window.JarvisI18n ? JarvisI18n.t(text) : text; };
+      const FOR = { opus: 'strongest · slowest', sonnet: 'balanced', haiku: 'fastest · cheapest' };
+      let options = [];
+      let current = '';
+      const labelOf = function (option) { return typeof option.label === 'string' ? option.label : option.id; };
+      const forOf = function (id) {
+        const family = /^claude-(opus|sonnet|haiku)-/.exec(id);
+        return family ? t(FOR[family[1]]) : '';
+      };
+      function show() {
+        const picked = options.find(function (o) { return o.id === current; });
+        value.textContent = picked ? labelOf(picked) : current;
+      }
       l.onModel(function (m) {
-        select.textContent = '';
-        m.options.forEach(function (option) {
-          if (!option || typeof option.id !== 'string') return;
-          const el = document.createElement('option');
-          el.value = option.id;
-          el.textContent = typeof option.label === 'string' ? option.label : option.id;
-          select.appendChild(el);
-        });
-        select.value = m.model;
+        options = m.options.filter(function (o) { return o && typeof o.id === 'string'; });
+        current = m.model;
+        show();
         pill.hidden = false;
       });
-      select.addEventListener('change', function () { l.setModel(select.value); });
+      pill.addEventListener('click', function () {
+        if (!window.JarvisMenu) return;
+        if (JarvisMenu.closedBy(pill)) return;
+        JarvisMenu.show({
+          anchor: pill,
+          role: 'listbox',
+          title: t('Model'),
+          meta: t('what JARVIS answers on'),
+          items: options.map(function (o, i) {
+            return {
+              label: labelOf(o),
+              sub: forOf(o.id),
+              key: i < 9 ? String(i + 1) : '',
+              checked: o.id === current,
+              run: function () {
+                if (o.id === current) return;
+                /* Shown at once; the brain's answer, to every screen, settles it. */
+                current = o.id;
+                show();
+                l.setModel(o.id);
+              },
+            };
+          }),
+        });
+      });
     })();
 
     /* The screen has a language of its own, switched by asking JARVIS. */

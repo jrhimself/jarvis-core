@@ -103,8 +103,9 @@ export type ClientMessage =
   | {
       /**
        * Ask a pack that runs beside the brain to do one of the things it offers,
-       * to one thing on screen: bring a laptop session's window to the front.
-       * The brain answers with `pack_action_result`.
+       * to one thing on screen: bring a laptop session's window to the front,
+       * or give that session a new name. The brain answers with
+       * `pack_action_result`.
        */
       kind: "pack_action";
       /** Client-generated id, echoed back on the result. */
@@ -113,6 +114,11 @@ export type ClientMessage =
       action: string;
       /** The id of the thing on screen, as the pack published it. */
       id: string;
+      /**
+       * One short line typed on the screen, for an action that takes one (a
+       * new name). Present only when the page sent it; see `PACK_TEXT_MAX`.
+       */
+      text?: string;
     };
 
 /** The languages the voice is asked to pronounce. */
@@ -661,6 +667,23 @@ const GONE_REASONS: readonly DisplayGone[] = [
   "aged-out",
 ];
 
+/** The longest line a page may hand a pack action: a session's name, not a message. */
+export const PACK_TEXT_MAX = 80;
+
+/**
+ * One typed line as a pack action may receive it, or null.
+ *
+ * Control and format characters are refused rather than stripped: a line
+ * break or a bidi override in a name is not a typo the screen made, and
+ * quietly removing it would store something other than what was sent.
+ */
+export function packText(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  if (/[\p{Cc}\p{Cf}\u2028\u2029]/u.test(raw)) return null;
+  const line = raw.replace(/\p{Zs}+/gu, " ").trim();
+  return line.length >= 1 && line.length <= PACK_TEXT_MAX ? line : null;
+}
+
 /** Narrows unknown JSON to a ClientMessage. */
 export function parseClientMessage(raw: unknown): ClientMessage | null {
   if (typeof raw !== "object" || raw === null) return null;
@@ -725,15 +748,19 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
   }
 
   if (value["kind"] === "pack_action") {
-    const { requestId, pack, action, id } = value;
-    // Names and ids only, and short ones: this is a request to do something
-    // named, never a way to hand a pack text from a page.
+    const { requestId, pack, action, id, text } = value;
+    // Names and ids, and short ones: this is a request to do something named.
+    // The one exception is a single typed line, and core only ever hands it to
+    // an action a pack declared as taking one (`PackLive.textActions`).
     const word = /^[a-z0-9][a-z0-9_-]{0,63}$/;
     if (typeof requestId !== "string" || requestId === "" || requestId.length > 64) return null;
     if (typeof pack !== "string" || !word.test(pack)) return null;
     if (typeof action !== "string" || !word.test(action)) return null;
     if (typeof id !== "string" || !/^[\w-]{1,80}$/.test(id)) return null;
-    return { kind: "pack_action", requestId, pack, action, id };
+    if (text === undefined) return { kind: "pack_action", requestId, pack, action, id };
+    const line = packText(text);
+    if (line === null) return null;
+    return { kind: "pack_action", requestId, pack, action, id, text: line };
   }
 
   return null;

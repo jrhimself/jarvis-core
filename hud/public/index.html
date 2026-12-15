@@ -56,7 +56,7 @@
     <div class="status-pills">
       <span class="pill" id="pill-brain" data-state="connecting"><span class="dot" id="dot-brain"></span><span id="pill-brain-text">BRAIN …</span></span>
       <span class="pill" id="pill-desk"><span class="dot"></span><span id="pill-desk-text">DESK IDLE</span></span>
-      <label class="pill pill-model" id="pill-model" hidden><span class="pill-model-label">MODEL</span><select id="model-select" aria-label="Model"></select></label>
+      <button type="button" class="pill pill-model" id="pill-model" hidden aria-haspopup="listbox" aria-expanded="false" aria-label="Model"><span class="pill-model-label">MODEL</span><span class="pill-model-val" id="model-val"></span><span class="pill-model-chev" aria-hidden="true"></span></button>
     </div>
     <div class="clock-block">
       <div class="time" id="clock-time">—:—</div>
@@ -195,6 +195,7 @@
 <div id="free-card-layer" class="free-card-layer" hidden></div>
 
 <script src="i18n.js"></script>
+<script src="menu.js"></script>
 <script src="core-link.js"></script>
 <script src="orb-swarm.js"></script>
 <script src="stage.js"></script>
