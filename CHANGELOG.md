@@ -15,6 +15,16 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.17.0] - 2026-12-15
+
+### Added
+
+- **A session on another machine says which.** The agents pack can follow more than one radar,
+  and marks each session with the machine it runs on (`machine`, empty for the workstation's own).
+  The agents panel shows it after the kind of window, as it already did for WSL: "terminal (VM)".
+  Such a session's window cannot be brought to the front from here, so its menu says to open it on
+  that machine rather than to type in it first.
+
 ## [2.16.0] - 2026-12-15
 
 ### Added

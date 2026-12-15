@@ -150,7 +150,13 @@
     else if (given) return given.title;
     return own;
   };
-  const hostLine = (a) => t(HOST_LABEL[a.host] || 'session') + (a.os === 'wsl' ? ' (WSL)' : '');
+  /* A session on another machine than the workstation says which: the pack
+     names it (`VM`), and leaves it empty for the workstation's own. */
+  const machineOf = (a) => (typeof a.machine === 'string' ? a.machine.slice(0, 12) : '');
+  const hostLine = (a) => t(HOST_LABEL[a.host] || 'session') + (a.os === 'wsl' ? ' (WSL)' : '') + (machineOf(a) ? ' (' + machineOf(a) + ')' : '');
+  /* Why a session's window cannot come to the front: on another machine there
+     is nothing here that could bring it, however often it is typed in. */
+  const noWindow = (a) => (machineOf(a) ? machineOf(a) + ' · ' + t('open it on that machine') : t('Type once in that session first'));
 
   /* Elements are made once and then only changed: a panel rebuilt on every
      reading would swallow a click that lands between mousedown and mouseup,
@@ -2038,7 +2044,7 @@
   function open(a) {
     if (!a) return;
     if (ownJob(a)) { say(a.callsign + ' · ' + t('on the runner machine · ask JARVIS')); return; }
-    if (a.canFocus === false) { say(t('Type once in that session first')); return; }
+    if (a.canFocus === false) { say(noWindow(a)); return; }
     if (!link || typeof link.packAction !== 'function') { say(t('Brain offline')); return; }
     say('→ ' + a.callsign);
     link.packAction(pack, 'focus', a.id).then((result) => {
@@ -2065,7 +2071,7 @@
           label: t(a.state === 'wait' ? 'Answer in window' : 'Open window'),
           key: '↵',
           disabled: job || a.canFocus === false,
-          note: away || (a.canFocus === false ? t('Type once in that session first') : ''),
+          note: away || (a.canFocus === false ? noWindow(a) : ''),
           run: () => open(a),
         },
       ],
