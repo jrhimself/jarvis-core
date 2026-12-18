@@ -359,3 +359,35 @@ test("without a token there is no door", async () => {
   assert.equal(response.status, 404);
   assert.deepEqual(heard, []);
 });
+
+test("a screen hears when a call starts and ends, and only then", async () => {
+  const { hold, time } = setup();
+  const seen: boolean[] = [];
+  const stop = hold.watch((on) => seen.push(on));
+  assert.equal(hold.onCall, false);
+
+  hold.set("idle");
+  hold.set("ringing");
+  hold.set("incall");
+  assert.equal(hold.onCall, true);
+  hold.set("idle");
+  assert.equal(hold.onCall, false, "the pause after a call is no longer a call");
+  assert.equal(hold.holding, true, "though JARVIS still holds its tongue");
+  time.advance(10_000);
+  await settle();
+  assert.deepEqual(seen, [true, false], "ringing then picking up is one call");
+
+  stop();
+  hold.set("incall");
+  assert.deepEqual(seen, [true, false], "nothing after stopping");
+});
+
+test("a call that outlasts the watcher ends on the screen as well", async () => {
+  const { hold, time } = setup();
+  const seen: boolean[] = [];
+  hold.watch((on) => seen.push(on));
+  hold.set("incall");
+  time.advance(LONGEST_CALL_MS);
+  await settle();
+  assert.deepEqual(seen, [true, false]);
+});

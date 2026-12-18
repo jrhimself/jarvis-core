@@ -538,6 +538,11 @@ html.tablet .jm-i.two { height: 58px; }
   touch-action: none;
 }
 #orb.is-turning { cursor: grabbing; }
+/* The figure (?orb=figure) draws on a layer of its own, which app.js lays
+   over the canvas and past it. Nothing can touch it: a tap goes through to the
+   canvas, which still talks. There is nothing to turn, so no grab hand. */
+.orb-figure-host { position: absolute; pointer-events: none; z-index: 2; }
+html.orb-figure #orb { cursor: pointer; }
 
 /* The state line: the word on the orb's axis, the voice line under it, and what the core is doing
    under that. A grid, so each of the three is centred on its own and none of them moves another. */

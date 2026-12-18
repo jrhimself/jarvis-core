@@ -66,6 +66,14 @@ function setLiveAudioLevel(n) {
   liveAudioLevel = Math.max(0, Math.min(1, Number(n) || 0));
   liveAudioAt = performance.now();
 }
+/* The microphone's level while listening, raw RMS from CoreLink. Only the
+   figure reads it: its ears swell with the voice they hear. */
+let micLevel = 0;
+let micAt = -Infinity;
+function setMicLevel(n) {
+  micLevel = Math.max(0, Math.min(1, Number(n) || 0));
+  micAt = performance.now();
+}
 
 let ringSpeedMul = 1;
 let sweepMul = 1;
@@ -691,7 +699,14 @@ function drawOrb(ctx, W, H, t) {
   const R = Math.min(W, H) / 2 * 0.90;
   const energy = idleEnergy(t);
 
-  if (orbStyle === 'swarm') {
+  /* The figure draws on a layer of its own (figureFrame); the canvas under it
+     stays, empty, for the tap that talks. Without WebGL it is the swarm. */
+  if (orbStyle === 'figure' && !figure.failed) {
+    ctx.clearRect(0, 0, W, H);
+    return;
+  }
+
+  if (orbStyle !== 'rings') {
     /* Where the cloud stands on its canvas, and where it arrives from, is the
        centre column's to say: under a projector the canvas is taller below the
        cloud than above it, and the points rise out of the lens. */
@@ -1180,6 +1195,130 @@ function watchTabletActivity() {
   }
 }
 
+/* ---------- The figure (?orb=figure) ----------
+   The figure is WebGL and the orb's canvas is 2D, so it draws on a layer of
+   its own, laid over the canvas and well past it on every side: the figure
+   fades out in a haze at the layer's edge, and that edge has to fall clear of
+   the shoulders. It stands where the swarm stands, at the top square of the
+   canvas, about as tall as the swarm is wide. The layer comes when the orb's
+   boot begins and goes when a replayed boot empties the orb, so the figure
+   assembles out of its dust at the moment the swarm would fly in. */
+const FIGURE_MARGIN_X = 0.4; /* of the canvas's width, each side */
+const FIGURE_MARGIN_Y = 0.3; /* of its height, above and below */
+const FIGURE_UNIT = 0.42; /* one head height, as a share of the canvas's width */
+const figure = {
+  api: null, host: null, failed: false, state: '', levelLive: false,
+  micEnv: 0, micPeak: 0.02, last: null,
+  /* Where the canvas sits in the layer, in CSS pixels: kept by placeFigureHost. */
+  ox: 0, oy: 0, cw: 0,
+};
+
+function placeFigureHost() {
+  const host = figure.host;
+  if (!host || !canvas) return;
+  /* Both are children of .orb-core, so the canvas's offsets are in the
+     layer's own coordinates, whichever layout positions .orb-core. */
+  const cw = canvas.offsetWidth;
+  const ch = canvas.offsetHeight;
+  if (!cw || !ch) return;
+  figure.ox = cw * FIGURE_MARGIN_X;
+  figure.oy = ch * FIGURE_MARGIN_Y;
+  figure.cw = cw;
+  host.style.left = (canvas.offsetLeft - figure.ox) + 'px';
+  host.style.top = (canvas.offsetTop - figure.oy) + 'px';
+  host.style.width = (cw + 2 * figure.ox) + 'px';
+  host.style.height = (ch + 2 * figure.oy) + 'px';
+  if (figure.api) figure.api.measure();
+}
+
+function mountFigure() {
+  if (!window.JarvisFigure || !canvas || !canvas.parentElement) return false;
+  if (!figure.host) {
+    figure.host = document.createElement('div');
+    figure.host.className = 'orb-figure-host';
+    figure.host.setAttribute('aria-hidden', 'true');
+    canvas.parentElement.appendChild(figure.host);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(placeFigureHost).observe(canvas);
+    window.addEventListener('resize', placeFigureHost);
+  }
+  placeFigureHost();
+  figure.api = JarvisFigure.mount(figure.host, {
+    still: !animate,
+    pointerTarget: canvas.closest('.orb-wrap') || canvas,
+    place: () => ({ x: figure.ox + figure.cw / 2, y: figure.oy + figure.cw / 2, u: figure.cw * FIGURE_UNIT }),
+  });
+  figure.state = '';
+  figure.levelLive = false;
+  return !!figure.api;
+}
+
+function figureFrame() {
+  if (orbStyle !== 'figure' || figure.failed) return;
+  if (orbBoot.core <= 0.01) {
+    if (figure.api) { figure.api.destroy(); figure.api = null; }
+    return;
+  }
+  if (!figure.api && !mountFigure()) {
+    /* No WebGL, or the script did not load: the swarm, with its orbit. */
+    figure.failed = true;
+    document.documentElement.classList.remove('orb-figure');
+    if (figure.host) figure.host.hidden = true;
+    return;
+  }
+  const api = figure.api;
+  const root = document.documentElement;
+  /* A turn shows as itself. At rest, a lost brain glitches -- 'offline', when
+     the offline banner shows, not the 'connecting' of a first attempt -- and
+     a call puts the figure to sleep; a brain that is gone cannot say whether
+     the call is still on, so the glitch comes first. */
+  const state = voiceState === 'listening' ? 'voice'
+    : voiceState !== 'idle' ? voiceState
+    : root.getAttribute('data-conn') === 'offline' ? 'error'
+    : root.getAttribute('data-call') === 'on' ? 'asleep'
+    : 'idle';
+  if (state !== figure.state) {
+    figure.state = state;
+    api.setState(state);
+  }
+
+  /* The desk's hue, as the swarm's points take it: the tint is the colour
+     the dim grains sit on; the bright ones climb toward white by themselves. */
+  const [r, g, b] = hslToRgb(HUE, 1, 0.7);
+  api.setTint(r, g, b);
+
+  /* The ears: the microphone measured against its own recent loudest, as
+     the playback is. With no level for a moment, the figure's own made-up
+     voice, which is what a listening state without a microphone looks like. */
+  const now = performance.now();
+  const dt = figure.last === null ? 0 : Math.min(0.1, (now - figure.last) / 1000);
+  figure.last = now;
+  const micLive = now - micAt < 400;
+  figure.micPeak = Math.max(micLevel, 0.02, figure.micPeak * Math.exp(-dt * 0.35));
+  const heard = micLive ? Math.min(1, micLevel / figure.micPeak) : 0;
+  figure.micEnv += (heard - figure.micEnv) * (1 - Math.exp(-dt * (heard > figure.micEnv ? 28 : 9)));
+  if (micLive) {
+    api.setLevel(figure.micEnv);
+    figure.levelLive = true;
+  } else if (figure.levelLive) {
+    api.setLevel(undefined);
+    figure.levelLive = false;
+  }
+
+  /* The mouth: the playback's own envelope while it speaks. Without a live
+     level (demo keys) the figure babbles to itself. */
+  const speaking = voiceState === 'speaking' && now - liveAudioAt < 400;
+  api.setMouth(speaking ? { open: Math.min(1, audioEnv * 1.2), wide: 1 } : null);
+}
+
+function hslToRgb(h, s, l) {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => {
+    const k = (n + h / 30) % 12;
+    return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  };
+  return [f(0), f(8), f(4)];
+}
+
 /* ---------- Boot ---------- */
 const params = new URLSearchParams(location.search);
 const hasT = params.has('t');
@@ -1189,8 +1328,14 @@ const demoBriefing = params.get('demo') === 'briefing';
 const initialVoice = (params.get('voice') || 'idle').toLowerCase();
 const usageDevRaw = params.get('usage'); /* e.g. 34,62 or rejected */
 /* The point cloud is the orb. ?orb=rings brings back the ring orb, which reads
-   the same state and is kept for the comparison rather than as a setting. */
-const orbStyle = params.get('orb') === 'rings' ? 'rings' : 'swarm';
+   the same state and is kept for the comparison rather than as a setting.
+   ?orb=figure puts the particle figure in its place (orb-figure.js), on the
+   desk only: the wall tablet keeps the swarm, whatever the address says. */
+const orbStyle = params.get('orb') === 'rings' ? 'rings'
+  : params.get('orb') === 'figure' && !TABLET ? 'figure'
+  : 'swarm';
+/* Before agents.js runs: with the figure there is no orbit (agents.css). */
+document.documentElement.classList.toggle('orb-figure', orbStyle === 'figure');
 /* Default animated. ?t= freezes for shots. ?live=0 forces off. ?live=1 forces on. */
 const animate =
   liveParam === '0' ? false : liveParam === '1' ? true : !hasT || demoBriefing;
@@ -1263,6 +1408,7 @@ function paintFrame(t) {
      measured: the centre column lays the swarm out and gives the canvas its size. */
   if (window.JarvisAgents && JarvisAgents.frame) JarvisAgents.frame(t, animate);
   advanceMotion(t);
+  figureFrame();
   const ctx = canvas.getContext('2d');
   drawOrb(ctx, canvas.width, canvas.height, t);
   drawStatusWave(document.getElementById('status-wave'), t);
@@ -2187,7 +2333,7 @@ async function runBootSequence() {
   const lead = window.JarvisAgents && JarvisAgents.bootLead ? JarvisAgents.bootLead() : 0;
   if (lead > 0) await waitMs(lead);
 
-  if (orbStyle === 'swarm') {
+  if (orbStyle !== 'rings') {
     /* The swarm has no rings to draw: its whole build is the cloud flying in
        from the frame's own corners, so it is given the time the ring pass would
        have taken too. At ring speed the shell simply was there. */
@@ -2564,7 +2710,7 @@ if (document.readyState === 'loading') {
 window.JarvisV2 = {
   applyVoicePreset, paintFrame, freezeT, animate, applyUsage, usageView,
   Panels, focusPanel, unfocusPanel, runBootSequence, orbBoot,
-  setLiveAudioLevel, noteDeskSlots, setStateNotice, paintStateCopy,
+  setLiveAudioLevel, setMicLevel, noteDeskSlots, setStateNotice, paintStateCopy,
   hue: () => HUE,
   tablet: TABLET,
   /* aliases used by live-bridge */

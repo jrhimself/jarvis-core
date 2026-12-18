@@ -92,7 +92,10 @@
     try { localStorage.setItem(key, value); } catch (e) { /* a private window forgets; the choice still holds for the visit */ }
   }
   const pref = {
-    orbit: recall('jarvis.agents.orbit', ['ring', 'projector'], 'ring'),
+    /* With the figure (?orb=figure) there is no orbit to choose: the column is
+       laid out as for the ring, which agents.css then leaves undrawn, and the
+       sessions are in the panel. The choice made for the swarm is kept. */
+    orbit: root.classList.contains('orb-figure') ? 'ring' : recall('jarvis.agents.orbit', ['ring', 'projector'], 'ring'),
     fold: recall('jarvis.agents.fold', ['open', 'min'], 'open'),
   };
   root.dataset.agOrbit = pref.orbit;
@@ -801,6 +804,7 @@
 
   let spray = null; // the swarm arriving once more on its own, when the orbit changes
   function switchOrbit() {
+    if (root.classList.contains('orb-figure')) return;
     pref.orbit = pref.orbit === 'ring' ? 'projector' : 'ring';
     remember('jarvis.agents.orbit', pref.orbit);
     root.dataset.agOrbit = pref.orbit;

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Particle Agent · mockup overview</title>
+<style>
+  :root {
+    --bg: #070c14; --card: #0d1520; --line: #1e2a3a; --ink: #e6eef7; --ink-2: #a9b8c9; --ink-3: #6f8196;
+    --cyan: hsl(200, 100%, 68%); --warn: #ff8a3d; --ok: hsl(150, 78%, 62%);
+    --font: "Segoe UI Variable Text", "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+    --mono: "Cascadia Mono", "Cascadia Code", Consolas, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--font); -webkit-font-smoothing: antialiased; }
+  main { max-width: 1080px; margin: 0 auto; padding: 48px 32px 96px; }
+  h1 { font-size: 30px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 19px; font-weight: 600; margin: 56px 0 14px; padding-top: 22px; border-top: 1px solid var(--line); }
+  p { margin: 0 0 12px; color: var(--ink-2); max-width: 74ch; }
+  .lede { font-size: 17px; color: var(--ink); }
+  .sub { color: var(--ink-3); font: 13px var(--mono); margin-bottom: 26px; }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font: 13px var(--mono); color: #cfe6ff; background: #101b29; padding: 1px 5px; border-radius: 4px; }
+  .opens { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 4px; }
+  .open { display: inline-flex; align-items: center; gap: 10px; padding: 11px 18px; border-radius: 6px; font-weight: 600; color: #04121f; background: var(--cyan); }
+  .open.alt { color: var(--ink); background: var(--card); border: 1px solid var(--line); }
+  .open:hover { text-decoration: none; filter: brightness(1.1); }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 4px; }
+  th, td { text-align: left; vertical-align: top; padding: 11px 14px 11px 0; border-top: 1px solid var(--line); }
+  th { font: 600 11px var(--font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); border-top: 0; }
+  td { color: var(--ink-2); }
+  td b { color: var(--ink); font-weight: 600; }
+  td.st { font: 13px var(--mono); color: #cfe6ff; white-space: nowrap; }
+  .rules { padding: 0; margin: 0; list-style: none; display: grid; gap: 10px; }
+  .rules li { padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink-2); }
+  .rules b { color: var(--ink); }
+  .q { border: 1px solid var(--line); border-radius: 8px; background: var(--card); padding: 18px 20px; margin: 12px 0; }
+  .q h3 { margin: 0 0 6px; font-size: 16px; }
+  .q ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  .q li { color: var(--ink-2); padding-left: 26px; position: relative; }
+  .q li::before { content: attr(data-k); position: absolute; left: 0; font: 600 13px var(--mono); color: var(--ink-3); }
+  .q li.rec::before { color: var(--ok); }
+  .rec em { font-style: normal; font: 600 10px var(--font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ok); margin-left: 8px; }
+  .note { font-size: 13px; color: var(--ink-3); }
+  .warn { border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 8px; background: var(--card); padding: 16px 20px; margin: 12px 0; color: var(--ink-2); }
+  .warn b { color: var(--ink); }
+  .done { border: 1px solid var(--line); border-left: 3px solid var(--ok); border-radius: 8px; background: var(--card); padding: 16px 20px; margin: 12px 0; color: var(--ink-2); }
+  .done b { color: var(--ink); }
+  .done .when { font: 13px var(--mono); color: var(--ok); margin-right: 10px; }
+  .chosen td:first-child { color: var(--ink-3); font: 13px var(--mono); width: 34px; }
+  .now { width: 34%; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Particle Agent</h1>
+  <div class="sub">mockup · 2026-12-18 · measured against main at 2.17.0</div>
+  <p class="lede">A faceless bust made of about a hundred thousand grains of light, whose states are patterns on one fixed form: rings from the ears while it listens, bands round the head while it thinks, a voice line where a mouth would be while it speaks. This mockup asked whether it belongs on the desk in the swarm's place, and if so, how it should take the desk's colour and states. It comes as an option beside the swarm; what was chosen is at the bottom of this page.</p>
+  <div class="opens">
+    <a class="open" href="desk.html">On the desk →</a>
+    <a class="open alt" href="lab.html">The figure alone, all twelve states →</a>
+  </div>
+  <p class="note">On the desk, the bar at the top is the mockup's own: it switches between the swarm as today (A), the figure as published (B) and the figure in the desk's hue (C), the voice state, what listening shows, and three moments beyond the voice. <code>▶ Turn</code> plays one spoken turn, with the mouth driven by the words. Keys: <code>1</code>–<code>3</code> the orb, <code>Q W E R</code> the voice, <code>T</code> a turn. The bar also shows frames a second. Invented data throughout; made for 1280 px and wider.</p>
+
+  <h2>What it is</h2>
+  <p>The source is a React component, <code>particle-agent.tsx</code>. Everything that matters in it is plain WebGL: the shape is built once on the CPU as a point cloud, springs on the CPU pull each grain to its place, and the vertex shader does every state, the pose and the light in one <code>gl.POINTS</code> draw. React is only the wrapper that makes a canvas and passes the state in.</p>
+  <p>So it does not need React, Tailwind or shadcn here. The HUD has none of those, on purpose (<code>hud/src/main.ts</code>: one page, nothing built, nothing bundled), and this mockup keeps it that way: <code>particle-agent.js</code> is the engine as it was with the types stripped, and a small <code>mount()</code> in place of the component. One addition, <code>uTint</code>, lets the figure take the desk's hue.</p>
+
+  <h2>How the desk's states would map</h2>
+  <table>
+    <tr><th>On the desk</th><th>Figure state</th><th>What is seen</th></tr>
+    <tr><td><b>idle</b></td><td class="st">idle</td><td>At rest, breathing a little; the head follows a pointer if there is one.</td></tr>
+    <tr><td><b>listening</b></td><td class="st">voice</td><td>Rings spread from both ears and swell with the microphone's level. Chosen over <code>listening</code>, where the head dips and the face brightens.</td></tr>
+    <tr><td><b>thinking</b></td><td class="st">thinking</td><td>Looks up and away; bands of light circle the head, waves climb the body.</td></tr>
+    <tr><td><b>speaking</b></td><td class="st">speaking</td><td>A quiet mouth that opens on vowels and shuts on m, b and p, from the words being said.</td></tr>
+    <tr><td><b>call hold</b></td><td class="st">asleep</td><td>Head down, light almost out, breathing slowly, until the call ends.</td></tr>
+    <tr><td><b>brain offline</b></td><td class="st">error</td><td>Slices of the figure slip sideways and flare.</td></tr>
+    <tr><td><b>agents at work</b></td><td class="st">research</td><td>Not chosen (question 4): agents at work show in the agents panel, not on the figure.</td></tr>
+  </table>
+  <p class="note">The remaining states (<code>review</code>, <code>analyse</code>, <code>reading</code>, <code>streaming</code>) are in the lab and used nowhere here.</p>
+
+  <h2>What stays as it is</h2>
+  <ul class="rules">
+    <li><b>The swarm stays.</b> Whatever is chosen, it remains reachable, the way <code>?orb=rings</code> still brings back the ring orb.</li>
+    <li><b>The desk's colour rule.</b> <code>--hue</code> follows the voice state with a 0.6 s transition; in variant C the figure follows it too.</li>
+    <li><b>The agents ring and the projector</b> stay with the swarm, as they are. With the figure there is no orbit at all (question 6).</li>
+    <li><b>No build step.</b> The port is a plain script loaded like <code>orb-swarm.js</code>.</li>
+  </ul>
+
+  <h2>Found while checking</h2>
+  <div class="warn"><b>Licence.</b> The component is <a href="https://21st.dev/@movin/components/particle-agent">Particle Agent by movin on 21st.dev</a>, and its page gives the licence as MIT. The page shows no licence text and no copyright holder, and links no source repository. MIT allows this use if the copyright and permission notice travel with the code, so the port carries both, naming movin and that page: in <code>particle-agent.js</code> here and in <code>hud/public/orb-figure.js</code>.</div>
+  <div class="warn"><b>Cost.</b> The figure moves 107,600 grains on the CPU every frame and uploads all of them to the GPU (about 1.3 MB a frame). The swarm draws 900 points on a 2D canvas. The bar on the desk page shows frames a second for each; the wall tablet keeps the swarm (question 5).</div>
+  <div class="warn"><b>The arrival.</b> The figure assembles itself out of loose dust on every load, which is its own start-up. As published, that dust starts in a cube far wider than the canvas and flies in across its edges, so the canvas showed as a lit block: the problem the swarm had before its haze. Fixed in the port the same way (2026-12-18): a grain is unseen on the ellipse the canvas holds and at full light by 0.84 of the way in, and the dust starts just outside it, so it comes into the light on its way in. The projector's lens does not apply: with the figure there is no orbit.</div>
+
+  <h2>Decided</h2>
+  <div class="done"><span class="when">2026-12-18</span><b>All six questions answered.</b> Five were in the mockup; the sixth, where the sessions go without a ring, came with the answer to question 4. Every choice is in the table below, with what was not chosen.</div>
+
+  <h2>Questions, and what was chosen</h2>
+  <p>All answered on 2026-12-18. The bar on the desk page still switches to the white figure, the head dip and agents at work, for comparison; they are not part of what gets built.</p>
+  <table class="chosen">
+    <tr><th></th><th>Question</th><th>Chosen</th><th class="now">Not chosen</th></tr>
+    <tr><td>1</td><td><b>Does the figure come onto the desk</b></td><td>As an option, <code>?orb=figure</code>, beside the swarm. The swarm stays the default; live with it before choosing again.</td><td>The figure as the default orb; not at all.</td></tr>
+    <tr><td>2</td><td><b>Colour</b></td><td>The desk's hue: dim grains on <code>--hue</code>, bright ones toward white (variant C).</td><td>White, as published.</td></tr>
+    <tr><td>3</td><td><b>What listening shows</b></td><td>The ears: rings from both sides of the head, driven by the microphone's level (<code>voice</code>).</td><td>The head dipping forward (<code>listening</code>).</td></tr>
+    <tr><td>4</td><td><b>Moments beyond the voice</b></td><td>Call hold (<code>asleep</code>) and brain offline (<code>error</code>).</td><td>Agents at work as well (<code>research</code>); none.</td></tr>
+    <tr><td>5</td><td><b>The wall tablet</b></td><td>The swarm, always. The figure is for the desk.</td><td>The figure with fewer grains.</td></tr>
+    <tr><td>6</td><td><b>The orbit and the sessions with the figure</b></td><td>No orbit with the figure: no ring and no projector, those stay with the swarm. The sessions leave the centre and are listed only in the agents panel.</td><td>Session orbs round the figure without the ring line; sessions beside the state line.</td></tr>
+  </table>
+</main>
+</body>
+</html>

@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en" data-voice="idle">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Particle Agent · on the desk</title>
+<style>
+  /* The desk's own colour rule: everything is written against --hue, and
+     --hue follows the voice state with a 0.6s transition (hud/public/styles.css). */
+  @property --hue { syntax: "<number>"; inherits: true; initial-value: 200; }
+  html { --hue: 200; transition: --hue 0.6s ease; }
+  html[data-voice="listening"] { --hue: 268; }
+  html[data-voice="thinking"] { --hue: 38; }
+  html[data-voice="speaking"] { --hue: 145; }
+  :root {
+    --cyan: hsl(var(--hue), 100%, 68%);
+    --cyan-dim: hsla(var(--hue), 80%, 55%, 0.45);
+    --muted: hsla(var(--hue), 40%, 75%, 0.55);
+    --panel: hsla(calc(var(--hue) + 10), 45%, 8%, 0.62);
+    --line: hsla(var(--hue), 70%, 60%, 0.22);
+    --warn: #ff8a3d; --ok: hsl(150, 78%, 62%);
+    --font: "Segoe UI Variable Text", "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+    --mono: "Cascadia Mono", "Cascadia Code", Consolas, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    color: #e6eef7; font: 13px/1.45 var(--font); -webkit-font-smoothing: antialiased; overflow: hidden;
+    background:
+      radial-gradient(ellipse 60% 55% at 50% 42%, hsla(var(--hue), 90%, 40%, 0.10), transparent 70%),
+      linear-gradient(hsla(var(--hue), 60%, 50%, 0.035) 1px, transparent 1px) 0 0 / 100% 44px,
+      #050a12;
+  }
+
+  /* ---------- the mockup's own bar ---------- */
+  .mock { position: fixed; top: 0; left: 0; right: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 7px 14px; background: #0b111a; border-bottom: 1px dashed #2a3646; font-size: 12px; }
+  .mock .tag { font: 600 10px var(--font); letter-spacing: .16em; color: #04121f; background: #ffd166; border-radius: 3px; padding: 2px 6px; }
+  .mock a { color: #9fb3c8; text-decoration: none; }
+  .mock a:hover { color: #fff; }
+  .mock .seg { display: inline-flex; align-items: center; gap: 2px; }
+  .mock .seg > span { color: #6f8196; margin-right: 4px; font: 11px var(--mono); }
+  .mock button { font: 12px var(--font); color: #a9b8c9; background: #121b27; border: 1px solid #1e2a3a; border-radius: 5px; padding: 3px 9px; cursor: pointer; }
+  .mock button:hover { color: #fff; border-color: #34465c; }
+  .mock button[aria-pressed="true"] { color: #04121f; background: #cfe6ff; border-color: #cfe6ff; }
+  .mock button.play { color: #04121f; background: #ffd166; border-color: #ffd166; font-weight: 600; }
+  .mock button:disabled { opacity: .45; cursor: default; }
+  .mock .fps { margin-left: auto; font: 11px var(--mono); color: #6f8196; }
+
+  /* ---------- the desk ---------- */
+  .desk { position: absolute; inset: var(--bar, 40px) 0 0; display: grid; grid-template-columns: minmax(240px, 300px) 1fr minmax(240px, 300px); grid-template-rows: 54px 1fr; gap: 0 28px; padding: 0 26px 18px; }
+  header { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
+  .brand { font: 600 14px var(--font); letter-spacing: .5em; color: var(--cyan); }
+  .pills { display: flex; gap: 8px; }
+  .pill { font: 600 10px var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 4px 11px; background: var(--panel); }
+  .pill i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); margin-right: 6px; vertical-align: 1px; }
+  .pill.bad i { background: #ff5d6c; }
+  .clock { text-align: right; }
+  .clock b { display: block; font: 200 26px/1 var(--font); color: #fff; }
+  .clock span { font: 600 9px var(--font); letter-spacing: .18em; color: var(--muted); }
+
+  .col { display: grid; align-content: start; gap: 16px; padding-top: 14px; }
+  .panel { border: 1px solid var(--line); border-radius: 4px; background: var(--panel); padding: 12px 14px; box-shadow: inset 0 0 24px hsla(var(--hue), 90%, 50%, .05); }
+  .panel h4 { margin: 0 0 8px; font: 600 10px var(--font); letter-spacing: .18em; text-transform: uppercase; color: var(--cyan); }
+  .panel .big { font: 200 34px/1 var(--font); color: #fff; }
+  .panel .row { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); }
+  .panel .row b { color: #e6eef7; font-weight: 400; }
+  .panel .mono { font: 11px var(--mono); color: var(--muted); }
+
+  .centre { position: relative; display: grid; grid-template-rows: 1fr auto auto auto; justify-items: center; min-height: 0; }
+  .zone { position: relative; width: 100%; min-height: 0; }
+  .zone > .orb { position: absolute; inset: 0; }
+  .zone canvas.swarm { width: 100%; height: 100%; display: block; cursor: grab; }
+  .ring { position: absolute; left: 50%; bottom: 14%; width: min(88%, 620px); aspect-ratio: 5 / 1; transform: translateX(-50%); border: 1px solid var(--cyan-dim); border-radius: 50%; opacity: .55; pointer-events: none; }
+  .ring::after { content: ""; position: absolute; inset: -9px; border: 1px dashed var(--line); border-radius: 50%; }
+  .node { position: absolute; display: grid; justify-items: center; gap: 2px; font: 600 9px var(--font); letter-spacing: .16em; color: #e6eef7; pointer-events: none; }
+  .node i { width: 12px; height: 12px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
+  .node span { font: 9px var(--mono); letter-spacing: 0; color: var(--muted); }
+  .node.n1 { left: 9%; bottom: 13%; }
+  .node.n2 { right: 11%; bottom: 17%; }
+  /* Question 6: no orbit with the figure; the sessions are only in the agents panel. */
+  body.figure .ring, body.figure .node { display: none; }
+
+  .stateline { display: flex; align-items: center; gap: 9px; margin-top: 4px; font: 600 10px var(--font); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+  .stateline i { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+  .words { min-height: 22px; margin: 8px 0 2px; max-width: 70ch; text-align: center; font: 15px/1.45 var(--font); color: hsla(var(--hue), 30%, 88%, .9); }
+  .words .who { font: 600 9px var(--font); letter-spacing: .18em; color: var(--muted); margin-right: 8px; }
+  .words .later { color: hsla(var(--hue), 20%, 70%, .3); }
+  .agents { width: min(100%, 640px); margin-top: 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); padding: 8px 12px; display: grid; gap: 3px; font: 11px var(--mono); color: var(--muted); }
+  .agents b { color: #e6eef7; font-weight: 600; letter-spacing: .08em; }
+  .agents .r { display: grid; grid-template-columns: 14px 70px 1fr auto; gap: 8px; align-items: center; }
+  .agents .d { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+  .agents .busy .d { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+  .cmd { margin-top: 10px; width: 300px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--muted); font-size: 12px; }
+
+  .why { position: fixed; left: 14px; bottom: 12px; z-index: 20; max-width: 360px; padding: 10px 12px; border: 1px dashed #2a3646; border-radius: 6px; background: rgba(11,17,26,.92); color: #a9b8c9; font-size: 12px; }
+  .why b { color: #fff; }
+  .why code { font: 11px var(--mono); color: #cfe6ff; }
+</style>
+</head>
+<body>
+
+<div class="mock" id="mock" role="toolbar" aria-label="Mockup controls">
+  <span class="tag">MOCKUP</span>
+  <a href="index.html">← Overview</a>
+  <span class="seg" aria-label="Orb"><span>orb</span>
+    <button data-variant="swarm">A · Swarm (today)</button>
+    <button data-variant="white">B · Figure, white</button>
+    <button data-variant="hue">C · Figure, desk hue</button>
+  </span>
+  <span class="seg" aria-label="Voice state"><span>voice</span>
+    <button data-voice="idle">idle</button>
+    <button data-voice="listening">listening</button>
+    <button data-voice="thinking">thinking</button>
+    <button data-voice="speaking">speaking</button>
+  </span>
+  <span class="seg" aria-label="What listening shows"><span>listening shows</span>
+    <button data-listen="voice">ears (voice)</button>
+    <button data-listen="listening">head dips</button>
+  </span>
+  <span class="seg" aria-label="Moment"><span>moment</span>
+    <button data-moment="none">none</button>
+    <button data-moment="hold">call hold</button>
+    <button data-moment="offline">brain offline</button>
+    <button data-moment="agents">agents at work</button>
+  </span>
+  <button class="play" id="turn">▶ Turn</button>
+  <span class="fps" id="fps"></span>
+</div>
+
+<div class="desk">
+  <header>
+    <div class="brand">J.A.R.V.I.S</div>
+    <div class="pills">
+      <span class="pill" id="pill-brain"><i></i>Brain online</span>
+      <span class="pill" id="pill-desk"><i></i>Desk idle</span>
+      <span class="pill"><i></i>4 agents</span>
+    </div>
+    <div class="clock"><b>10:27</b><span>FRIDAY 18 DECEMBER</span></div>
+  </header>
+
+  <div class="col">
+    <section class="panel"><h4>Weather</h4>
+      <div style="display:flex;gap:14px;align-items:center"><div class="big">7°</div><div><div>Light rain</div><div class="mono">HARBOUR TOWN</div></div></div>
+    </section>
+    <section class="panel"><h4>Agenda</h4>
+      <div class="big">3</div><div class="mono" style="margin-bottom:6px">ITEMS TODAY</div>
+      <div class="row"><span class="mono">09:30</span><b>Stand-up platform team</b></div>
+      <div class="row"><span class="mono">13:00</span><b>Review release plan</b></div>
+      <div class="row"><span class="mono">16:15</span><b>Dentist</b></div>
+    </section>
+    <section class="panel"><h4>Facts</h4><div class="mono">nothing new since this morning</div></section>
+  </div>
+
+  <div class="centre">
+    <div class="zone" id="zone">
+      <div class="ring" aria-hidden="true"></div>
+      <div class="orb" id="orb"></div>
+      <div class="node n1"><i></i>NOVA<span>terminal · bash</span></div>
+      <div class="node n2"><i></i>VEGA<span>writing · 1</span></div>
+    </div>
+    <div class="stateline"><i></i><span id="stateline">Standby · neural core · idle breathe</span></div>
+    <div class="words" id="words" aria-live="polite"></div>
+    <div class="agents">
+      <div class="r busy"><span class="d"></span><b>NOVA</b><span>demo-app · main</span><span>terminal</span></div>
+      <div class="r"><span class="d"></span><b>ATLAS</b><span>no repository</span><span>done</span></div>
+      <div class="r"><span class="d"></span><b>LYRA</b><span>demo-core · main</span><span>your turn</span></div>
+      <div class="r busy"><span class="d"></span><b>VEGA</b><span>demo-site · main</span><span>writing</span></div>
+    </div>
+    <div class="cmd">Type a command…</div>
+  </div>
+
+  <div class="col">
+    <section class="panel"><h4>Mail</h4>
+      <div class="row"><b>Nightly run finished with 2 warnings</b></div>
+      <div class="row"><b>Re: quarterly numbers, second draft</b></div>
+    </section>
+    <section class="panel"><h4>Work · PRs</h4>
+      <div class="row"><b>Add retry with backoff to the sync worker</b></div><div class="mono">demo/app</div>
+      <div class="row" style="margin-top:6px"><b>Bump toolchain to the current LTS</b></div><div class="mono">demo/site</div>
+    </section>
+    <section class="panel"><h4>System</h4><div class="mono">cpu 14% · mem 41% · net quiet</div></section>
+  </div>
+</div>
+
+<div class="why" id="why"></div>
+
+<script src="swarm.js"></script>
+<script src="particle-agent.js"></script>
+<script>
+(function () {
+  'use strict';
+  const STATE_HUE = { idle: 200, listening: 268, thinking: 38, speaking: 145 };
+  const orbEl = document.getElementById('orb');
+  const zone = document.getElementById('zone');
+  const stateline = document.getElementById('stateline');
+  const words = document.getElementById('words');
+  const why = document.getElementById('why');
+  const fpsEl = document.getElementById('fps');
+
+  // The desk starts under the mockup's bar, however many rows it wraps to.
+  const bar = document.getElementById('mock');
+  new ResizeObserver(() => document.documentElement.style.setProperty('--bar', bar.offsetHeight + 'px')).observe(bar);
+
+  const ui = { variant: 'hue', voice: 'idle', listen: 'voice', moment: 'none' };
+  let figure = null;
+  let swarm = null;
+  let turnTimer = 0;
+
+  /* ---------- colour ---------- */
+  function hslToRgb(h, s, l) {
+    const a = s * Math.min(l, 1 - l);
+    const f = (n) => { const k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+    return [f(0), f(8), f(4)];
+  }
+  const hueFor = () => (ui.moment === 'hold' || ui.moment === 'offline') ? STATE_HUE.idle : STATE_HUE[ui.voice];
+
+  /* ---------- what the figure shows ---------- */
+  // Brain offline over call hold over the voice over agents at work.
+  function figureState() {
+    if (ui.moment === 'offline') return 'error';
+    if (ui.moment === 'hold') return 'asleep';
+    if (ui.voice === 'listening') return ui.listen;
+    if (ui.voice !== 'idle') return ui.voice;
+    if (ui.moment === 'agents') return 'research';
+    return 'idle';
+  }
+  const LINES = {
+    idle: 'Standby · neural core · idle breathe',
+    listening: 'Listening',
+    thinking: 'Thinking',
+    speaking: 'Speaking',
+  };
+  const NOTES = {
+    swarm: '<b>A · the swarm, as today.</b> It has a look for the four voice states only; call hold, an offline brain and agents at work show in the pills and panels, not in the orb.',
+    white: '<b>B · the figure as published:</b> white grains on the desk. It ignores the desk\'s hue, so the screen changes colour around it.',
+    hue: '<b>C · the figure in the desk\'s hue:</b> dim grains take <code>--hue</code>, bright ones go to white, as the swarm\'s points do. One change to the shader (<code>uTint</code>). No orbit: the sessions are in the agents panel. <b>Chosen.</b>',
+  };
+
+  function apply() {
+    document.body.classList.toggle('figure', ui.variant !== 'swarm');
+    document.documentElement.dataset.voice = (ui.moment === 'hold' || ui.moment === 'offline') ? 'idle' : ui.voice;
+    for (const b of document.querySelectorAll('[data-variant]')) b.setAttribute('aria-pressed', String(b.dataset.variant === ui.variant));
+    for (const b of document.querySelectorAll('[data-voice]')) b.setAttribute('aria-pressed', String(b.dataset.voice === ui.voice));
+    for (const b of document.querySelectorAll('[data-listen]')) { b.setAttribute('aria-pressed', String(b.dataset.listen === ui.listen)); b.disabled = ui.variant === 'swarm'; }
+    for (const b of document.querySelectorAll('[data-moment]')) b.setAttribute('aria-pressed', String(b.dataset.moment === ui.moment));
+
+    const offline = ui.moment === 'offline';
+    document.getElementById('pill-brain').classList.toggle('bad', offline);
+    document.getElementById('pill-brain').lastChild.textContent = offline ? 'Brain offline' : 'Brain online';
+    document.getElementById('pill-desk').lastChild.textContent = ui.moment === 'hold' ? 'Call hold' : 'Desk ' + ui.voice;
+    stateline.textContent = offline ? 'Brain offline · trying again'
+      : ui.moment === 'hold' ? 'Call hold · quiet until the call ends'
+      : (ui.moment === 'agents' && ui.voice === 'idle') ? 'Standby · 2 agents at work'
+      : LINES[ui.voice];
+
+    if (figure) {
+      figure.setState(figureState());
+      const rgb = ui.variant === 'hue' ? hslToRgb(hueFor(), 1, 0.7) : [1, 1, 1];
+      figure.setTint(rgb[0], rgb[1], rgb[2]);
+    }
+    why.innerHTML = NOTES[ui.variant] + (figure ? '<br><span style="color:#6f8196">figure shows: <code>' + figureState() + '</code></span>' : '');
+  }
+
+  /* ---------- the two orbs ---------- */
+  function mountFigure() {
+    figure = ParticleAgent.mount(orbEl, { fill: 0.86 });
+    if (!figure) why.textContent = 'No WebGL here: the figure cannot be drawn.';
+  }
+
+  function mountSwarm() {
+    const c = document.createElement('canvas');
+    c.className = 'swarm';
+    orbEl.append(c);
+    const ctx = c.getContext('2d');
+    const s = { c, ctx, raf: 0, hue: hueFor(), amp: 0.55, boot: 0, t0: performance.now(), last: performance.now(), drag: null };
+    const tick = (now) => {
+      const dt = Math.min(0.05, (now - s.last) / 1000);
+      s.last = now;
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const W = c.clientWidth, H = c.clientHeight;
+      if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // The hue eases the shorter way round, as the desk's does.
+      let d = hueFor() - s.hue; if (d > 180) d -= 360; if (d < -180) d += 360;
+      s.hue = (s.hue + d * Math.min(1, dt * 5) + 360) % 360;
+      const t = (now - s.t0) / 1000;
+      const target = ui.voice === 'speaking' ? (mouthNow ? 0.5 + mouthNow.open * 1.7 : 0.6 + 1.2 * Math.abs(Math.sin(t * 7) * Math.sin(t * 2.3 + 1)))
+        : ui.voice === 'listening' ? 0.4 + 0.8 * Math.max(0, Math.sin(t * 1.3)) ** 0.4 * (0.5 + 0.5 * Math.sin(t * 17))
+        : ui.voice === 'thinking' ? 0.8 : 0.55;
+      s.amp += (target - s.amp) * Math.min(1, dt * 12);
+      s.boot = Math.min(1, s.boot + dt / 2.2);
+      drawSwarmOrb(ctx, W, H, t, {
+        hue: s.hue, amp: s.amp, energy: 0.4 + 0.08 * Math.sin(t * 0.9), boot: s.boot,
+        state: ui.moment === 'hold' || ui.moment === 'offline' ? 'idle' : ui.voice, frozen: false,
+        centre: { x: W / 2, y: H * 0.47 }, radius: Math.min(W, H) * 0.36,
+      });
+      s.raf = requestAnimationFrame(tick);
+    };
+    s.raf = requestAnimationFrame(tick);
+    c.addEventListener('pointerdown', (e) => { s.drag = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); });
+    c.addEventListener('pointermove', (e) => { if (!s.drag) return; window.JarvisSwarm.drag(e.clientX - s.drag[0], e.clientY - s.drag[1]); s.drag = [e.clientX, e.clientY]; });
+    c.addEventListener('pointerup', () => { s.drag = null; });
+    swarm = s;
+  }
+
+  function setVariant(v) {
+    const wasSwarm = ui.variant === 'swarm';
+    ui.variant = v;
+    const nowSwarm = v === 'swarm';
+    if (wasSwarm !== nowSwarm || (!figure && !swarm)) {
+      if (figure) { figure.destroy(); figure = null; }
+      if (swarm) { cancelAnimationFrame(swarm.raf); swarm.c.remove(); swarm = null; }
+      if (nowSwarm) mountSwarm(); else mountFigure();
+    }
+    apply();
+  }
+
+  /* ---------- one spoken turn ---------- */
+  // The mouth from the letters: vowels open, m/b/p shut, o/u round, e/i wide.
+  let mouthNow = null;
+  function shapeOf(ch) {
+    const c = ch.toLowerCase();
+    if ('a'.includes(c)) return { open: 0.95, wide: 1.1 };
+    if ('ei'.includes(c)) return { open: 0.55, wide: 1.35 };
+    if ('ou'.includes(c)) return { open: 0.7, wide: 0.65 };
+    if ('mbp'.includes(c)) return { open: 0, wide: 1 };
+    if (/[a-z]/.test(c)) return { open: 0.25, wide: 1 };
+    return { open: 0.05, wide: 1 };
+  }
+  const ASKED = 'What does the afternoon look like?';
+  const SAID = 'Rain from four o\'clock, eight degrees. Your review moved to half past one.';
+
+  function showWords(who, text, upto) {
+    const done = text.slice(0, upto), rest = text.slice(upto);
+    words.innerHTML = '<span class="who">' + who + '</span>' + escapeHtml(done) + '<span class="later">' + escapeHtml(rest) + '</span>';
+  }
+  function escapeHtml(s) { return s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]); }
+
+  function stopTurn() {
+    clearTimeout(turnTimer);
+    cancelAnimationFrame(turnTimer);
+    turnTimer = 0;
+    mouthNow = null;
+    if (figure) figure.setMouth(null);
+  }
+
+  function playTurn() {
+    stopTurn();
+    ui.moment = 'none';
+    ui.voice = 'listening'; apply();
+    const t0 = performance.now();
+    const heard = (now) => {
+      const k = Math.min(1, (now - t0) / 2600);
+      showWords('YOU', ASKED, Math.round(ASKED.length * k));
+      if (k < 1) { turnTimer = requestAnimationFrame(heard); return; }
+      ui.voice = 'thinking'; apply();
+      turnTimer = setTimeout(speak, 1800);
+    };
+    turnTimer = requestAnimationFrame(heard);
+    function speak() {
+      ui.voice = 'speaking'; apply();
+      const s0 = performance.now();
+      let open = 0, wide = 1;
+      const say = (now) => {
+        const at = ((now - s0) / 1000) * 14;
+        const i = Math.floor(at);
+        if (i >= SAID.length) {
+          stopTurn();
+          ui.voice = 'idle'; apply();
+          turnTimer = setTimeout(() => { words.textContent = ''; }, 2500);
+          return;
+        }
+        const want = shapeOf(SAID[i]);
+        open += (want.open - open) * 0.35;
+        wide += (want.wide - wide) * 0.35;
+        mouthNow = { open, wide };
+        if (figure) figure.setMouth(mouthNow);
+        showWords('JARVIS', SAID, i + 1);
+        turnTimer = requestAnimationFrame(say);
+      };
+      turnTimer = requestAnimationFrame(say);
+    }
+  }
+
+  /* ---------- controls ---------- */
+  document.querySelector('.mock').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'turn') { playTurn(); return; }
+    if (b.dataset.variant) { setVariant(b.dataset.variant); return; }
+    stopTurn(); words.textContent = '';
+    if (b.dataset.voice) ui.voice = b.dataset.voice;
+    if (b.dataset.listen) ui.listen = b.dataset.listen;
+    if (b.dataset.moment) ui.moment = b.dataset.moment;
+    apply();
+  });
+  addEventListener('keydown', (e) => {
+    if (e.target.closest && e.target.closest('input, textarea')) return;
+    const variants = { 1: 'swarm', 2: 'white', 3: 'hue' };
+    const voices = { q: 'idle', w: 'listening', e: 'thinking', r: 'speaking' };
+    if (variants[e.key]) setVariant(variants[e.key]);
+    else if (voices[e.key]) { stopTurn(); words.textContent = ''; ui.voice = voices[e.key]; apply(); }
+    else if (e.key === 't') playTurn();
+  });
+
+  // Frames a second, so the cost of each orb can be read off the bar.
+  let frames = 0, since = performance.now();
+  (function count(now) {
+    frames++;
+    if (now - since > 1000) { fpsEl.textContent = Math.round(frames * 1000 / (now - since)) + ' fps' + (figure ? ' · ' + figure.count.toLocaleString('en') + ' grains' : ' · 900 points'); frames = 0; since = now; }
+    requestAnimationFrame(count);
+  })(performance.now());
+
+  const start = new URLSearchParams(location.search).get('orb');
+  setVariant({ swarm: 'swarm', white: 'white', hue: 'hue' }[start] || 'hue');
+})();
+</script>
+</body>
+</html>

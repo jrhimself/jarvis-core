@@ -373,6 +373,15 @@ export type ServerMessage =
       id?: string;
     }
   | {
+      /**
+       * Whether the owner is on a call, as the call watcher last said: sent when
+       * a screen connects and whenever it changes. The HUD's figure sleeps
+       * through one.
+       */
+      kind: "call";
+      on: boolean;
+    }
+  | {
       /** Sent before any audio for a turn: whether the brain can speak it. */
       kind: "voice";
       turnId: string;
