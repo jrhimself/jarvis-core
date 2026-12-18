@@ -2,15 +2,17 @@
  * Showing itself when asked.
  *
  * The desk can draw JARVIS two ways: the swarm, a cloud of points, or the
- * figure, a faceless bust of grains of light. A person picks one with the
- * orbit button in the footer. "Show yourself" or "what do you look like" is the
- * same choice asked of JARVIS instead, and a question about how it looks is
- * best answered by looking like it -- so the tool changes the screen and the
- * answer says it in a sentence, rather than describing a picture nobody can see.
+ * figure, a faceless bust of grains of light. A person picks one from the menu
+ * in the footer. "Show yourself" or "what do you look like" is the same choice
+ * asked of JARVIS instead, and a question about how it looks is best answered
+ * by looking like it -- so the tool changes the screen and the answer says it
+ * in a sentence, rather than describing a picture nobody can see. What that
+ * sentence says is the owner's: JARVIS can take several forms, and this is the
+ * most human one it has.
  *
- * Every open screen hears the change and takes it as if its own button had
- * been pressed, which means a screen remembers it. A screen that cannot draw
- * the figure (the wall tablet) leaves it.
+ * Every open screen hears the change and takes it as if it had been picked
+ * from its own menu, so the figure goes back to the swarm after a minute there
+ * as well. A screen that cannot draw the figure (the wall tablet) leaves it.
  */
 
 import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
@@ -68,8 +70,10 @@ export function lookShown(look: OrbLook, screens: number): string {
     return (
       "The desk now shows you as the figure: a faceless bust of grains of light that takes the " +
       "desk's colour, listens with rings from its ears, thinks with bands of light round its " +
-      "head and speaks with a quiet mouth. Answer in a sentence or two, in your own words; " +
-      "the person is looking at it. The wall tablet keeps the swarm."
+      "head and speaks with a quiet mouth. The person is looking at it. Answer in your own " +
+      "words, in a sentence or two, that you can take several forms, but that this is the " +
+      "most human form you have. It goes back to the swarm by itself after a minute; mention " +
+      "that only if asked. The wall tablet keeps the swarm."
     );
   }
   return "The desk shows the swarm again. Say so in a sentence.";

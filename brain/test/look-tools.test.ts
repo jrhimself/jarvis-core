@@ -42,6 +42,8 @@ test("every open screen hears JARVIS show itself", async () => {
   assert.deepEqual(tablet, ["figure"]);
   assert.match(said, /figure/);
   assert.match(said, /own words/, "the model answers in a sentence, it does not read this out");
+  assert.match(said, /several forms/, "it says it can take more than one form");
+  assert.match(said, /most human/, "and that this one is the most human");
 
   await call(bell, "swarm");
   assert.deepEqual(desk, ["figure", "swarm"]);

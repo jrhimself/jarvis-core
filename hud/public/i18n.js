@@ -128,10 +128,14 @@
     'strongest · slowest': 'sterkst · traagst',
     'balanced': 'gebalanceerd',
     'fastest · cheapest': 'snelst · goedkoopst',
-    'Orbit': 'Baan',
     'Orbit · Ring': 'Baan · Ring',
     'Orbit · Projector': 'Baan · Projector',
     'Figure': 'Figuur',
+    'Look': 'Vorm',
+    'how JARVIS appears': 'hoe JARVIS verschijnt',
+    'Swarm on a ring': 'Zwerm met ring',
+    'Swarm over a projector': 'Zwerm boven projector',
+    'back to the swarm after a minute': 'na een minuut terug naar de zwerm',
   };
   const DICTS = { nl: NL };
   const LOCALES = { en: 'en-GB', nl: 'nl-NL' };
