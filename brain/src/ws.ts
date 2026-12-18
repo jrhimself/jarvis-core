@@ -162,6 +162,9 @@ export function attachWebsocket(server: HttpsServer, path = "/ws", calls?: CallW
           send({ kind: "display", turnId, id, payload, dismiss, cue });
           const panel = panelOfDisplay(payload);
           if (panel !== null) focus.focus(panel, cue);
+          // What the turn put up is what was asked for: a reading held back
+          // during it must not replace it the moment the answer ends.
+          if (panel !== null) heldDesk.delete(panel);
           deskClock().shown(panel, payload);
         },
         onVoice: (turnId, available, reason, lang, fx) =>

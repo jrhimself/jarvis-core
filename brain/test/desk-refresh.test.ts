@@ -4,7 +4,8 @@
  * The properties that matter are the ones the person in front of the screen
  * would notice: a window that is not on the desk never appears, an unchanged
  * window is not redrawn, nothing is read while no page is open, and a briefing
- * said again with this morning's windows is put right again soon after.
+ * said again with this morning's windows is put right again after a while,
+ * while a window somebody asked for is left as they asked for it.
  */
 
 import assert from "node:assert/strict";
@@ -12,7 +13,7 @@ import { test } from "node:test";
 
 import type { DisplayPayload, PackRefresh } from "@jarvis/shared";
 
-import { DeskClock, SETTLE_MS, type DeskReading } from "../dist/desk-refresh.js";
+import { DeskClock, HOLD_MS, type DeskReading } from "../dist/desk-refresh.js";
 
 const MINUTE = 60 * 1000;
 
@@ -140,7 +141,7 @@ test("null and a failed read both leave the window alone", async () => {
   assert.equal(seen.length, 1);
 });
 
-test("a window a turn put up out of date is read again soon, and put right", async () => {
+test("a window a turn put up out of date is put right after the hold, not after the hour", async () => {
   const { state, clock, seen } = rig();
   const { refresh, calls } = source("weather", 60, [agenda("now"), agenda("now")]);
   clock.use([refresh], ["weather"]);
@@ -151,11 +152,52 @@ test("a window a turn put up out of date is read again soon, and put right", asy
   // "Brief me again" puts this morning's window back.
   clock.shown("weather", agenda("this morning"));
 
-  state.now += SETTLE_MS;
+  state.now += HOLD_MS;
   await clock.tick();
-  assert.equal(calls.n, 2, "read again after the settle, not after the hour");
+  assert.equal(calls.n, 2, "read again after the hold, not after the hour");
   assert.equal(seen.length, 2, "and the current one goes back up, though it did not change");
   assert.deepEqual(seen[1]!.payload, agenda("now"));
+});
+
+test("a window somebody asked for is left alone for the hold", async () => {
+  const { state, clock, seen } = rig();
+  const { refresh, calls } = source("agenda", 5, [agenda("today"), agenda("today")]);
+  clock.use([refresh], ["agenda"]);
+
+  await clock.tick();
+  // "What is on this week?" puts the week up.
+  clock.shown("agenda", agenda("today", "tomorrow", "Friday"));
+
+  state.now += 5 * MINUTE;
+  await clock.tick();
+  assert.equal(calls.n, 1, "its own pace does not cut the hold short");
+
+  state.now += HOLD_MS - 5 * MINUTE;
+  await clock.tick();
+  assert.equal(calls.n, 2);
+  assert.deepEqual(seen.at(-1)!.payload, agenda("today"), "then the standing view comes back");
+});
+
+test("a reading that was out when a turn put the window up is dropped", async () => {
+  const { state, clock, seen } = rig();
+  let release: (value: DisplayPayload) => void = () => {};
+  clock.use(
+    [{
+      topic: "agenda",
+      every: 5,
+      read: () => new Promise<DisplayPayload>((resolve) => {
+        release = resolve;
+      }),
+    }],
+    ["agenda"],
+  );
+
+  const out = clock.tick();
+  clock.shown("agenda", agenda("the week"));
+  state.now += 1000;
+  release(agenda("today"));
+  await out;
+  assert.equal(seen.length, 0);
 });
 
 test("a window a turn put up that matches the reading changes nothing", async () => {
@@ -165,9 +207,9 @@ test("a window a turn put up that matches the reading changes nothing", async ()
 
   await clock.tick();
   clock.shown("agenda", agenda("Standup"));
-  state.now += SETTLE_MS;
+  state.now += HOLD_MS;
   await clock.tick();
-  assert.equal(calls.n, 1, "the same contents do not pull the next read forward");
+  assert.equal(calls.n, 1, "the same contents do not move the next read");
 });
 
 test("a page that opens later gets the last reading of every window", async () => {

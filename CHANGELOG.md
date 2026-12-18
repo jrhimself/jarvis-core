@@ -25,9 +25,11 @@ rather than narrated: [README](README.md) for what it is and how it learns,
   what `create` returns: per desk topic, a read straight from the source and how many minutes the
   window may lag behind it. One clock for the whole brain reads each window when it is due, only
   while a HUD is open, and the HUD replaces it where it stands -- nothing is said, nothing lights,
-  nothing opens, and no model is asked. Only topics on the desk are read, a reading that arrives
-  during an answer waits for the end of it, and a briefing said again with this morning's windows
-  is put right a couple of minutes after. See `docs/packs.md`, §4a.
+  nothing opens, and no model is asked. Only topics on the desk are read, and a reading that
+  arrives during an answer waits for the end of it. A window a turn puts up is left as it is for ten
+  minutes -- the week's agenda, asked for, does not turn back into today's at the next reading --
+  and then taken back, which also puts right a briefing said again with this morning's windows.
+  See `docs/packs.md`, §4a.
 - **A display can name the desk window it belongs to.** `topic` on a display message, set by the
   desk clock, so the HUD no longer guesses the window back from its title; a display that belongs
   to no turn never lights a panel.

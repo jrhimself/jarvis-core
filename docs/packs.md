@@ -136,7 +136,8 @@ One clock for the whole brain reads each window when it is due, only while a HUD
 sends the result to every page as a display that names its topic and belongs to no turn. The HUD
 replaces the window where it stands: nothing is said, nothing lights and nothing opens. A reading
 that arrives while a turn is being answered waits for the end of it, and one equal to what is on
-screen is not sent at all.
+screen is not sent at all. A window a turn puts up -- the week's agenda, asked for -- is left as it
+is for ten minutes before the clock takes it back.
 
 - **Only desk topics.** A refresh for a topic that is not on the merged desk is dropped with a
   warning: this must never put up a window nobody asked for.

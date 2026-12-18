@@ -26,14 +26,16 @@ import { liveSessionCount } from "./live.js";
 export const DESK_TICK_MS = 60 * 1000;
 
 /**
- * How soon a window is read again after a turn put up something else.
+ * How long a window a turn put up stays as it was put up.
  *
- * "Brief me again" puts the briefing's own windows back, and those can be two
- * hours old. Reading the source again shortly after puts the current contents
- * back once the answer is over, instead of waiting out the window's own pace --
- * an hour, for the weather.
+ * Something asked for is left alone for a while: the week's agenda, asked for
+ * in so many words, should not turn back into today's at the next reading.
+ * After that the clock takes the window back, and that works the other way
+ * too: "brief me again" puts the briefing's own windows back, which can be two
+ * hours old, and they are replaced this long after rather than at the
+ * window's own pace -- an hour, for the weather.
  */
-export const SETTLE_MS = 2 * 60 * 1000;
+export const HOLD_MS = 10 * 60 * 1000;
 
 /** A read that takes longer than this is given up on until its next turn. */
 export const READ_TIMEOUT_MS = 30 * 1000;
@@ -59,6 +61,8 @@ interface Entry {
   latest: DeskReading | null;
   /** A read is out; the next tick leaves this topic alone until it is back. */
   reading: boolean;
+  /** Until when a window a turn put up is left as it is, epoch milliseconds. */
+  hold: number;
 }
 
 /** Resolves with the promise, or rejects once `ms` have passed without it. */
@@ -106,7 +110,7 @@ export class DeskClock {
         console.warn(`desk: "${refresh.topic}" is already kept current by another pack`);
         continue;
       }
-      this.#entries.set(refresh.topic, { refresh, due: 0, shown: null, latest: null, reading: false });
+      this.#entries.set(refresh.topic, { refresh, due: 0, shown: null, latest: null, reading: false, hold: 0 });
     }
   }
 
@@ -126,11 +130,14 @@ export class DeskClock {
   async #read(entry: Entry, now: number): Promise<void> {
     entry.reading = true;
     // Set before the read rather than after it, so a turn that puts this
-    // window up while the read is out can still pull the next one forward.
+    // window up while the read is out can still move the next one.
     entry.due = now + entry.refresh.every * 60 * 1000;
     try {
       const payload: unknown = await within(entry.refresh.read(), READ_TIMEOUT_MS);
       if (!drawable(payload)) return;
+      // A turn put this window up while the read was out: what it asked for
+      // stands, and this reading is older than that anyway.
+      if (this.now() < entry.hold) return;
       const serial = JSON.stringify(payload);
       if (serial === entry.shown) return;
       entry.shown = serial;
@@ -155,8 +162,9 @@ export class DeskClock {
    *
    * Remembered as what is on screen, so the next reading is compared with it
    * rather than with the reading before. When it is not what the clock last
-   * read -- a briefing said again, with its windows from this morning -- the
-   * window is read again soon, so the current contents come back after it.
+   * read -- the week asked for, or a briefing said again with its windows from
+   * this morning -- it is left alone for `HOLD_MS`, and read again then: the
+   * standing contents come back if they differ, and nothing happens if not.
    */
   shown(topic: string | null, payload: DisplayPayload): void {
     if (topic === null) return;
@@ -165,7 +173,8 @@ export class DeskClock {
     const serial = JSON.stringify(payload);
     if (serial === entry.shown) return;
     entry.shown = serial;
-    entry.due = Math.min(entry.due, this.now() + SETTLE_MS);
+    entry.hold = this.now() + HOLD_MS;
+    entry.due = entry.hold;
   }
 
   /** The last reading of every window, for a page that has just opened. */
