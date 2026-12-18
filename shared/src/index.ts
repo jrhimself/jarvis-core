@@ -369,6 +369,14 @@ export type ServerMessage =
       dismiss: DisplayDismiss;
       /** When in the spoken answer to reveal it. Absent means straight away. */
       cue?: DisplayCue;
+      /**
+       * The desk window this is new contents for, when the brain knows.
+       *
+       * Set by the desk clock, which reads a window by its topic and has no
+       * reason to make the HUD guess it back from the title. A display with a
+       * topic and no turn id replaces that window in place and lights nothing.
+       */
+      topic?: string;
     }
   | {
       kind: "display_clear";

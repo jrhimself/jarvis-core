@@ -1842,7 +1842,9 @@ function handleTilesMessage(m) {
 }
 
 function handleDisplayMessage(m) {
-  if (!inBriefing) return;
+  /* Without a turn it is the desk clock replacing a window in place: the
+     briefing route is not walked for it, so it lights nothing. */
+  if (!inBriefing || !m.turnId) return;
   const topic = topicFromDisplayPayload(m.payload);
   const id = panelIdFromTopic(topic);
   if (!id) return;

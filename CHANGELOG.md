@@ -15,7 +15,7 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
-## [2.21.0] - 2026-12-18
+## [2.23.0] - 2026-12-18
 
 ### Changed
 
@@ -28,6 +28,34 @@ rather than narrated: [README](README.md) for what it is and how it learns,
   longer remembers the figure, so a page always opens on the swarm.
 - **Asked what it looks like, JARVIS says it can take several forms**, and that this one -- the
   figure, shown as it answers -- is the most human form it has.
+
+## [2.22.0] - 2026-12-18
+
+### Added
+
+- **The desk windows keep themselves current.** A window on the desk was drawn when a tool
+  answered, so the agenda the morning briefing put up was still the agenda in the afternoon, and
+  the only way to move it on was to ask for the briefing again. A pack can now offer `refresh` on
+  what `create` returns: per desk topic, a read straight from the source and how many minutes the
+  window may lag behind it. One clock for the whole brain reads each window when it is due, only
+  while a HUD is open, and the HUD replaces it where it stands -- nothing is said, nothing lights,
+  nothing opens, and no model is asked. Only topics on the desk are read, and a reading that
+  arrives during an answer waits for the end of it. A window a turn puts up is left as it is for ten
+  minutes -- the week's agenda, asked for, does not turn back into today's at the next reading --
+  and then taken back, which also puts right a briefing said again with this morning's windows.
+  See `docs/packs.md`, §4a.
+- **A display can name the desk window it belongs to.** `topic` on a display message, set by the
+  desk clock, so the HUD no longer guesses the window back from its title; a display that belongs
+  to no turn never lights a panel.
+
+## [2.20.2] - 2026-12-18
+
+### Fixed
+
+- **The agents panel's fold button stays inside the panel.** Its header is one line, and the key
+  hints beside the button only went away below a fixed width; in a longer language, or with larger
+  type, the hints pushed the button past the panel's edge. Each hint now gives way on its own,
+  from the end, whenever the room runs out, so the button always fits.
 
 ## [2.20.1] - 2026-12-18
 

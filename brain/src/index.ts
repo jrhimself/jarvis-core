@@ -30,6 +30,8 @@ import { Chat } from "./chat.js";
 import { Telegram } from "./telegram.js";
 import { handlePress, isQuiet } from "./proactive/suggest.js";
 import { packSummary, startLivePacks } from "./agent.js";
+import { mergeDeskSlots } from "./desk.js";
+import { DESK_TICK_MS, deskClock } from "./desk-refresh.js";
 import { stopLive, useLiveHub } from "./packs/live.js";
 import { holdUnpromptedWith, liveSessionCount, speakNow, speakUnprompted } from "./live.js";
 import { Meters, setMeters } from "./meters.js";
@@ -250,6 +252,21 @@ async function main(): Promise<void> {
   })
     .then(useLiveHub)
     .catch((error: unknown) => console.error("live packs failed to start:", error));
+
+  // The desk windows the packs can read without being asked, on their own
+  // pace, for as long as a page is open. Started from the same summary every
+  // page's desk is built from, so the clock keeps exactly the windows it shows.
+  void packSummary()
+    .then((packs) => {
+      const clock = deskClock();
+      clock.use(packs.refresh, mergeDeskSlots(packs.desk).map((slot) => slot.topic));
+      const topics = clock.topics();
+      if (topics.length > 0) console.log(`desk: keeping ${topics.join(", ")} current`);
+      void clock.tick();
+      const deskTimer = setInterval(() => void clock.tick(), DESK_TICK_MS);
+      deskTimer.unref();
+    })
+    .catch((error: unknown) => console.error("desk clock failed to start:", error));
 
   // The lines that fill a silence, spoken once by the configured voice and
   // kept, so a slow turn is acknowledged from disk rather than from a socket.

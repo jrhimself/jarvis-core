@@ -350,8 +350,9 @@
     const right = el('div', 'ag-ph-r', head);
     const keys = el('div', 'ag-keys', right);
     p.keys = [['1–9', 'select'], ['↵', 'open'], ['F2', 'rename'], ['G', 'next waiting']].map(([key, what]) => {
-      setText(el('kbd', '', keys), key);
-      return { label: el('span', '', keys), what };
+      const pair = el('span', 'ag-key', keys);
+      setText(el('kbd', '', pair), key);
+      return { label: el('span', '', pair), what };
     });
     p.fold = el('button', 'ag-fold', right);
     p.fold.type = 'button';
