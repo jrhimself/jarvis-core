@@ -84,7 +84,7 @@ test("less than a sentence's worth is out, whatever the pace", () => {
 });
 
 test("a silent service is unknown and keeps the last balance it gave", () => {
-  const last = { left: 20_160, at: "2026-12-29T06:55:00.000Z" };
+  const last = { left: 20_160, limit: 30_000, at: "2026-12-29T06:55:00.000Z" };
   const c = creditsFrom(null, "credits", new Date("2026-12-29T07:14:00Z"), last);
   assert.equal(c.level, "unknown");
   assert.equal(c.left, null);
@@ -153,11 +153,11 @@ test("screens hear a new balance, and not the same one again", () => {
 test("asked out loud, the answer carries the figures the header shows", () => {
   const said = voiceCreditsAnswer(credits(16_800, "2026-12-27T10:00:00Z"));
   const text = said.content[0]?.text ?? "";
-  assert.match(text, /13\.200 of 30\.000 credits left \(44%\)/);
+  assert.match(text, /used 16\.800 of its 30\.000 credits \(56%\); 13\.200 are left/);
   assert.match(text, /runs out around 3 januari, 15 days before the reset on 18 januari/);
   assert.deepEqual(
     said.structuredContent?.facts.map((f) => f.label),
-    ["Voice", "Credits", "Resets"],
+    ["Voice used", "Credits used", "Resets"],
   );
   assert.match(voiceCreditsAnswer(null).content[0]?.text ?? "", /Nothing meters this voice/);
 });

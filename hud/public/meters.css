@@ -42,9 +42,7 @@ html.tablet .pill-meter { display: none; }
 .md-bar { position: relative; height: 28px; }
 .md-ticks { position: absolute; left: 0; right: 0; bottom: 0; height: 11px; display: grid; grid-template-columns: repeat(var(--n, 31), 1fr); gap: 2px; }
 .md-ticks i { border-radius: 1px; background: hsla(var(--hue), 80%, 65%, 0.13); }
-.md-ticks i.past { background: hsla(var(--hue), 50%, 70%, 0.3); height: 5px; align-self: end; }
 .md-ticks i.on { background: var(--lvl); box-shadow: 0 0 6px var(--lvl-glow); }
-.md-ticks i.on.head { background: #fff; box-shadow: 0 0 10px var(--lvl), 0 0 2px #fff; }
 .md-ticks i.dry { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--lvl) 35%, transparent) 0 2px, transparent 2px 4px); }
 .md-mark { position: absolute; bottom: -3px; width: 0; height: 16px; border-left: 1px solid var(--cyan-bright); box-shadow: 0 0 8px var(--cyan); }
 .md-mark span { position: absolute; bottom: 100%; left: 0; translate: -50% -1px; white-space: nowrap; color: var(--cyan-bright); font: 600 calc(var(--t-label) * 0.9)/1 var(--font); letter-spacing: 0.14em; text-transform: uppercase; }

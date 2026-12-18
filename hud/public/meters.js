@@ -1,4 +1,4 @@
-/* The two meters in the header: what is left of the voice, and what Claude cost.
+/* The two meters in the header: what the voice has used, and what Claude cost.
 
    Both figures are worked out by the brain (voice_credits, claude_cost) and
    only drawn here, so the screen and what JARVIS says cannot disagree. Each
@@ -6,8 +6,9 @@
    click pins it, Esc or a click elsewhere closes it. The detail is the desk's
    own menu glass (.jm), the same piece the model picker opens.
 
-   Decided in docs/mockups/2026-12-18-usage-meters: the voice shows percent
-   left and turns amber when this period's pace runs out before the reset; the
+   Decided in docs/mockups/2026-12-18-usage-meters: both meters show what is
+   used, not what is left -- the voice in percent of this period's allowance,
+   amber when this period's pace runs out before the reset; the
    Claude pill shows the real bill of the organisation's API keys this month,
    and the detail lists every key with the subscription apart, outside the
    total -- the subscription is what JARVIS' own calls would have cost at API
@@ -17,7 +18,8 @@
 
   const TEXT = {
     en: {
-      voice: 'Voice', claude: 'Claude', left: 'credits left', leftWord: 'left', unknown: 'balance unknown', today: 'today',
+      voice: 'Voice', claude: 'Claude', left: 'credits left', leftWord: 'left', unknown: 'usage unknown', today: 'today',
+      usedFig: 'credits used', usedPill: (pct) => pct + '% used',
       used: 'used', of: 'of', since: 'since', pace: 'pace', perDay: 'a day', thisPeriod: 'this period',
       reaches: 'reaches', afterReset: 'after the reset', daysWithout: 'days without a voice', outSince: 'used up',
       resets: 'resets', inDays: 'in', days: 'days', lastKnown: 'last known', at: 'at',
@@ -38,7 +40,8 @@
       notYet: 'not in yet',
     },
     nl: {
-      voice: 'Stem', claude: 'Claude', left: 'credits over', leftWord: 'over', unknown: 'saldo onbekend', today: 'vandaag',
+      voice: 'Stem', claude: 'Claude', left: 'credits over', leftWord: 'over', unknown: 'verbruik onbekend', today: 'vandaag',
+      usedFig: 'credits gebruikt', usedPill: (pct) => pct + '% gebruikt',
       used: 'gebruikt', of: 'van', since: 'sinds', pace: 'tempo', perDay: 'per dag', thisPeriod: 'deze periode',
       reaches: 'reikt tot', afterReset: 'na de reset', daysWithout: 'dagen zonder stem', outSince: 'op',
       resets: 'vernieuwt', inDays: 'over', days: 'dagen', lastKnown: 'laatst bekend', at: 'om',
@@ -85,8 +88,10 @@
 
   /* ---------------- the voice ---------------- */
 
-  function voicePercent(c) {
-    return c.left !== null && c.limit ? Math.round((c.left / c.limit) * 100) : null;
+  /* What is used is the allowance less what is left; the service reports both. */
+  function usedOf(left, limit) { return Math.max(0, limit - left); }
+  function usedPercent(c) {
+    return c.left !== null && c.limit ? Math.min(100, Math.round((usedOf(c.left, c.limit) / c.limit) * 100)) : null;
   }
 
   function voicePill() {
@@ -95,13 +100,15 @@
     if (!voice || tablet()) { pill.hidden = true; return; }
     pill.hidden = false;
     pill.dataset.lvl = voice.level;
-    const pct = voicePercent(voice);
+    const pct = usedPercent(voice);
     const value = document.getElementById('voice-val');
     if (voice.level === 'unknown') value.textContent = '—';
     else if (voice.level === 'out') value.textContent = lang() === 'nl' ? 'op' : 'out';
     else if (pct !== null) value.textContent = pct + '%';
     else value.textContent = voice.unit === 'dollars' ? usd(voice.left) : whole(voice.left);
-    const lit = pct === null ? (voice.level === 'ok' ? 8 : 0) : Math.round((pct / 100) * 8);
+    pill.setAttribute('aria-label', t().voice + ': ' + (voice.level === 'unknown' ? t().unknown : pct !== null ? t().usedPill(pct) : value.textContent));
+    /* The ticks fill as the allowance is used, like the plan's windows. */
+    const lit = voice.level === 'out' ? 8 : pct === null ? 0 : Math.round((pct / 100) * 8);
     document.getElementById('voice-ticks').innerHTML = Array.from({ length: 8 }, (_, i) => '<i' + (i < lit ? ' class="on"' : '') + '></i>').join('');
   }
 
@@ -111,9 +118,13 @@
     let html = '<div class="jm-h"><b>' + esc(s.voice) + '</b><span>' + (c.unit === 'dollars' ? 'Fish Audio' : 'ElevenLabs') + '</span></div><div class="md">';
     if (c.left === null) {
       html += '<div class="md-fig"><b>—</b><em>' + esc(s.unknown) + '</em></div>';
-      if (c.lastKnown) {
-        html += '<div class="md-rows"><div><span>' + esc(s.lastKnown) + '</span><b>' + esc(c.unit === 'dollars' ? usd(c.lastKnown.left) : whole(c.lastKnown.left)) +
-          '<small>' + esc(s.at + ' ' + clock(c.lastKnown.at)) + '</small></b></div></div>';
+      const last = c.lastKnown;
+      if (last) {
+        const figure = c.unit === 'dollars' ? usd(last.left) + ' ' + s.leftWord
+          : last.limit ? whole(usedOf(last.left, last.limit)) + ' ' + s.of + ' ' + whole(last.limit) + ' ' + s.used
+          : whole(last.left) + ' ' + s.leftWord;
+        html += '<div class="md-rows"><div><span>' + esc(s.lastKnown) + '</span><b>' + esc(figure) +
+          '<small>' + esc(s.at + ' ' + clock(last.at)) + '</small></b></div></div>';
       }
       return html + '<div class="md-note">' + esc(s.noteUnknown) + '</div></div>';
     }
@@ -122,20 +133,21 @@
       const note = c.level === 'out' ? s.noteOut(null) : s.noteDollars;
       return html + '<div class="md-note">' + esc(note) + '</div><div class="md-foot">' + esc(s.updated + ' ' + clock(c.at)) + '</div></div>';
     }
-    const pct = voicePercent(c);
-    html += '<div class="md-fig"><b>' + esc(whole(c.left)) + '</b><em>' + esc(s.left) + '</em>' +
-      (pct === null ? '' : '<span class="pct">' + pct + '<small>%</small></span>') + '</div>';
+    const pct = usedPercent(c);
+    html += c.limit
+      ? '<div class="md-fig"><b>' + esc(whole(usedOf(c.left, c.limit))) + '</b><em>' + esc(s.usedFig + (c.periodStart ? ' ' + s.since + ' ' + day(c.periodStart) : '')) + '</em>' +
+        '<span class="pct">' + pct + '<small>%</small></span></div>'
+      : '<div class="md-fig"><b>' + esc(whole(c.left)) + '</b><em>' + esc(s.left) + '</em></div>';
     if (c.periodStart && c.resetsAt) {
       const n = daysFrom(c.periodStart, c.resetsAt);
       const elapsed = Math.min(n, Math.max(0, Math.floor((Date.parse(c.at) - Date.parse(c.periodStart)) / DAY)));
       const lasts = c.level === 'out' ? 0 : c.runsOutAt ? Math.max(0, Math.ceil((Date.parse(c.runsOutAt) - Date.parse(c.at)) / DAY)) : n;
+      /* Lit is what is used, as on the pill: the days gone. Unlit is what the
+         rest reaches at this pace; hatched, the days it does not. */
       let ticks = '';
       for (let i = 0; i < n; i++) {
-        let cls = '';
-        if (i < elapsed) cls = 'past';
-        else if (i < elapsed + lasts) cls = 'on' + (i === elapsed + lasts - 1 && elapsed + lasts < n ? ' head' : '');
-        else cls = 'dry';
-        ticks += '<i class="' + cls + '"></i>';
+        const cls = i < elapsed ? 'on' : i < elapsed + lasts ? '' : 'dry';
+        ticks += cls ? '<i class="' + cls + '"></i>' : '<i></i>';
       }
       html += '<div class="md-bar"><div class="md-ticks" style="--n:' + n + '">' + ticks + '</div>' +
         '<div class="md-mark" style="left:' + ((elapsed / n) * 100).toFixed(2) + '%"><span>' + esc(s.today) + '</span></div></div>' +
@@ -143,8 +155,7 @@
     }
     let rows = '';
     if (c.limit !== null) {
-      rows += '<div><span>' + esc(s.used) + '</span><b>' + esc(whole(c.limit - c.left) + ' ' + s.of + ' ' + whole(c.limit)) +
-        (c.periodStart ? '<small>' + esc(s.since + ' ' + day(c.periodStart)) + '</small>' : '') + '</b></div>';
+      rows += '<div><span>' + esc(s.leftWord) + '</span><b>' + esc(whole(c.left) + ' ' + s.of + ' ' + whole(c.limit)) + '</b></div>';
     }
     if (c.perDay !== null) {
       rows += '<div><span>' + esc(s.pace) + '</span><b>≈ ' + esc(whole(c.perDay) + ' ' + s.perDay) + '<small>' + esc(s.thisPeriod) + '</small></b></div>';
