@@ -445,6 +445,15 @@ export interface Config {
    * billing.
    */
   anthropicAdminKey: string;
+  /**
+   * A GitHub token that can read the account's billing, for the Actions meter.
+   * Fine-grained with only "Plan: read", and kept apart from the
+   * self-development token on purpose: that one can write to the repository.
+   * Empty leaves the meter out.
+   */
+  githubBillingToken: string;
+  /** The month's free Actions time in dollars: 12 on GitHub Free, 18 on Pro. No endpoint says it. */
+  githubActionsIncludedUsd: number;
   /** Root of the git checkout the service runs from; where self-development happens. */
   devRepo: string;
   /** Directory the throwaway worktrees are made in. Must be writable by the unit. */
@@ -732,6 +741,8 @@ export function loadConfig(): Config {
     proactive: envEnum("JARVIS_PROACTIVE", PROACTIVE_MODES, "off"),
     dataDir: resolve(envString("JARVIS_DATA_DIR", "../data")),
     anthropicAdminKey: envString("JARVIS_ANTHROPIC_ADMIN_KEY", ""),
+    githubBillingToken: envString("JARVIS_GITHUB_BILLING_TOKEN", ""),
+    githubActionsIncludedUsd: envMoney("JARVIS_GITHUB_ACTIONS_INCLUDED_USD", 12),
     devRepo: resolve(envString("JARVIS_DEV_REPO", "..")),
     devWorktrees: resolve(envString("JARVIS_DEV_WORKTREES", "../../jarvis-dev")),
     devGitHubRepo: envString("JARVIS_GITHUB_REPO", ""),

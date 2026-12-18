@@ -36,6 +36,7 @@ import { stopLive, useLiveHub } from "./packs/live.js";
 import { holdUnpromptedWith, liveSessionCount, speakNow, speakUnprompted } from "./live.js";
 import { Meters, setMeters } from "./meters.js";
 import { configureVoiceCreditsStore } from "./voice/balance.js";
+import { configureActionsStore } from "./github-actions.js";
 import { CallHold, serveCallState } from "./call.js";
 import { catchUp } from "./catch-up.js";
 import { loadPersona } from "./persona.js";
@@ -104,8 +105,9 @@ async function main(): Promise<void> {
   // before any turn has refreshed them this process.
   configurePlanStore(config.dataDir);
   loadPlanUsage();
-  // Which of the voice's warnings were said this period, so a restart does not say them again.
+  // Which of the meters' warnings were said this period, so a restart does not say them again.
   configureVoiceCreditsStore(config.dataDir);
+  configureActionsStore(config.dataDir);
 
   let cert: Buffer;
   let key: Buffer;
@@ -407,9 +409,9 @@ async function main(): Promise<void> {
   }, BOARD_INTERVAL_MS);
   boardTimer.unref();
 
-  // The header's two meters: the voice's balance and what Claude cost. Read
-  // while a screen is open; the voice's warning goes through the call hold
-  // like every other line nobody asked for.
+  // The header's meters: the voice's balance, what Claude cost and GitHub
+  // Actions. Read while a screen is open; their warnings go through the call
+  // hold like every other line nobody asked for.
   const meters = new Meters({
     config,
     store,

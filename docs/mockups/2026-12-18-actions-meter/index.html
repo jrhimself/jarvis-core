@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub Actions meter · mockup</title>
+<link rel="stylesheet" href="hud.css">
+<link rel="stylesheet" href="meters.css">
+<style>
+  /* The page around the desk; the desk is hud.css, the meters are the live meters.css. */
+  :root { --page: #070c14; --card: #0d1520; --line: #1e2a3a; --p-ink: #e6eef7; --p-ink-2: #a9b8c9; --p-ink-3: #6f8196; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--p-ink); font: 15px/1.6 "Segoe UI Variable Text", "Segoe UI", Inter, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1340px; margin: 0 auto; padding: 40px 30px 96px; }
+  .prose { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 30px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .prose h2 { font-size: 19px; font-weight: 600; margin: 52px 0 14px; padding-top: 22px; border-top: 1px solid var(--line); }
+  p, li { color: var(--p-ink-2); max-width: 80ch; }
+  .sub { color: var(--p-ink-3); font: 13px "Cascadia Code", Consolas, monospace; margin-bottom: 22px; }
+  code { font: 13px "Cascadia Code", Consolas, monospace; color: #cfe6ff; background: #101b29; padding: 1px 5px; border-radius: 4px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: center; margin: 14px 0 6px; }
+  .bar .grp { display: flex; align-items: center; gap: 6px; color: var(--p-ink-3); font: 12px "Cascadia Code", Consolas, monospace; }
+  .bar .grp > span { margin-right: 2px; }
+  .bar button { padding: 5px 11px; border-radius: 5px; border: 1px solid var(--line); background: var(--card); color: var(--p-ink-2); cursor: pointer; font: 13px "Segoe UI", sans-serif; }
+  .bar button[aria-pressed="true"] { border-color: hsl(200, 100%, 68%); color: #fff; background: #10243a; }
+  .bar.scen button[aria-pressed="true"] { border-color: hsl(38, 100%, 62%); background: #2a2010; }
+  .bar .ask-btn { border-color: hsl(150, 60%, 40%); color: hsl(150, 78%, 72%); }
+  .bar-h { text-align: center; color: var(--p-ink-3); font: 600 11px "Segoe UI", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; margin-top: 18px; }
+  .try { text-align: center; color: var(--p-ink-3); font-size: 13px; margin: 10px 0 14px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 14px 10px 0; border-top: 1px solid var(--line); color: var(--p-ink-2); }
+  th { font: 600 11px "Segoe UI", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--p-ink-3); border-top: 0; }
+  td b { color: var(--p-ink); font-weight: 600; }
+  .q { border: 1px solid var(--line); border-radius: 8px; background: var(--card); padding: 18px 20px; margin: 12px 0; }
+  .q h3 { margin: 0 0 6px; font-size: 16px; }
+  .q ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  .q li { padding-left: 26px; position: relative; }
+  .q li::before { content: attr(data-k); position: absolute; left: 0; font: 600 13px "Cascadia Code", monospace; color: var(--p-ink-3); }
+  .q .rec { color: hsl(150, 78%, 62%); font-size: 13px; margin-left: 6px; }
+  ul.plain li { margin: 6px 0; }
+  .callout { border-left: 3px solid hsl(38, 100%, 62%); background: #1b160c; padding: 12px 16px; border-radius: 0 6px 6px 0; color: var(--p-ink-2); }
+  .callout b { color: var(--p-ink); }
+
+  /* The desk, cut down to its header: this change lives there and nowhere else. */
+  .desk.short { height: 640px; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .pwrap { position: relative; display: inline-flex; }
+  .pwrap .jm.meter-detail { top: calc(100% + 10px); right: -8px; left: auto; }
+  .dim { opacity: 0.35; }
+  .stage-foot { align-self: end; }
+  body[data-place="b"] #wrap-gh { display: none; }
+</style>
+</head>
+<body data-place="a" data-fig="pct" data-over="extra" data-amber="pace" data-speak="once" data-lines="repo" data-scen="fast">
+<main>
+  <div class="prose">
+    <h1>GitHub Actions on the HUD</h1>
+    <div class="sub">2026-12-18 · the HUD and the brain · made-up figures, made-up repository names</div>
+    <p>A third meter beside <b>Stem</b> and <b>Claude</b>: how much of this month's free Actions time is used, whether
+      it lasts until the reset, and, on hover, what the runs cost. Built the way the other two are: the brain works the
+      figures out, the screen only draws them, and the pill shows what is <em>used</em>, never what is left.</p>
+    <p class="callout"><b>GitHub now counts the free part in dollars, not minutes.</b> GitHub Free includes $12 of
+      runner time a month, which is about 2,000 minutes on the standard Linux runner ($0.006 a minute). A Windows minute
+      costs $0.010 and a macOS minute $0.062, so they eat the same $12 faster. Runs in public repositories are free and
+      do not count. The meter therefore measures dollars and shows minutes beside them.</p>
+  </div>
+
+  <div class="bar-h">Questions</div>
+  <div class="bar">
+    <div class="grp"><span>Q1 place</span><button data-set="place" data-v="a">A · own pill</button><button data-set="place" data-v="b">B · in Claude's detail</button></div>
+    <div class="grp"><span>Q2 pill shows</span><button data-set="fig" data-v="pct">A · percent</button><button data-set="fig" data-v="min">B · minutes</button><button data-set="fig" data-v="usd">C · dollars</button></div>
+    <div class="grp"><span>Q3 when free is gone</span><button data-set="over" data-v="op">A · "op"</button><button data-set="over" data-v="extra">B · the extra cost</button></div>
+  </div>
+  <div class="bar">
+    <div class="grp"><span>Q4 amber when</span><button data-set="amber" data-v="pace">A · pace misses reset</button><button data-set="amber" data-v="eighty">B · from 80 %</button></div>
+    <div class="grp"><span>Q5 speaks</span><button data-set="speak" data-v="once">A · once + on request</button><button data-set="speak" data-v="ask">B · only on request</button></div>
+    <div class="grp"><span>Q6 hover lines</span><button data-set="lines" data-v="repo">A · per repository</button><button data-set="lines" data-v="runner">B · per runner</button></div>
+  </div>
+  <div class="bar-h">Try</div>
+  <div class="bar scen">
+    <div class="grp"><span>month</span><button data-set="scen" data-v="calm">calm</button><button data-set="scen" data-v="fast">running fast</button><button data-set="scen" data-v="billed">free gone, billed</button><button data-set="scen" data-v="stopped">free gone, no budget</button><button data-set="scen" data-v="unknown">no answer</button></div>
+    <div class="grp"><button class="ask-btn" id="ask">Ask: "hoeveel GitHub-minuten heb ik nog?"</button></div>
+  </div>
+  <p class="try">Hover a pill for its detail, click to pin it, Esc closes it. The "try" buttons change the month, not the design.</p>
+
+  <div class="desk short">
+    <header class="header">
+      <div class="brand">J.A.R.V.I.S</div>
+      <div class="pills">
+        <span class="pill dim"><span class="dot"></span>Brein online</span>
+        <span class="pill dim"><span class="lbl">Model</span><span class="val">Sonnet 5.5</span><span class="chev"></span></span>
+        <span class="pwrap">
+          <button type="button" class="pill pill-meter dim" data-lvl="ok"><span class="pill-meter-label">Stem</span><span class="meter-ticks"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></span><span class="pill-meter-val">41%</span></button>
+        </span>
+        <span class="pwrap" id="wrap-claude">
+          <button type="button" class="pill pill-meter" id="pill-claude" data-lvl="ok" aria-expanded="false"><span class="pill-meter-label">Claude</span><span class="dot"></span><span class="pill-meter-val">$38,20</span><span class="pill-meter-label">dec</span></button>
+        </span>
+        <span class="pwrap" id="wrap-gh">
+          <button type="button" class="pill pill-meter" id="pill-gh" aria-expanded="false"><span class="pill-meter-label">GitHub</span><span class="meter-ticks" id="gh-ticks"></span><span class="pill-meter-val" id="gh-val"></span></button>
+        </span>
+      </div>
+      <div class="clock"><div class="t">08:14</div><div class="d">vr 18 dec</div></div>
+    </header>
+    <div></div>
+    <div class="stage-foot">
+      <p class="caption you" id="cap-you"><span class="who">Jij</span><span class="txt" id="cap-you-txt"></span></p>
+      <p class="caption" id="cap"><span class="who">Jarvis</span><span class="txt" id="cap-txt"></span></p>
+    </div>
+  </div>
+
+  <div class="prose">
+    <h2>How it would work</h2>
+    <ul class="plain">
+      <li><b>One source, GitHub's own bill.</b> The billing usage report of the personal account
+        (<code>GET /users/{user}/settings/billing/usage</code>) gives a line per day, product, runner type and
+        repository, each with what it would cost (<code>grossAmount</code>), what the free part covered
+        (<code>discountAmount</code>) and what is billed (<code>netAmount</code>). The prices come from GitHub, so
+        nothing about them is written down here.</li>
+      <li><b>The allowance is the one figure from configuration.</b> No endpoint says how much is free, so the brain
+        reads it from the env: $12 for Free unless set otherwise ($18 for Pro).</li>
+      <li><b>A token of its own.</b> Reading the bill needs a fine-grained token with only <em>Plan: read</em> on the
+        account. The self-development token stays as it is: it can write to the repository and should not also see
+        billing.</li>
+      <li><b>Same clocks as the others, slower.</b> GitHub's figures lag hours, so once an hour while a screen is open,
+        and once when a screen opens and nothing is known yet.</li>
+      <li><b>Same levels.</b> Cyan while it lasts, amber by Q4, red once the free part is gone, grey when GitHub does not
+        answer. The brain decides the level and the warning, the screen only draws it, and the spoken answer reads the
+        same figures, so the two cannot disagree.</li>
+    </ul>
+
+    <h2>To check while building</h2>
+    <ul class="plain">
+      <li>Whether the user report carries Actions lines at all: GitHub's page for it only mentions Copilot by name.
+        Needs one real call with a token that has the scope.</li>
+      <li>How runs in public repositories show up: probably fully discounted. They must not count against the $12.</li>
+      <li>When the month resets: the docs say "the start of each billing cycle", not the 1st.</li>
+      <li>Whether the account is Free or Pro (sets the allowance), and whether a budget lets runs go on past the free part.</li>
+      <li>Storage for artifacts and packages is metered apart (500 MB free) and left out of this meter.</li>
+    </ul>
+
+    <h2>Questions</h2>
+    <div class="q">
+      <h3>Q1 · Where does it live?</h3>
+      <ul>
+        <li data-k="A">A third pill in the header, beside Claude. <span class="rec">recommended</span></li>
+        <li data-k="B">A section at the bottom of Claude's detail; no new pill.</li>
+      </ul>
+      <p>Why A: what you want to see is the moment it runs out, and a section in another pill's detail is not seen
+        until you hover there. The header has room for one more short pill.</p>
+    </div>
+    <div class="q">
+      <h3>Q2 · What does the pill show?</h3>
+      <ul>
+        <li data-k="A">Percent of the free part used, with the eight ticks: <code>62%</code>. <span class="rec">recommended</span></li>
+        <li data-k="B">Minutes used: <code>1.133 min</code>.</li>
+        <li data-k="C">Dollars used: <code>$7,44</code>.</li>
+      </ul>
+      <p>Why A: it reads like Stem, and it is right whatever the mix of Linux, Windows and macOS. Minutes are not:
+        a macOS minute uses ten Linux minutes of the allowance.</p>
+    </div>
+    <div class="q">
+      <h3>Q3 · Once the free part is gone, what does the pill say?</h3>
+      <ul>
+        <li data-k="A"><code>op</code> in red, as Stem does.</li>
+        <li data-k="B">What it costs beyond the free part, <code>+$3,46</code> in red; <code>op</code> while nothing is billed. <span class="rec">recommended</span></li>
+      </ul>
+      <p>Why B: past the free part the question changes from "how much is left" to "what is this costing me", and
+        that is the figure to see without hovering.</p>
+    </div>
+    <div class="q">
+      <h3>Q4 · When does it turn amber?</h3>
+      <ul>
+        <li data-k="A">When this month's pace runs out before the reset, as Stem does. <span class="rec">recommended</span></li>
+        <li data-k="B">From 80 % used.</li>
+      </ul>
+    </div>
+    <div class="q">
+      <h3>Q5 · Does Jarvis say it?</h3>
+      <ul>
+        <li data-k="A">Once a month when amber, once when it is gone, and when asked; never during a call. <span class="rec">recommended</span></li>
+        <li data-k="B">Only when asked.</li>
+      </ul>
+    </div>
+    <div class="q">
+      <h3>Q6 · On hover, the cost split by what?</h3>
+      <ul>
+        <li data-k="A">Per repository: which project eats the minutes. <span class="rec">recommended</span></li>
+        <li data-k="B">Per runner type: Linux, Windows, macOS.</li>
+      </ul>
+      <p>Why A: that is the line you would act on. The runner type explains a surprise, and the detail names it when a
+        repository runs mostly on Windows or macOS.</p>
+    </div>
+
+    <h2>Choices</h2>
+    <table>
+      <tr><th>Question</th><th>Choice</th><th>Date</th></tr>
+      <tr><td>Q1 place</td><td><b>A</b> · a pill of its own in the header, beside Claude</td><td>2026-12-18</td></tr>
+      <tr><td>Q2 pill shows</td><td><b>A</b> · percent of the free part used, with the eight ticks</td><td>2026-12-18</td></tr>
+      <tr><td>Q3 when free is gone</td><td><b>B</b> · what it costs beyond the free part, <code>+$3,46</code> in red; <code>op</code> while nothing is billed</td><td>2026-12-18</td></tr>
+      <tr><td>Q4 amber when</td><td><b>A</b> · when this month's pace runs out before the reset</td><td>2026-12-18</td></tr>
+      <tr><td>Q5 speaks</td><td><b>A</b> · once a month when amber, once when it is gone, and when asked; never during a call</td><td>2026-12-18</td></tr>
+      <tr><td>Q6 hover lines</td><td><b>A</b> · per repository</td><td>2026-12-18</td></tr>
+    </table>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  const DAY = 86400000;
+  const nl = (n) => Math.round(n).toLocaleString('nl-NL');
+  const usd = (n) => '$' + n.toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const short = (d) => d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }).replace('.', '');
+  const long = (d) => d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' });
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const body = document.body;
+  const $ = (id) => document.getElementById(id);
+
+  // One made-up month: GitHub Free, $12 of runner time, 1 Dec to 1 Jan, today the 18th at 08:14.
+  const START = new Date(2026, 11, 1), RESET = new Date(2027, 0, 1), TODAY = new Date(2026, 11, 18, 8, 14);
+  const N = 31, INCLUDED = 12;
+  const ELAPSED = (TODAY - START) / DAY;          // 17.3 days gone
+  const GONE = Math.floor(ELAPSED);               // whole days, as the live Stem detail counts them
+  const TO_RESET = Math.ceil((RESET - TODAY) / DAY);
+
+  const SCEN = {
+    calm:    { gross: 4.14 },
+    fast:    { gross: 9.30 },
+    billed:  { gross: 15.46, outOn: new Date(2026, 11, 14) },
+    stopped: { gross: 12.00, outOn: new Date(2026, 11, 15), stopped: true },
+    unknown: { gross: null, last: 62, lastAt: '07:55' },
+  };
+  // Where the private runs went. Public repositories run free and stand apart.
+  const REPOS = [['app-1', 0.52, 'linux'], ['app-2', 0.31, 'windows'], ['site', 0.17, 'linux']];
+  const RUNNERS = [['Linux', 0.74, 0.006], ['Windows', 0.18, 0.010], ['macOS', 0.06, 0.062], ['Linux slim', 0.02, 0.002]];
+  const PUBLIC_MIN = 3410;
+  const perDollar = RUNNERS.reduce((sum, [, share, price]) => sum + share / price, 0);
+
+  function figures() {
+    const s = SCEN[body.dataset.scen];
+    if (s.gross === null) return { s, known: false, lvl: 'unknown' };
+    const covered = Math.min(INCLUDED, s.gross), billed = Math.max(0, s.gross - INCLUDED);
+    const pct = Math.round((covered / INCLUDED) * 100);
+    const pace = s.gross / ELAPSED;
+    const out = covered >= INCLUDED;
+    const lastsDays = out ? 0 : (INCLUDED - s.gross) / pace;
+    const runsOut = out ? s.outOn : new Date(TODAY.getTime() + lastsDays * DAY);
+    const misses = !out && runsOut < RESET;
+    let lvl = 'ok';
+    if (out) lvl = 'out';
+    else if (body.dataset.amber === 'pace' ? misses : pct >= 80) lvl = 'low';
+    return { s, known: true, gross: s.gross, covered, billed, pct, pace, out, lastsDays, runsOut, misses, lvl,
+      minutes: s.gross * perDollar, dry: misses ? Math.round((RESET - runsOut) / DAY) : 0 };
+  }
+
+  function pillValue(f) {
+    if (!f.known) return '—';
+    if (f.out) return body.dataset.over === 'extra' && f.billed > 0 ? '+' + usd(f.billed) : 'op';
+    if (body.dataset.fig === 'min') return nl(f.minutes) + ' min';
+    if (body.dataset.fig === 'usd') return usd(f.gross);
+    return f.pct + '%';
+  }
+
+  function ticks(f) {
+    const lit = f.out ? 8 : f.known ? Math.round((f.pct / 100) * 8) : 0;
+    return Array.from({ length: 8 }, (_, i) => '<i' + (i < lit ? ' class="on"' : '') + '></i>').join('');
+  }
+
+  function split(label, frac, amount, cls) {
+    return '<div class="md-split' + (cls ? ' ' + cls : '') + '"><span>' + esc(label) + '</span><span class="t"><i style="width:' +
+      Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%"></i></span><b>' + esc(amount) + '</b></div>';
+  }
+
+  function lines(f) {
+    if (body.dataset.lines === 'runner') {
+      const top = Math.max(...RUNNERS.map((r) => r[1]));
+      return '<div class="md-sec">Per runner</div><div class="md-rows">' +
+        RUNNERS.map(([name, share]) => split(name, share / top, usd(f.gross * share))).join('') +
+        split('openbaar', 1, usd(0), 'sub') + '</div>' +
+        '<div class="md-subnote">Openbare repo’s: ' + nl(PUBLIC_MIN) + ' min, gratis, tellen niet mee voor de $12. Een Windows-minuut kost bijna twee Linux-minuten, een macOS-minuut tien.</div>';
+    }
+    const top = Math.max(...REPOS.map((r) => r[1]));
+    return '<div class="md-sec">Per repo</div><div class="md-rows">' +
+      REPOS.map(([name, share]) => split(name, share / top, usd(f.gross * share))).join('') +
+      split('openbaar', 1, usd(0), 'sub') + '</div>' +
+      '<div class="md-subnote">Openbare repo’s: ' + nl(PUBLIC_MIN) + ' min, gratis, tellen niet mee voor de $12. app-2 draait op Windows: een minuut daar kost bijna twee Linux-minuten.</div>';
+  }
+
+  function note(f) {
+    if (!f.known) return 'GitHub geeft nu geen antwoord. Jarvis vraagt het over een uur opnieuw.';
+    if (f.out && f.s.stopped) return 'Gratis tijd op sinds ' + long(f.s.outOn) + '. Zonder budget draait GitHub geen jobs meer in privé-repo’s tot de reset op ' + long(RESET) + '.';
+    if (f.out) return 'Gratis tijd op sinds ' + long(f.s.outOn) + '. Wat nu draait wordt gefactureerd: ' + usd(f.billed) + ' tot nu, tot de reset op ' + long(RESET) + '.';
+    if (f.lvl === 'low' && f.misses) return 'In dit tempo is de gratis tijd rond ' + long(f.runsOut) + ' op, ' + f.dry + ' dagen voor de reset.';
+    if (f.lvl === 'low') return 'Meer dan 80 % gebruikt. In dit tempo haalt hij de reset nog wel.';
+    return '';
+  }
+
+  // The rows under the figure, by name, so Q1 B can take two of them.
+  function row(f, name) {
+    if (name === 'free') return '<div><span>gratis</span><b>' + usd(f.covered) + ' van ' + usd(INCLUDED) + '<small>≈ 2.000 Linux-minuten</small></b></div>';
+    if (name === 'pace') return '<div><span>tempo</span><b>≈ ' + nl(f.minutes / ELAPSED) + ' min per dag<small>' + usd(f.pace) + '</small></b></div>';
+    if (name === 'reach') {
+      if (f.out) return '<div class="warn"><span>reikt tot</span><b>op sinds ' + short(f.s.outOn) + '</b></div>';
+      if (f.misses) return '<div class="' + (f.lvl === 'low' ? 'warn' : '') + '"><span>reikt tot</span><b>± ' + short(f.runsOut) + '<small>' + f.dry + ' dagen zonder gratis tijd</small></b></div>';
+      return '<div><span>reikt tot</span><b>na de reset</b></div>';
+    }
+    if (name === 'reset') return '<div><span>vernieuwt</span><b>' + short(RESET) + '<small>over ' + TO_RESET + ' dagen</small></b></div>';
+    return '<div class="' + (f.billed > 0 ? 'warn' : '') + '"><span>kosten</span><b>' + usd(f.gross) + '<small>' + usd(f.billed) + ' gefactureerd</small></b></div>';
+  }
+  function rows(f) { return ['free', 'pace', 'reach', 'reset', 'cost'].map((name) => row(f, name)).join(''); }
+
+  function dayTicks(f) {
+    const lasts = f.out ? 0 : f.misses ? Math.ceil(f.lastsDays) : N;
+    let t = '';
+    for (let i = 0; i < N; i++) {
+      const c = i < GONE ? 'on' : i < GONE + lasts ? '' : 'dry';
+      t += c ? '<i class="' + c + '"></i>' : '<i></i>';
+    }
+    return '<div class="md-bar"><div class="md-ticks" style="--n:' + N + '">' + t + '</div>' +
+      '<div class="md-mark" style="left:' + ((GONE / N) * 100).toFixed(2) + '%"><span>vandaag</span></div></div>' +
+      '<div class="md-axis"><span>' + short(START) + '</span><span>' + short(RESET) + '</span></div>';
+  }
+
+  function ghDetail(f) {
+    let h = '<div class="jm-h"><b>GitHub Actions</b><span>Free · december</span></div><div class="md">';
+    if (!f.known) {
+      h += '<div class="md-fig"><b>—</b><em>verbruik onbekend</em></div>' +
+        '<div class="md-rows"><div><span>laatst bekend</span><b>' + f.s.last + '% gebruikt<small>om ' + f.s.lastAt + '</small></b></div>' +
+        '<div><span>vernieuwt</span><b>' + short(RESET) + '<small>over ' + TO_RESET + ' dagen</small></b></div></div>';
+      return h + '<div class="md-note">' + note(f) + '</div></div>';
+    }
+    h += '<div class="md-fig"><b>' + nl(f.minutes) + '</b><em>minuten sinds ' + short(START) + '</em><span class="pct">' + f.pct + '<small>%</small></span></div>';
+    h += dayTicks(f) + '<div class="md-rows">' + rows(f) + '</div>' + lines(f);
+    const n = note(f);
+    if (n) h += '<div class="md-note">' + esc(n) + '</div>';
+    return h + '<div class="md-foot">GitHub billing-API, elk uur. Bijgewerkt 08:14.</div></div>';
+  }
+
+  // Q1 B: the same figures as a section under Claude's own detail.
+  function claudeDetail(f) {
+    let h = '<div class="jm-h"><b>Claude</b><span>per API · december</span></div><div class="md">' +
+      '<div class="md-fig"><b>$38,20</b><em>API-rekening, december</em></div>' +
+      '<div class="md-rows">' + split('app-1', 1, '$29,80') + split('app-2', 0.28, '$8,40') + split('abonnement', 1, '$61,10', 'sub') + '</div>' +
+      '<div class="md-sec">GitHub Actions</div>';
+    if (!f.known) return h + '<div class="md-note">' + note(f) + '</div></div>';
+    h += '<div class="md-rows">' + split('gratis · ' + f.pct + '%', f.pct / 100, usd(f.covered)) + row(f, 'reach') + row(f, 'cost') + '</div>';
+    const n = note(f);
+    if (n) h += '<div class="md-note">' + esc(n) + '</div>';
+    return h + '</div>';
+  }
+
+  /* ---------- drawing ---------- */
+  let open = null; /* { kind, pinned, box } */
+  let leaveTimer = 0;
+
+  function draw() {
+    const f = figures();
+    const pill = $('pill-gh');
+    pill.dataset.lvl = f.lvl;
+    $('gh-val').textContent = pillValue(f);
+    $('gh-ticks').innerHTML = ticks(f);
+    $('gh-ticks').style.display = body.dataset.fig === 'pct' || f.out ? '' : 'none';
+    $('pill-claude').dataset.lvl = body.dataset.place === 'b' ? f.lvl : 'ok';
+    document.querySelectorAll('[data-set]').forEach((b) => b.setAttribute('aria-pressed', String(body.dataset[b.dataset.set] === b.dataset.v)));
+    if (open) show(open.kind, open.pinned);
+  }
+
+  function show(kind, pinned) {
+    if (body.dataset.place === 'a' && kind === 'claude') return;
+    if (body.dataset.place === 'b' && kind === 'gh') return;
+    const f = figures();
+    const wrap = $(kind === 'gh' ? 'wrap-gh' : 'wrap-claude');
+    if (open && open.kind !== kind) close();
+    if (!open) {
+      const box = document.createElement('div');
+      box.className = 'jm meter-detail';
+      box.addEventListener('mouseenter', () => clearTimeout(leaveTimer));
+      box.addEventListener('mouseleave', () => { if (open && !open.pinned) leaveSoon(); });
+      wrap.appendChild(box);
+      open = { kind, pinned: false, box };
+    }
+    open.pinned = open.pinned || pinned;
+    open.box.dataset.lvl = f.lvl;
+    open.box.innerHTML = kind === 'gh' ? ghDetail(f) : claudeDetail(f);
+  }
+  function close() { clearTimeout(leaveTimer); if (open) { open.box.remove(); open = null; } }
+  function leaveSoon() { clearTimeout(leaveTimer); leaveTimer = setTimeout(() => { if (open && !open.pinned) close(); }, 220); }
+
+  [['pill-gh', 'gh'], ['pill-claude', 'claude']].forEach(([id, kind]) => {
+    const pill = $(id);
+    pill.addEventListener('mouseenter', () => { clearTimeout(leaveTimer); if (!open || !open.pinned) show(kind, false); });
+    pill.addEventListener('mouseleave', () => { if (open && !open.pinned) leaveSoon(); });
+    pill.addEventListener('click', (e) => { e.stopPropagation(); if (open && open.kind === kind && open.pinned) close(); else show(kind, true); });
+  });
+  document.addEventListener('pointerdown', (e) => { if (open && !open.box.contains(e.target) && !e.target.closest('.pill-meter') && !e.target.closest('.bar')) close(); }, true);
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+
+  /* ---------- what Jarvis says ---------- */
+  function say(you, text) {
+    $('cap-you').classList.toggle('on', !!you);
+    $('cap-you-txt').textContent = you || '';
+    $('cap').classList.toggle('on', !!text);
+    $('cap-txt').textContent = text || '';
+  }
+  function warning(f) {
+    if (!f.known) return '';
+    if (f.out && f.s.stopped) return 'Je gratis GitHub-tijd is op. Tot ' + long(RESET) + ' draait GitHub geen jobs in je privé-repo’s.';
+    if (f.out) return 'Je gratis GitHub-tijd is op. Wat nu draait wordt gefactureerd, tot nu ' + usd(f.billed) + '.';
+    if (f.lvl === 'low' && f.misses) return 'Je gratis GitHub-minuten raken in dit tempo rond ' + long(f.runsOut) + ' op, ' + f.dry + ' dagen voor de reset.';
+    if (f.lvl === 'low') return 'Je hebt ' + f.pct + ' procent van je gratis GitHub-minuten gebruikt.';
+    return '';
+  }
+  function answer(f) {
+    if (!f.known) return 'GitHub geeft nu geen antwoord. Om ' + f.s.lastAt + ' was ' + f.s.last + ' procent van de gratis tijd gebruikt.';
+    if (f.out) return warning(f) + ' Deze maand kosten de runs samen ' + usd(f.gross) + '; ' + usd(INCLUDED) + ' daarvan was gratis.';
+    const reach = f.misses ? 'In dit tempo is het rond ' + long(f.runsOut) + ' op.' : 'In dit tempo haal je de reset op ' + long(RESET) + '.';
+    return 'Je hebt deze maand ' + f.pct + ' procent van je gratis GitHub-tijd gebruikt: ' + usd(f.covered) + ' van ' + usd(INCLUDED) + ', ongeveer ' + nl(f.minutes) + ' minuten. ' + reach;
+  }
+
+  document.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', () => {
+    body.dataset[b.dataset.set] = b.dataset.v;
+    if (b.dataset.set === 'place') close();
+    draw();
+    const f = figures();
+    const w = body.dataset.speak === 'once' ? warning(f) : '';
+    say('', w);
+  }));
+  $('ask').addEventListener('click', () => {
+    const f = figures();
+    say('Hoeveel GitHub-minuten heb ik nog?', answer(f));
+  });
+
+  draw();
+  show('gh', true);
+  say('', warning(figures()));
+})();
+</script>
+</body>
+</html>

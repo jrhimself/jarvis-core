@@ -15,6 +15,28 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.24.0] - 2026-12-18
+
+### Added
+
+- **A GitHub meter in the header**, beside Claude: how much of the month's free GitHub Actions time
+  is used, in percent, with the same eight ticks as the voice. It turns amber when this month's pace
+  runs out before the reset and red once the free part is gone; then it shows what is billed beyond
+  it (`+$3,46`), or "op" while nothing is. On hover (a click pins it): the minutes, a tick per day
+  of the month, what the free part covered and what is billed, where the pace reaches, and the cost
+  per private repository, with runs in public repositories apart -- those are free and do not count.
+  Designed in `docs/mockups/2026-12-18-actions-meter`.
+- The figures come from GitHub's billing usage report of the personal account, read once an hour
+  while a screen is open. GitHub counts the free part in dollars of runner time, so a Windows or
+  macOS minute uses it faster than a Linux one; the detail says so for a repository that runs
+  there. Reading it needs a fine-grained token with only *Plan: read* in the new
+  `JARVIS_GITHUB_BILLING_TOKEN`; without one there is no meter. The free part is
+  `JARVIS_GITHUB_ACTIONS_INCLUDED_USD`, `12` by default (GitHub Free).
+- **JARVIS says it once a month when the free time will not last, and once when it is gone**, in
+  waking hours and through the call hold, as it does for the voice.
+- **Asking about it**: `github_actions` ("hoeveel GitHub-minuten heb ik nog?"), answering with the
+  figures the header shows, as facts. The screens hear it as `{"kind":"actions_usage"}`.
+
 ## [2.23.0] - 2026-12-18
 
 ### Changed

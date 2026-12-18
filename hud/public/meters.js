@@ -1,7 +1,9 @@
-/* The two meters in the header: what the voice has used, and what Claude cost.
+/* The meters in the header: what the voice has used, what Claude cost, and
+   how much of the month's free GitHub Actions time is used.
 
-   Both figures are worked out by the brain (voice_credits, claude_cost) and
-   only drawn here, so the screen and what JARVIS says cannot disagree. Each
+   The figures are worked out by the brain (voice_credits, claude_cost,
+   actions_usage) and only drawn here, so the screen and what JARVIS says
+   cannot disagree. Each
    pill opens its detail on hover and closes it when the pointer leaves; a
    click pins it, Esc or a click elsewhere closes it. The detail is the desk's
    own menu glass (.jm), the same piece the model picker opens.
@@ -12,7 +14,13 @@
    Claude pill shows the real bill of the organisation's API keys this month,
    and the detail lists every key with the subscription apart, outside the
    total -- the subscription is what JARVIS' own calls would have cost at API
-   prices, and it is never billed per token. The wall tablet shows neither. */
+   prices, and it is never billed per token. The wall tablet shows none of them.
+
+   Decided in docs/mockups/2026-12-18-actions-meter: GitHub gets a pill of its
+   own, in percent of the month's free part used, amber when the pace runs out
+   before the reset; once the free part is gone it says what is billed beyond
+   it in red, or "op" while nothing is. The detail splits the cost per private
+   repository, with the free public runs apart. */
 (function () {
   'use strict';
 
@@ -38,6 +46,15 @@
       footValue: 'Worked out per call by the SDK, at API prices.',
       groups: { conversations: 'conversations', runners: 'runners', nightly: 'nightly work', other: 'other' },
       notYet: 'not in yet',
+      gh: 'GitHub Actions', ghMinutes: 'minutes since', ghFree: 'free', ghCost: 'cost', ghBilled: 'billed',
+      ghPerMin: 'min a day', ghWithout: 'days without free time', ghPublic: 'public', ghByRepo: 'Per repository',
+      ghPublicNote: (min) => 'Public repositories: ' + min + ' min, free, not counted.',
+      ghRunner: (name, os) => name + ' runs on ' + os + ': a minute there uses the free part faster.',
+      ghLow: (when, n) => 'At this pace the free time runs out around ' + when + ', ' + n + ' days before the reset.',
+      ghOutBilled: (since, amount, until) => 'Free time used up' + (since ? ' since ' + since : '') + '. What runs now is billed: ' + amount + ' so far, until the reset on ' + until + '.',
+      ghOut: (since, until) => 'Free time used up' + (since ? ' since ' + since : '') + '. Until ' + until + ', runs in private repositories cost money, or do not run without a budget.',
+      ghUnknown: 'GitHub does not answer. JARVIS asks again within the hour.',
+      ghFoot: 'GitHub’s billing API, every hour. Updated', ghOutWord: 'out',
     },
     nl: {
       voice: 'Stem', claude: 'Claude', left: 'credits over', leftWord: 'over', unknown: 'verbruik onbekend', today: 'vandaag',
@@ -60,6 +77,15 @@
       footValue: 'Per aanroep berekend door de SDK, tegen API-prijzen.',
       groups: { conversations: 'gesprekken', runners: 'runners', nightly: 'nachtwerk', other: 'overig' },
       notYet: 'nog niet bekend',
+      gh: 'GitHub Actions', ghMinutes: 'minuten sinds', ghFree: 'gratis', ghCost: 'kosten', ghBilled: 'gefactureerd',
+      ghPerMin: 'min per dag', ghWithout: 'dagen zonder gratis tijd', ghPublic: 'openbaar', ghByRepo: 'Per repo',
+      ghPublicNote: (min) => 'Openbare repo’s: ' + min + ' min, gratis, tellen niet mee.',
+      ghRunner: (name, os) => name + ' draait op ' + os + ': een minuut daar kost meer van het gratis deel.',
+      ghLow: (when, n) => 'In dit tempo is de gratis tijd rond ' + when + ' op, ' + n + ' dagen voor de reset.',
+      ghOutBilled: (since, amount, until) => 'Gratis tijd op' + (since ? ' sinds ' + since : '') + '. Wat nu draait wordt gefactureerd: ' + amount + ' tot nu, tot de reset op ' + until + '.',
+      ghOut: (since, until) => 'Gratis tijd op' + (since ? ' sinds ' + since : '') + '. Tot ' + until + ' kosten runs in privé-repo’s geld, of draaien ze niet zonder budget.',
+      ghUnknown: 'GitHub geeft nu geen antwoord. JARVIS vraagt het binnen het uur opnieuw.',
+      ghFoot: 'GitHub billing-API, elk uur. Bijgewerkt', ghOutWord: 'op',
     },
   };
   const DAY = 86400000;
@@ -67,6 +93,7 @@
   let voice = null;
   let cost = null;
   let plan = null;
+  let actions = null;
   let open = null; /* { kind: 'voice'|'claude', pinned, box } */
   let leaveTimer = 0;
 
@@ -85,6 +112,10 @@
   function monthShort(month) { return new Date(month + '-15T12:00:00Z').toLocaleDateString(loc(), { month: 'short' }).replace('.', ''); }
   function daysFrom(a, b) { return Math.max(1, Math.round((Date.parse(b) - Date.parse(a)) / DAY)); }
   function tablet() { return document.documentElement.classList.contains('tablet'); }
+  /* GitHub meters the calendar month in UTC, so its dates are read in UTC. */
+  function utcDay(iso) { return new Date(iso).toLocaleDateString(loc(), { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace('.', ''); }
+  function utcLongDay(iso) { return new Date(iso).toLocaleDateString(loc(), { day: 'numeric', month: 'long', timeZone: 'UTC' }); }
+  function utcMonth(iso) { return new Date(iso).toLocaleDateString(loc(), { month: 'long', timeZone: 'UTC' }); }
 
   /* ---------------- the voice ---------------- */
 
@@ -263,10 +294,105 @@
     return html + '<div class="md-foot">' + esc(billed ? s.footBill : s.footValue) + '</div></div>';
   }
 
+  /* ---------------- GitHub Actions ---------------- */
+
+  function actionsPercent(used, included) {
+    return included > 0 ? Math.min(100, Math.round((Math.min(used, included) / included) * 100)) : 100;
+  }
+
+  function actionsPill() {
+    const pill = document.getElementById('pill-actions');
+    if (!pill) return;
+    if (!actions || tablet()) { pill.hidden = true; return; }
+    pill.hidden = false;
+    const a = actions;
+    pill.dataset.lvl = a.level;
+    const value = document.getElementById('actions-val');
+    const pct = a.used === null ? null : actionsPercent(a.used, a.included);
+    /* Past the free part the question is what it costs, so that is what it says. */
+    if (a.level === 'unknown') value.textContent = '—';
+    else if (a.level === 'out') value.textContent = a.billed > 0 ? '+' + usd(a.billed) : t().ghOutWord;
+    else value.textContent = pct + '%';
+    pill.setAttribute('aria-label', t().gh + ': ' + (a.level === 'unknown' ? t().unknown : a.level === 'out' ? value.textContent : t().usedPill(pct)));
+    const lit = a.level === 'out' ? 8 : pct === null ? 0 : Math.round((pct / 100) * 8);
+    document.getElementById('actions-ticks').innerHTML = Array.from({ length: 8 }, (_, i) => '<i' + (i < lit ? ' class="on"' : '') + '></i>').join('');
+  }
+
+  const RUNNER = { windows: 'Windows', macos: 'macOS' };
+
+  function actionsDetail() {
+    const s = t();
+    const a = actions;
+    let html = '<div class="jm-h"><b>' + esc(s.gh) + '</b><span>' + esc(utcMonth(a.periodStart)) + '</span></div><div class="md">';
+    if (a.used === null) {
+      html += '<div class="md-fig"><b>—</b><em>' + esc(s.unknown) + '</em></div><div class="md-rows">';
+      if (a.lastKnown) {
+        html += '<div><span>' + esc(s.lastKnown) + '</span><b>' + esc(s.usedPill(actionsPercent(a.lastKnown.used, a.included))) +
+          '<small>' + esc(s.at + ' ' + clock(a.lastKnown.at)) + '</small></b></div>';
+      }
+      html += '<div><span>' + esc(s.resets) + '</span><b>' + esc(utcDay(a.resetsAt)) + '<small>' + esc(s.inDays + ' ' + daysFrom(a.at, a.resetsAt) + ' ' + s.days) + '</small></b></div></div>';
+      return html + '<div class="md-note">' + esc(s.ghUnknown) + '</div></div>';
+    }
+    const pct = actionsPercent(a.used, a.included);
+    html += '<div class="md-fig"><b>' + esc(whole(a.minutes || 0)) + '</b><em>' + esc(s.ghMinutes + ' ' + utcDay(a.periodStart)) + '</em>' +
+      '<span class="pct">' + pct + '<small>%</small></span></div>';
+
+    /* A tick per day of the month, as the voice has: lit for the days gone,
+       unlit for what the rest reaches at this pace, hatched for the days it does not. */
+    const n = daysFrom(a.periodStart, a.resetsAt);
+    const elapsed = Math.min(n, Math.max(0, Math.floor((Date.parse(a.at) - Date.parse(a.periodStart)) / DAY)));
+    const lasts = a.level === 'out' ? 0 : a.runsOutAt ? Math.max(0, Math.ceil((Date.parse(a.runsOutAt) - Date.parse(a.at)) / DAY)) : n;
+    let ticks = '';
+    for (let i = 0; i < n; i++) {
+      const cls = i < elapsed ? 'on' : i < elapsed + lasts ? '' : 'dry';
+      ticks += cls ? '<i class="' + cls + '"></i>' : '<i></i>';
+    }
+    html += '<div class="md-bar"><div class="md-ticks" style="--n:' + n + '">' + ticks + '</div>' +
+      '<div class="md-mark" style="left:' + ((elapsed / n) * 100).toFixed(2) + '%"><span>' + esc(s.today) + '</span></div></div>' +
+      '<div class="md-axis"><span>' + esc(utcDay(a.periodStart)) + '</span><span>' + esc(utcDay(a.resetsAt)) + '</span></div>';
+
+    let rows = '<div><span>' + esc(s.ghFree) + '</span><b>' + esc(usd(Math.min(a.used, a.included)) + ' ' + s.of + ' ' + usd(a.included)) + '</b></div>';
+    if (a.minutesPerDay !== null && a.perDay !== null) {
+      rows += '<div><span>' + esc(s.pace) + '</span><b>≈ ' + esc(whole(a.minutesPerDay) + ' ' + s.ghPerMin) + '<small>' + esc(usd(a.perDay)) + '</small></b></div>';
+    }
+    if (a.level === 'out') rows += '<div class="warn"><span>' + esc(s.reaches) + '</span><b>' + esc(s.outSince + (a.outSince ? ' ' + s.since + ' ' + utcDay(a.outSince) : '')) + '</b></div>';
+    else if (a.runsOutAt) {
+      rows += '<div class="' + (a.level === 'low' ? 'warn' : '') + '"><span>' + esc(s.reaches) + '</span><b>± ' + esc(utcDay(a.runsOutAt)) +
+        '<small>' + esc(daysFrom(a.runsOutAt, a.resetsAt) + ' ' + s.ghWithout) + '</small></b></div>';
+    } else rows += '<div><span>' + esc(s.reaches) + '</span><b>' + esc(s.afterReset) + '</b></div>';
+    rows += '<div><span>' + esc(s.resets) + '</span><b>' + esc(utcDay(a.resetsAt)) + '<small>' + esc(s.inDays + ' ' + daysFrom(a.at, a.resetsAt) + ' ' + s.days) + '</small></b></div>';
+    rows += '<div class="' + (a.billed > 0 ? 'warn' : '') + '"><span>' + esc(s.ghCost) + '</span><b>' + esc(usd(a.used)) +
+      '<small>' + esc(usd(a.billed || 0) + ' ' + s.ghBilled) + '</small></b></div>';
+    html += '<div class="md-rows">' + rows + '</div>';
+
+    if (a.repos.length || a.publicMinutes) {
+      const top = Math.max(0.01, ...a.repos.map((r) => r.dollars));
+      html += '<div class="md-sec">' + esc(s.ghByRepo) + '</div><div class="md-rows">' +
+        a.repos.map((r) => split(r.name, r.dollars / top, r.dollars)).join('') +
+        (a.publicMinutes ? split(s.ghPublic, 1, 0, 'sub') : '') + '</div>';
+      const notes = [];
+      if (a.publicMinutes) notes.push(s.ghPublicNote(whole(a.publicMinutes)));
+      for (const r of a.repos) if (RUNNER[r.runner]) notes.push(s.ghRunner(r.name, RUNNER[r.runner]));
+      if (notes.length) html += '<div class="md-subnote">' + esc(notes.join(' ')) + '</div>';
+    }
+
+    let note = '';
+    const since = a.outSince ? utcLongDay(a.outSince) : null;
+    if (a.level === 'out') note = a.billed > 0 ? s.ghOutBilled(since, usd(a.billed), utcLongDay(a.resetsAt)) : s.ghOut(since, utcLongDay(a.resetsAt));
+    else if (a.level === 'low' && a.runsOutAt) note = s.ghLow(utcLongDay(a.runsOutAt), daysFrom(a.runsOutAt, a.resetsAt));
+    if (note) html += '<div class="md-note">' + esc(note) + '</div>';
+    return html + '<div class="md-foot">' + esc(s.ghFoot + ' ' + clock(a.at)) + '</div></div>';
+  }
+
   /* ---------------- the detail: open on hover, pinned by a click ---------------- */
 
-  function render(kind) { return kind === 'voice' ? voiceDetail() : claudeDetail(); }
-  function pillOf(kind) { return document.getElementById(kind === 'voice' ? 'pill-voice' : 'pill-claude'); }
+  const KINDS = {
+    voice: { pill: 'pill-voice', detail: () => voiceDetail(), known: () => voice, draw: () => voicePill(), label: () => t().voice },
+    claude: { pill: 'pill-claude', detail: () => claudeDetail(), known: () => cost, draw: () => claudePill(), label: () => t().claude },
+    actions: { pill: 'pill-actions', detail: () => actionsDetail(), known: () => actions, draw: () => actionsPill(), label: () => t().gh },
+  };
+  function render(kind) { return KINDS[kind].detail(); }
+  function pillOf(kind) { return document.getElementById(KINDS[kind].pill); }
 
   function place(box, pill) {
     const r = pill.getBoundingClientRect();
@@ -279,7 +405,7 @@
   function show(kind, pinned) {
     const pill = pillOf(kind);
     if (!pill || pill.hidden) return;
-    if ((kind === 'voice' && !voice) || (kind === 'claude' && !cost)) return;
+    if (!KINDS[kind].known()) return;
     if (open && open.kind !== kind) close();
     if (!open) {
       const box = document.createElement('div');
@@ -292,7 +418,7 @@
     }
     open.pinned = open.pinned || pinned;
     open.box.dataset.lvl = pill.dataset.lvl || 'ok';
-    open.box.setAttribute('aria-label', kind === 'voice' ? t().voice : t().claude);
+    open.box.setAttribute('aria-label', KINDS[kind].label());
     open.box.innerHTML = render(kind);
     pill.setAttribute('aria-expanded', 'true');
     place(open.box, pill);
@@ -314,8 +440,11 @@
   }
 
   function refresh(kind) {
-    if (kind === 'voice') voicePill(); else claudePill();
-    if (open && open.kind === kind) show(kind, false);
+    KINDS[kind].draw();
+    if (open && open.kind === kind) {
+      /* A meter that went away (no token any more) takes its open detail with it. */
+      if (KINDS[kind].known()) show(kind, false); else close();
+    }
   }
 
   function bind(kind) {
@@ -339,19 +468,22 @@
   }, true);
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) close(); });
   window.addEventListener('resize', close);
-  window.addEventListener('jarvis:ui-lang', () => { voicePill(); claudePill(); if (open) show(open.kind, false); });
+  window.addEventListener('jarvis:ui-lang', () => { voicePill(); claudePill(); actionsPill(); if (open) show(open.kind, false); });
 
-  function start() { bind('voice'); bind('claude'); }
+  function start() { bind('voice'); bind('claude'); bind('actions'); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 
   window.JarvisMeters = {
-    /** Listens to a CoreLink for the two meters and the plan's windows. */
+    /** Listens to a CoreLink for the meters and the plan's windows. */
     wire(link) {
       if (typeof link.onVoiceCredits === 'function') {
         link.onVoiceCredits((m) => { voice = (m && m.credits) || null; refresh('voice'); });
       }
       if (typeof link.onClaudeCost === 'function') {
         link.onClaudeCost((m) => { cost = (m && m.cost) || null; refresh('claude'); });
+      }
+      if (typeof link.onActionsUsage === 'function') {
+        link.onActionsUsage((m) => { actions = (m && m.actions) || null; refresh('actions'); });
       }
       link.onUsage((u) => { plan = u || null; refresh('claude'); });
     },

@@ -1955,6 +1955,8 @@ registerProcessor('mic-tap', MicTap);
       onVoiceCredits(fn) { return bus.on('kind:voice_credits', fn); },
       /** What Claude cost this month: fn({kind: 'claude_cost', cost}). */
       onClaudeCost(fn) { return bus.on('kind:claude_cost', fn); },
+      /** How much of the month's free GitHub Actions time is used: fn({kind: 'actions_usage', actions}). */
+      onActionsUsage(fn) { return bus.on('kind:actions_usage', fn); },
       onSystem(fn) { return bus.on('system', fn); },
       onFocus(fn) { return bus.on('focus', fn); },
       onLang(fn) { return bus.on('lang', fn); },

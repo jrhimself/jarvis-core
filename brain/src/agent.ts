@@ -524,7 +524,7 @@ export class AgentSession {
           // Asked to show itself, it changes the desk's look. Nobody is looking
           // at an unattended job, so it is not offered one.
           ...(this.role === "unattended" ? {} : { [LOOK_SERVER_NAME]: createLookServer(looks()) }),
-          // What the header's two meters show, asked out loud. Somebody asks it;
+          // What the header's meters show, asked out loud. Somebody asks it;
           // an unattended job has nobody to tell.
           ...(this.role === "unattended" ? {} : { [METERS_SERVER_NAME]: createMetersServer(config, store) }),
           // Only where something speaks: a deployment with no voice has no
