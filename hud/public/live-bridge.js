@@ -982,6 +982,19 @@
       }
     });
 
+    /* Both for the figure (?orb=figure): the ears swell with the microphone,
+       and a call puts it to sleep. data-call is there for any orb to read. */
+    if (typeof l.onMicLevel === 'function') {
+      l.onMicLevel(function (n) {
+        if (window.JarvisV2 && typeof JarvisV2.setMicLevel === 'function') JarvisV2.setMicLevel(n);
+      });
+    }
+    if (typeof l.onCall === 'function') {
+      l.onCall(function (m) {
+        document.documentElement.setAttribute('data-call', m && m.on ? 'on' : 'off');
+      });
+    }
+
     l.onUsage(function (u) {
       if (usageOverride) return;
       const norm = normalizeUsage(u);

@@ -1275,6 +1275,10 @@ registerProcessor('mic-tap', MicTap);
     function micFrames(f32, gen) {
       if (gen !== mic.gen || !mic.active || !f32 || !f32.length) return;
       if (turn || mode === 'speaking' || mode === 'thinking') return;
+      /* How loud this block is, for the figure's ears (app.js scales it). */
+      let sq = 0;
+      for (let i = 0; i < f32.length; i++) sq += f32[i] * f32[i];
+      bus.emit('micLevel', Math.sqrt(sq / f32.length));
       const r = mic.ratio;
       for (let i = 0; i < f32.length; i++) {
         mic.acc += f32[i]; mic.accN++; mic.phase++;
@@ -1935,6 +1939,10 @@ registerProcessor('mic-tap', MicTap);
       onDesk(fn) { return bus.on('desk', fn); },
       onVoiceState(fn) { return bus.on('voiceState', fn); },
       onAudioLevel(fn) { return bus.on('audioLevel', fn); },
+      /** The microphone's RMS while listening, one value per captured block. */
+      onMicLevel(fn) { return bus.on('micLevel', fn); },
+      /** Whether the owner is on a call: fn({kind: 'call', on}) on connecting and on every change. */
+      onCall(fn) { return bus.on('kind:call', fn); },
       onUsage(fn) { return bus.on('usage', fn); },
       onSystem(fn) { return bus.on('system', fn); },
       onFocus(fn) { return bus.on('focus', fn); },

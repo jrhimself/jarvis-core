@@ -53,6 +53,13 @@ type Phase =
   /** The held lines are being put into words. */
   | "telling";
 
+/** What the screens need from the hold: whether a call is on, and word when that changes. */
+export interface CallWatch {
+  readonly onCall: boolean;
+  /** Calls `seen` whenever `onCall` changes, and hands back the way to stop. */
+  watch(seen: (onCall: boolean) => void): () => void;
+}
+
 /** Runs `run` after `ms`, and hands back the way to call it off. */
 export type Later = (run: () => void, ms: number) => () => void;
 
@@ -81,7 +88,7 @@ export interface CallHoldDeps {
 }
 
 /** Holds unprompted speech while a call is going on, and says it afterwards. */
-export class CallHold {
+export class CallHold implements CallWatch {
   readonly #deps: CallHoldDeps;
   readonly #now: () => number;
   readonly #later: Later;
@@ -93,6 +100,7 @@ export class CallHold {
   #cancelLongest: () => void = nothing;
   /** Counts the times the held lines were taken to be told, so a stale telling knows it is stale. */
   #telling = 0;
+  readonly #watchers = new Set<(onCall: boolean) => void>();
 
   constructor(deps: CallHoldDeps) {
     this.#deps = deps;
@@ -104,6 +112,28 @@ export class CallHold {
   /** Whether JARVIS is holding its tongue now. */
   get holding(): boolean {
     return this.#phase !== "free";
+  }
+
+  /**
+   * Whether a call is going on or ringing now. Narrower than `holding`, which
+   * also covers the pause after a call and the telling: a screen shows the
+   * call, not the hold.
+   */
+  get onCall(): boolean {
+    return this.#phase === "busy";
+  }
+
+  watch(seen: (onCall: boolean) => void): () => void {
+    this.#watchers.add(seen);
+    return () => {
+      this.#watchers.delete(seen);
+    };
+  }
+
+  /** Tells the watchers, when the phase moved into or out of a call. */
+  #told(wasOnCall: boolean): void {
+    if (this.onCall === wasOnCall) return;
+    for (const seen of this.#watchers) seen(this.onCall);
   }
 
   /** How many lines are waiting to be said. */
@@ -151,7 +181,9 @@ export class CallHold {
     }, LONGEST_CALL_MS);
 
     if (this.#phase !== "busy") this.#log(`call: ${state}; holding what comes up`);
+    const was = this.onCall;
     this.#phase = "busy";
+    this.#told(was);
   }
 
   #ended(): void {
@@ -161,6 +193,7 @@ export class CallHold {
     // the end of a call this side heard begin means anything.
     if (this.#phase !== "busy") return;
     this.#phase = "after";
+    this.#told(true);
     this.#cancelPause = this.#later(() => {
       this.#cancelPause = nothing;
       void this.#release();

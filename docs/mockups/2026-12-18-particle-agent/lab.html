@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Particle Agent · lab</title>
+<style>
+  :root { --font: "Segoe UI Variable Text", "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif; --mono: "Cascadia Mono", Consolas, Menlo, monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+  #stage { position: fixed; inset: 0; overflow: hidden; background: #000; }
+  .top { position: fixed; top: 16px; left: 20px; right: 20px; display: flex; justify-content: space-between; align-items: baseline; gap: 16px; pointer-events: none; }
+  .top a { pointer-events: auto; color: rgba(255,255,255,.55); text-decoration: none; font-size: 13px; }
+  .top a:hover { color: #fff; }
+  .top .meta { font: 12px var(--mono); color: rgba(255,255,255,.4); }
+  .dock { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); display: grid; justify-items: center; gap: 10px; width: min(960px, calc(100% - 32px)); }
+  .note { min-height: 21px; color: rgba(255,255,255,.62); font-size: 13px; text-align: center; }
+  .group { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 6px; border: 1px solid rgba(255,255,255,.1); border-radius: 16px; background: rgba(255,255,255,.05); backdrop-filter: blur(12px); }
+  .group button { font: 12px var(--font); color: rgba(255,255,255,.55); background: none; border: 0; border-radius: 11px; padding: 6px 12px; cursor: pointer; transition: color .15s, background .15s; }
+  .group button:hover { color: #fff; }
+  .group button[aria-checked="true"] { color: #fff; background: rgba(255,255,255,.15); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
+  .group button:focus-visible { outline: 2px solid rgba(255,255,255,.6); outline-offset: 1px; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="top">
+  <a href="index.html">← Overview</a>
+  <span class="meta" id="meta">as published · white · all twelve states</span>
+</div>
+<div class="dock">
+  <div class="note" id="note" aria-live="polite"></div>
+  <div class="group" role="radiogroup" aria-label="Agent state" id="states"></div>
+</div>
+<script src="particle-agent.js"></script>
+<script>
+  (function () {
+    const agent = ParticleAgent.mount(document.getElementById('stage'));
+    const group = document.getElementById('states');
+    const note = document.getElementById('note');
+    if (!agent) { note.textContent = 'No WebGL here: the figure cannot be drawn.'; return; }
+    document.getElementById('meta').textContent = 'as published · white · ' + agent.count.toLocaleString('en') + ' grains';
+    const select = (id) => {
+      agent.setState(id);
+      for (const b of group.children) b.setAttribute('aria-checked', String(b.dataset.id === id));
+      note.textContent = ParticleAgent.STATES.find((s) => s.id === id).note;
+    };
+    for (const s of ParticleAgent.STATES) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.dataset.id = s.id;
+      b.textContent = s.label;
+      b.addEventListener('click', () => select(s.id));
+      group.append(b);
+    }
+    // Number keys pick a state, 0 for the tenth, - and = for the last two.
+    const order = '1234567890-=';
+    addEventListener('keydown', (e) => {
+      const i = order.indexOf(e.key);
+      if (i >= 0 && ParticleAgent.STATES[i]) select(ParticleAgent.STATES[i].id);
+    });
+    select('idle');
+  })();
+</script>
+</body>
+</html>

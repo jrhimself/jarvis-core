@@ -15,6 +15,24 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.18.0] - 2026-12-18
+
+### Added
+
+- **A particle figure as the orb, on request.** `?orb=figure` puts a faceless bust of about a
+  hundred thousand grains of light in the swarm's place (`hud/public/orb-figure.js`, plain WebGL,
+  adapted from "Particle Agent" by movin on 21st.dev under the MIT licence, whose notice the file
+  carries). The swarm stays the default and the wall tablet always keeps it. The figure takes the
+  desk's hue, listens with its ears -- rings that swell with the microphone's level -- thinks with
+  bands of light round its head, and speaks with a quiet mouth driven by the playback level. At
+  rest it glitches while the brain is offline and sleeps through a call. It assembles out of a haze
+  on every start-up rather than out of a lit rectangle. With the figure there is no orbit, ring or
+  projector: the sessions are in the agents panel. Decided in
+  `docs/mockups/2026-12-18-particle-agent`.
+- **The screens hear about a call.** The brain tells every connected screen whether the owner is
+  on a call (`{"kind":"call","on":true|false}`), once on connecting and on every change, from the
+  same watcher that keeps JARVIS quiet. The HUD puts it on `<html data-call>`.
+
 ## [2.17.0] - 2026-12-15
 
 ### Added

@@ -13,6 +13,7 @@ import type { IncomingMessage } from "node:http";
 import type { Server as HttpsServer } from "node:https";
 
 import { parseClientMessage, type ServerMessage, type PipelineStage, type SpeechLang } from "@jarvis/shared";
+import type { CallWatch } from "./call.js";
 import { WebSocketServer, type WebSocket } from "ws";
 
 import { packSummary } from "./agent.js";
@@ -57,7 +58,7 @@ function stageFor(label: string): PipelineStage {
   return "llm";
 }
 
-export function attachWebsocket(server: HttpsServer, path = "/ws"): WebSocketServer {
+export function attachWebsocket(server: HttpsServer, path = "/ws", calls?: CallWatch): WebSocketServer {
   const config = loadConfig();
   const policy = { token: config.wsToken, allowedOrigins: config.wsAllowedOrigins };
   const wss = new WebSocketServer({
@@ -104,6 +105,11 @@ export function attachWebsocket(server: HttpsServer, path = "/ws"): WebSocketSer
     // Lights the matching standing desk panel when a turn talks about it.
     // Briefing and ordinary answers both raise focus; the gate de-dupes.
     const focus = new FocusGate(send);
+
+    // Whether the owner is on a call, for the figure that sleeps through one.
+    // Said once on connecting, so a screen opened mid-call knows at once.
+    if (calls !== undefined) send({ kind: "call", on: calls.onCall });
+    const forgetCall = calls?.watch((on) => send({ kind: "call", on })) ?? ((): void => {});
 
     // Declared before the tile sink so the sink can ask whether a turn is open
     // without reading a binding that does not exist yet.
@@ -411,6 +417,7 @@ export function attachWebsocket(server: HttpsServer, path = "/ws"): WebSocketSer
       forgetLang();
       forgetScreenLang();
       forgetModel();
+      forgetCall();
       listener?.close();
       conversation.close();
     };
