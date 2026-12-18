@@ -235,7 +235,7 @@ async function main(): Promise<void> {
     });
   });
 
-  attachWebsocket(server);
+  attachWebsocket(server, "/ws", calls);
 
   // Packs that keep a subject on screen between questions: started once, here,
   // and read by every page that opens.
