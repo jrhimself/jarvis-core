@@ -29,6 +29,18 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 - **Asked what it looks like, JARVIS says it can take several forms**, and that this one -- the
   figure, shown as it answers -- is the most human form it has.
 
+## [2.20.1] - 2026-12-18
+
+### Changed
+
+- **The voice's meter shows what is used, not what is left.** The pill gives the percent of this
+  period's allowance used and its ticks fill up as it goes, like the plan's windows; the detail leads
+  with the credits used, with what is left as a row under it. Asked out loud, JARVIS says what is
+  used first and what is left after it. The colours mean what they meant: amber when this period's
+  pace runs out before the reset, red when there is too little left for a sentence. A voice paid
+  from a balance rather than a monthly allowance still shows the balance, because there is nothing
+  to count against.
+
 ## [2.20.0] - 2026-12-18
 
 ### Added

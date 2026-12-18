@@ -82,7 +82,7 @@ export function creditsFrom(
 
   const floor = unit === "credits" ? VOICE_MIN_CREDITS : VOICE_MIN_DOLLARS;
   const left = Math.max(0, balance.left);
-  const known = { left, at };
+  const known = { left, limit: balance.limit, at };
   const base = {
     unit,
     left,
