@@ -688,8 +688,11 @@ export interface VoiceCredits {
    * little left for a sentence; unknown: the service did not answer.
    */
   level: "ok" | "low" | "out" | "unknown";
-  /** The last balance that was known, for a screen to show while the service is silent. */
-  lastKnown: { left: number; at: string } | null;
+  /**
+   * The last balance that was known, with the allowance it was out of, for a
+   * screen to show while the service is silent.
+   */
+  lastKnown: { left: number; limit: number | null; at: string } | null;
   /** When this was learned. */
   at: string;
 }

@@ -48,11 +48,15 @@ export function voiceCreditsAnswer(credits: VoiceCredits | null): PackAnswer {
   }
   if (credits.left === null) {
     const last = credits.lastKnown;
-    return answer(
-      last === null
-        ? "The voice's service did not answer, so the balance is not known right now."
-        : `The voice's service did not answer. The last balance known was ${credits.unit === "dollars" ? dollars(last.left) : `${whole(last.left)} credits`}, at ${formatLocal(new Date(last.at), { hour: "2-digit", minute: "2-digit" })}.`,
-    );
+    if (last === null) return answer("The voice's service did not answer, so what it has used is not known right now.");
+    const when = formatLocal(new Date(last.at), { hour: "2-digit", minute: "2-digit" });
+    const known =
+      credits.unit === "dollars"
+        ? `${dollars(last.left)} left`
+        : last.limit !== null && last.limit > 0
+          ? `${whole(last.limit - last.left)} of ${whole(last.limit)} credits used`
+          : `${whole(last.left)} credits left`;
+    return answer(`The voice's service did not answer. The last figure known was ${known}, at ${when}.`);
   }
   if (credits.unit === "dollars") {
     const left = dollars(credits.left);
@@ -67,14 +71,18 @@ export function voiceCreditsAnswer(credits: VoiceCredits | null): PackAnswer {
   const left = credits.left;
   const facts: HudTile[] = [];
   const parts: string[] = [];
+  // What is used leads, as on the screen; what is left follows, because that
+  // is what the question is usually about.
   if (credits.limit !== null && credits.limit > 0) {
-    const percent = Math.round((left / credits.limit) * 100);
-    parts.push(`The voice has ${whole(left)} of ${whole(credits.limit)} credits left (${percent}%).`);
-    facts.push({ label: "Voice", value: `${percent}%`, on: credits.level === "ok" });
+    const used = Math.max(0, credits.limit - left);
+    const percent = Math.min(100, Math.round((used / credits.limit) * 100));
+    parts.push(`This period the voice has used ${whole(used)} of its ${whole(credits.limit)} credits (${percent}%); ${whole(left)} are left.`);
+    facts.push({ label: "Voice used", value: `${percent}%`, on: credits.level === "ok" });
+    facts.push({ label: "Credits used", value: whole(used) });
   } else {
     parts.push(`The voice has ${whole(left)} credits left.`);
+    facts.push({ label: "Credits", value: whole(left) });
   }
-  facts.push({ label: "Credits", value: whole(left) });
   if (credits.level === "out") {
     parts.push(
       credits.resetsAt === null
@@ -134,9 +142,9 @@ export function claudeCostAnswer(cost: ClaudeCost, plan: PlanUsage | null): Pack
 export function createMetersServer(config: Config, store: MemoryStore) {
   const voiceCredits = tool(
     "voice_credits",
-    "How much is left of your voice's credits, how fast they are going and whether they last until the " +
-      "reset. Call it for 'hoeveel stem heb ik nog', 'hoeveel credits heb je nog', 'is je stem bijna op', " +
-      "'how much voice is left'. Answer in a sentence or two with the figures it gives.",
+    "How much of your voice's credits is used this period and what is left, how fast they are going and " +
+      "whether they last until the reset. Call it for 'hoeveel stem heb ik nog', 'hoeveel credits heb je nog', 'is je stem bijna op', " +
+      "'hoeveel stem heb ik verbruikt', 'how much voice is left'. Answer in a sentence or two with the figures it gives.",
     {},
     async () => voiceCreditsAnswer(await refreshVoiceCredits(config)),
     { annotations: { readOnlyHint: true, openWorldHint: true } },
