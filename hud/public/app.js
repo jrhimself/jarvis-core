@@ -1332,21 +1332,17 @@ const initialVoice = (params.get('voice') || 'idle').toLowerCase();
 const usageDevRaw = params.get('usage'); /* e.g. 34,62 or rejected */
 /* The point cloud is the orb. ?orb=rings brings back the ring orb, which reads
    the same state and is kept for the comparison rather than as a setting.
-   The particle figure (orb-figure.js) is the third look of the footer's orbit
-   button, after the ring and the projector, and is remembered on the screen as
-   they are (agents.js); ?orb=figure picks it for one visit. On the desk only:
-   the wall tablet keeps the swarm, whatever the address says. */
+   The particle figure (orb-figure.js) is the third look in the footer's menu,
+   after the ring and the projector. It is never remembered and goes back to
+   the swarm after a minute (agents.js), so a page always opens on the swarm;
+   ?orb=figure opens on the figure for that minute. On the desk only: the wall
+   tablet keeps the swarm, whatever the address says. */
 const baseOrb = params.get('orb') === 'rings' ? 'rings' : 'swarm';
-function rememberedLook() {
-  try { return localStorage.getItem('jarvis.agents.orbit'); } catch (e) { return null; }
-}
-let orbStyle = !TABLET && (params.get('orb') === 'figure' || (!params.get('orb') && rememberedLook() === 'figure'))
-  ? 'figure'
-  : baseOrb;
+let orbStyle = !TABLET && params.get('orb') === 'figure' ? 'figure' : baseOrb;
 /* Before agents.js runs: with the figure there is no orbit (agents.css). */
 document.documentElement.classList.toggle('orb-figure', orbStyle === 'figure');
 
-/* The orbit button, or JARVIS asked to show itself, changes the look while the
+/* The footer's menu, or JARVIS asked to show itself, changes the look while the
    page runs: the figure comes or goes on the next frame (figureFrame), and the
    swarm, coming back, arrives again from agents.js. */
 function setOrb(style) {

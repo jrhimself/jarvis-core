@@ -23,7 +23,7 @@
 
    Keys: 1-9 select, Enter brings the selected window to the front, G selects
    the session that has waited longest and does the same, F folds the panel to
-   one line and back, O switches the orbit. */
+   one line and back, O opens the menu of looks. */
 (function () {
   'use strict';
 
@@ -91,17 +91,25 @@
   function remember(key, value) {
     try { localStorage.setItem(key, value); } catch (e) { /* a private window forgets; the choice still holds for the visit */ }
   }
-  /* The look of the orb, which the footer's button (O) steps through: the
-     swarm on a ring, the swarm over a projector, or the figure (orb-figure.js).
-     The figure has no orbit: its column is laid out as the ring's, which
+  /* The look of the orb, picked from the footer's button (O): the swarm on a
+     ring, the swarm over a projector, or the figure (orb-figure.js). The
+     figure has no orbit: its column is laid out as the ring's, which
      agents.css leaves undrawn, and the sessions are in the panel. The wall
-     tablet steps through the first two only. app.js reads the same key at
-     load, so it knows before this file does whether the figure is wanted. */
+     tablet offers the first two only.
+     The figure is a visit, not a setting: it goes back to the swarm by itself
+     after FIGURE_FOR, however it came, and it is never what the screen
+     remembers -- a screen that kept it would open on it every morning. */
   const LOOKS = window.JARVIS_TABLET ? ['ring', 'projector'] : ['ring', 'projector', 'figure'];
   const LOOK_LABEL = { ring: 'Orbit · Ring', projector: 'Orbit · Projector', figure: 'Figure' };
+  const LOOK_ITEM = {
+    ring: { label: 'Swarm on a ring' },
+    projector: { label: 'Swarm over a projector' },
+    figure: { label: 'Figure', sub: 'back to the swarm after a minute' },
+  };
+  const FIGURE_FOR = 60 * 1000;
   const stored = recall('jarvis.agents.orbit', LOOKS, 'ring');
   const pref = {
-    /* ?orb=figure, or ?orb=rings over a remembered figure, wins for the visit. */
+    /* ?orb=figure wins for the visit; a figure remembered by an older version is the ring. */
     orbit: root.classList.contains('orb-figure') ? 'figure' : stored === 'figure' ? 'ring' : stored,
     fold: recall('jarvis.agents.fold', ['open', 'min'], 'open'),
   };
@@ -272,6 +280,8 @@
       ui.orbitBtn = el('button', 'btn-transcript');
       ui.orbitBtn.type = 'button';
       ui.orbitBtn.id = 'btn-orbit';
+      ui.orbitBtn.setAttribute('aria-haspopup', 'listbox');
+      ui.orbitBtn.setAttribute('aria-expanded', 'false');
       spacer.insertBefore(ui.orbitBtn, spacer.firstChild);
     }
 
@@ -785,7 +795,7 @@
     setAttr(parts.fold, 'title', t(shut ? 'Expand' : 'Minimise') + ' (F)');
     if (ui.orbitBtn) {
       setText(ui.orbitBtn, t(LOOK_LABEL[pref.orbit] || LOOK_LABEL.ring));
-      setAttr(ui.orbitBtn, 'title', t('Orbit') + ' (O)');
+      setAttr(ui.orbitBtn, 'title', t('Look') + ' (O)');
     }
     sayStep(false);
     kick();
@@ -810,19 +820,49 @@
   }
 
   let spray = null; // the swarm arriving once more on its own, when the orbit changes
-  /* The swarm's orbit to go back to when the figure is put away. */
-  let swarmLook = pref.orbit === 'projector' ? 'projector' : 'ring';
-  function switchOrbit() {
-    setLook(LOOKS[(LOOKS.indexOf(pref.orbit) + 1) % LOOKS.length]);
+  /* The swarm's orbit to go back to when the figure is put away: the one this
+     screen remembers, even when the visit opened on the figure. */
+  let swarmLook = stored === 'projector' ? 'projector' : 'ring';
+  /* The figure's minute: started each time it is asked for, so asking again
+     while it stands gives it a whole minute more. */
+  let figureTimer = 0;
+  function figureClock() {
+    clearTimeout(figureTimer);
+    figureTimer = pref.orbit === 'figure' ? setTimeout(() => setLook('swarm'), FIGURE_FOR) : 0;
+  }
+  figureClock();
+
+  /* The button opens the desk's one menu with the looks in it, rather than
+     stepping through them a press at a time. */
+  function lookMenu() {
+    if (!ui || !ui.orbitBtn || !window.JarvisMenu) return;
+    if (JarvisMenu.closedBy(ui.orbitBtn)) return;
+    JarvisMenu.show({
+      anchor: ui.orbitBtn,
+      role: 'listbox',
+      title: t('Look'),
+      meta: t('how JARVIS appears'),
+      items: LOOKS.map((look, i) => ({
+        label: t(LOOK_ITEM[look].label),
+        sub: LOOK_ITEM[look].sub ? t(LOOK_ITEM[look].sub) : '',
+        key: String(i + 1),
+        checked: look === pref.orbit,
+        run: () => setLook(look),
+      })),
+    });
   }
   /* 'swarm' is whichever orbit the swarm last had. A look this screen does not
      offer -- the figure on the wall tablet -- is left alone. */
   function setLook(look) {
     const next = look === 'swarm' ? swarmLook : look;
-    if (LOOKS.indexOf(next) < 0 || next === pref.orbit) return;
+    if (LOOKS.indexOf(next) < 0) return;
+    if (next === pref.orbit) { figureClock(); return; }
     pref.orbit = next;
-    if (next !== 'figure') swarmLook = next;
-    remember('jarvis.agents.orbit', next);
+    if (next !== 'figure') {
+      swarmLook = next;
+      remember('jarvis.agents.orbit', next);
+    }
+    figureClock();
     root.dataset.agOrbit = next;
     if (window.JarvisV2 && typeof window.JarvisV2.setOrb === 'function') window.JarvisV2.setOrb(next === 'figure' ? 'figure' : 'swarm');
     epoch++;
@@ -2223,7 +2263,7 @@
     if (!target) return;
     if (press && press.fired) { e.preventDefault(); e.stopPropagation(); return; }
     if (naming && naming.input === target) return;
-    if (ui.orbitBtn && ui.orbitBtn.contains(target)) { switchOrbit(); return; }
+    if (ui.orbitBtn && ui.orbitBtn.contains(target)) { lookMenu(); return; }
     if (parts.fold.contains(target)) { foldPanel(); return; }
     const hit = target.closest('[data-ag]');
     if (hit && (ui.panel.contains(hit) || ui.toks.contains(hit))) { select(byId(hit.dataset.ag)); return; }
@@ -2249,7 +2289,7 @@
     const key = e.key;
     const away = root.dataset.agDesk === '0';
     let used = true;
-    if ((key === 'o' || key === 'O') && root.dataset.agDesk === '1') switchOrbit();
+    if ((key === 'o' || key === 'O') && root.dataset.agDesk === '1') lookMenu();
     else if (agents.length === 0) used = false;
     else if ((key === 'f' || key === 'F') && (!away || car)) foldPanel();
     else {
@@ -2327,7 +2367,7 @@
     swarm,
     /** How long the start-up waits before the swarm arrives: the projector's platform lights first. */
     bootLead: () => (pref.orbit === 'projector' && !narrow.matches && !still.matches ? 500 : 0),
-    /** The orb's look: 'ring', 'projector', 'figure', or 'swarm' for the swarm's last orbit. Remembered on this screen. */
+    /** The orb's look: 'ring', 'projector', 'figure', or 'swarm' for the swarm's last orbit. The swarm's is remembered on this screen; the figure goes back to it after a minute. */
     setLook,
     /** `{ count, waiting, label }` for whoever shows the sessions in one line, or null when there are none; `jarvis:agents` on window says when it changed. */
     summary,

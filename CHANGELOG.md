@@ -15,6 +15,20 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.20.0] - 2026-12-18
+
+### Changed
+
+- **The look is picked from a menu.** The footer's button (O) opens the desk's own menu with the
+  looks in it -- the swarm on a ring, the swarm over a projector, the figure -- instead of stepping
+  through them, so the figure is one choice away rather than two presses. Keys 1-3 pick from it.
+- **The figure goes back to the swarm after a minute.** However it came -- the menu, JARVIS asked
+  to show itself, or `?orb=figure` -- the figure stands for a minute and then the swarm arrives
+  again in the orbit it last had. Asking for it again gives it a whole minute more. The screen no
+  longer remembers the figure, so a page always opens on the swarm.
+- **Asked what it looks like, JARVIS says it can take several forms**, and that this one -- the
+  figure, shown as it answers -- is the most human form it has.
+
 ## [2.19.0] - 2026-12-18
 
 ### Added

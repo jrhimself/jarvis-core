@@ -996,8 +996,9 @@
     }
 
     /* Asked to show itself, JARVIS turns into the figure; asked for the swarm,
-       it goes back. The same as the orbit button, so it is remembered here too;
-       a screen that cannot show the figure (the wall tablet) stays as it is. */
+       it goes back. The same as picking it from the footer's menu, so the
+       figure goes back to the swarm after a minute here too; a screen that
+       cannot show the figure (the wall tablet) stays as it is. */
     if (typeof l.onLook === 'function') {
       l.onLook(function (m) {
         const look = m && m.look === 'figure' ? 'figure' : m && m.look === 'swarm' ? 'swarm' : null;
