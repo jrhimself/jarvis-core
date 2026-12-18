@@ -1943,6 +1943,8 @@ registerProcessor('mic-tap', MicTap);
       onMicLevel(fn) { return bus.on('micLevel', fn); },
       /** Whether the owner is on a call: fn({kind: 'call', on}) on connecting and on every change. */
       onCall(fn) { return bus.on('kind:call', fn); },
+      /** JARVIS changing how it looks, asked to show itself: fn({kind: 'look', look: 'figure'|'swarm'}). */
+      onLook(fn) { return bus.on('kind:look', fn); },
       onUsage(fn) { return bus.on('usage', fn); },
       onSystem(fn) { return bus.on('system', fn); },
       onFocus(fn) { return bus.on('focus', fn); },

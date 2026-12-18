@@ -130,6 +130,7 @@
     'Orbit': 'Baan',
     'Orbit · Ring': 'Baan · Ring',
     'Orbit · Projector': 'Baan · Projector',
+    'Figure': 'Figuur',
   };
   const DICTS = { nl: NL };
   const LOCALES = { en: 'en-GB', nl: 'nl-NL' };

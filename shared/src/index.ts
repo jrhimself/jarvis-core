@@ -325,6 +325,9 @@ export interface DisplayCue {
 }
 
 /** Messages sent by the brain to the HUD. */
+/** How the desk draws JARVIS: the cloud of points, or the particle figure. */
+export type OrbLook = "figure" | "swarm";
+
 export type ServerMessage =
   | {
       kind: "ready";
@@ -380,6 +383,15 @@ export type ServerMessage =
        */
       kind: "call";
       on: boolean;
+    }
+  | {
+      /**
+       * JARVIS, asked to show itself, changing how the desk draws it. Sent only
+       * when it changes: each screen remembers its own look, as it does when
+       * its orbit button is pressed, and one that cannot draw it ignores it.
+       */
+      kind: "look";
+      look: OrbLook;
     }
   | {
       /** Sent before any audio for a turn: whether the brain can speak it. */

@@ -1253,7 +1253,10 @@ function mountFigure() {
 }
 
 function figureFrame() {
-  if (orbStyle !== 'figure' || figure.failed) return;
+  if (orbStyle !== 'figure' || figure.failed) {
+    if (figure.api) { figure.api.destroy(); figure.api = null; }
+    return;
+  }
   if (orbBoot.core <= 0.01) {
     if (figure.api) { figure.api.destroy(); figure.api = null; }
     return;
@@ -1329,13 +1332,31 @@ const initialVoice = (params.get('voice') || 'idle').toLowerCase();
 const usageDevRaw = params.get('usage'); /* e.g. 34,62 or rejected */
 /* The point cloud is the orb. ?orb=rings brings back the ring orb, which reads
    the same state and is kept for the comparison rather than as a setting.
-   ?orb=figure puts the particle figure in its place (orb-figure.js), on the
-   desk only: the wall tablet keeps the swarm, whatever the address says. */
-const orbStyle = params.get('orb') === 'rings' ? 'rings'
-  : params.get('orb') === 'figure' && !TABLET ? 'figure'
-  : 'swarm';
+   The particle figure (orb-figure.js) is the third look of the footer's orbit
+   button, after the ring and the projector, and is remembered on the screen as
+   they are (agents.js); ?orb=figure picks it for one visit. On the desk only:
+   the wall tablet keeps the swarm, whatever the address says. */
+const baseOrb = params.get('orb') === 'rings' ? 'rings' : 'swarm';
+function rememberedLook() {
+  try { return localStorage.getItem('jarvis.agents.orbit'); } catch (e) { return null; }
+}
+let orbStyle = !TABLET && (params.get('orb') === 'figure' || (!params.get('orb') && rememberedLook() === 'figure'))
+  ? 'figure'
+  : baseOrb;
 /* Before agents.js runs: with the figure there is no orbit (agents.css). */
 document.documentElement.classList.toggle('orb-figure', orbStyle === 'figure');
+
+/* The orbit button, or JARVIS asked to show itself, changes the look while the
+   page runs: the figure comes or goes on the next frame (figureFrame), and the
+   swarm, coming back, arrives again from agents.js. */
+function setOrb(style) {
+  const next = style === 'figure' && !TABLET ? 'figure' : baseOrb;
+  if (next === orbStyle) return;
+  orbStyle = next;
+  figure.failed = false;
+  if (figure.host) figure.host.hidden = false;
+  document.documentElement.classList.toggle('orb-figure', next === 'figure');
+}
 /* Default animated. ?t= freezes for shots. ?live=0 forces off. ?live=1 forces on. */
 const animate =
   liveParam === '0' ? false : liveParam === '1' ? true : !hasT || demoBriefing;
@@ -2712,6 +2733,8 @@ window.JarvisV2 = {
   Panels, focusPanel, unfocusPanel, runBootSequence, orbBoot,
   setLiveAudioLevel, setMicLevel, noteDeskSlots, setStateNotice, paintStateCopy,
   hue: () => HUE,
+  setOrb,
+  orb: () => orbStyle,
   tablet: TABLET,
   /* aliases used by live-bridge */
   applyVoicePreset,

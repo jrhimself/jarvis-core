@@ -91,11 +91,18 @@
   function remember(key, value) {
     try { localStorage.setItem(key, value); } catch (e) { /* a private window forgets; the choice still holds for the visit */ }
   }
+  /* The look of the orb, which the footer's button (O) steps through: the
+     swarm on a ring, the swarm over a projector, or the figure (orb-figure.js).
+     The figure has no orbit: its column is laid out as the ring's, which
+     agents.css leaves undrawn, and the sessions are in the panel. The wall
+     tablet steps through the first two only. app.js reads the same key at
+     load, so it knows before this file does whether the figure is wanted. */
+  const LOOKS = window.JARVIS_TABLET ? ['ring', 'projector'] : ['ring', 'projector', 'figure'];
+  const LOOK_LABEL = { ring: 'Orbit · Ring', projector: 'Orbit · Projector', figure: 'Figure' };
+  const stored = recall('jarvis.agents.orbit', LOOKS, 'ring');
   const pref = {
-    /* With the figure (?orb=figure) there is no orbit to choose: the column is
-       laid out as for the ring, which agents.css then leaves undrawn, and the
-       sessions are in the panel. The choice made for the swarm is kept. */
-    orbit: root.classList.contains('orb-figure') ? 'ring' : recall('jarvis.agents.orbit', ['ring', 'projector'], 'ring'),
+    /* ?orb=figure, or ?orb=rings over a remembered figure, wins for the visit. */
+    orbit: root.classList.contains('orb-figure') ? 'figure' : stored === 'figure' ? 'ring' : stored,
     fold: recall('jarvis.agents.fold', ['open', 'min'], 'open'),
   };
   root.dataset.agOrbit = pref.orbit;
@@ -777,7 +784,7 @@
     setAttr(parts.fold, 'aria-expanded', String(!shut));
     setAttr(parts.fold, 'title', t(shut ? 'Expand' : 'Minimise') + ' (F)');
     if (ui.orbitBtn) {
-      setText(ui.orbitBtn, t(pref.orbit === 'projector' ? 'Orbit · Projector' : 'Orbit · Ring'));
+      setText(ui.orbitBtn, t(LOOK_LABEL[pref.orbit] || LOOK_LABEL.ring));
       setAttr(ui.orbitBtn, 'title', t('Orbit') + ' (O)');
     }
     sayStep(false);
@@ -803,15 +810,26 @@
   }
 
   let spray = null; // the swarm arriving once more on its own, when the orbit changes
+  /* The swarm's orbit to go back to when the figure is put away. */
+  let swarmLook = pref.orbit === 'projector' ? 'projector' : 'ring';
   function switchOrbit() {
-    if (root.classList.contains('orb-figure')) return;
-    pref.orbit = pref.orbit === 'ring' ? 'projector' : 'ring';
-    remember('jarvis.agents.orbit', pref.orbit);
-    root.dataset.agOrbit = pref.orbit;
+    setLook(LOOKS[(LOOKS.indexOf(pref.orbit) + 1) % LOOKS.length]);
+  }
+  /* 'swarm' is whichever orbit the swarm last had. A look this screen does not
+     offer -- the figure on the wall tablet -- is left alone. */
+  function setLook(look) {
+    const next = look === 'swarm' ? swarmLook : look;
+    if (LOOKS.indexOf(next) < 0 || next === pref.orbit) return;
+    pref.orbit = next;
+    if (next !== 'figure') swarmLook = next;
+    remember('jarvis.agents.orbit', next);
+    root.dataset.agOrbit = next;
+    if (window.JarvisV2 && typeof window.JarvisV2.setOrb === 'function') window.JarvisV2.setOrb(next === 'figure' ? 'figure' : 'swarm');
     epoch++;
     refresh();
-    /* Ring to projector and back: the swarm lets go and arrives again the new way. */
-    if (live && !still.matches && !boot.on && !narrow.matches && window.JarvisV2 && window.JarvisV2.orbBoot) {
+    /* Into the ring or the projector the swarm lets go and arrives again the
+       new way; the figure assembles out of its own haze. */
+    if (next !== 'figure' && live && !still.matches && !boot.on && !narrow.matches && window.JarvisV2 && window.JarvisV2.orbBoot) {
       spray = { t0: performance.now(), dur: 1500 };
     }
   }
@@ -2309,6 +2327,8 @@
     swarm,
     /** How long the start-up waits before the swarm arrives: the projector's platform lights first. */
     bootLead: () => (pref.orbit === 'projector' && !narrow.matches && !still.matches ? 500 : 0),
+    /** The orb's look: 'ring', 'projector', 'figure', or 'swarm' for the swarm's last orbit. Remembered on this screen. */
+    setLook,
     /** `{ count, waiting, label }` for whoever shows the sessions in one line, or null when there are none; `jarvis:agents` on window says when it changed. */
     summary,
     /** An answer was cut short: its words leave now. */
