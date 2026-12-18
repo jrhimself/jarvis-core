@@ -238,7 +238,7 @@
   }
 
   function split(label, frac, amount, cls) {
-    return '<div class="md-split' + (cls ? ' ' + cls : '') + '"><span>' + esc(label) + '</span><span class="t"><i style="width:' +
+    return '<div class="md-split' + (cls ? ' ' + cls : '') + '"><span title="' + esc(label) + '">' + esc(label) + '</span><span class="t"><i style="width:' +
       Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%"></i></span><b>' + esc(usd(amount)) + '</b></div>';
   }
 
@@ -367,7 +367,11 @@
 
     if (a.repos.length || a.publicMinutes) {
       const top = Math.max(0.01, ...a.repos.map((r) => r.dollars));
-      html += '<div class="md-sec">' + esc(s.ghByRepo) + '</div><div class="md-rows">' +
+      /* Repository names share prefixes (a project and its site, two packs), so
+         the column grows to the longest name instead of cutting at the key
+         width; the stylesheet caps it so the bars keep some room. */
+      const longest = Math.max(s.ghPublic.length, ...a.repos.map((r) => r.name.length));
+      html += '<div class="md-sec">' + esc(s.ghByRepo) + '</div><div class="md-rows repos" style="--name:' + longest + 'ch">' +
         a.repos.map((r) => split(r.name, r.dollars / top, r.dollars)).join('') +
         (a.publicMinutes ? split(s.ghPublic, 1, 0, 'sub') : '') + '</div>';
       const notes = [];

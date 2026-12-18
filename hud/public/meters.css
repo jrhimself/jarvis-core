@@ -67,6 +67,10 @@ html.tablet .pill-meter { display: none; }
 /* What a key cost, and how full a window is: the same thin bar. */
 .md-rows > .md-split { grid-template-columns: 7.2em minmax(0, 1fr) 4.6em; align-items: center; }
 .md-split > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Repository names are longer than key names and differ at the end: the column
+   is as wide as the longest (--name, in ch of this mono face), never narrower
+   than the keys' and never more than 60 % of the row. Past that, the title. */
+.md-rows.repos > .md-split { grid-template-columns: min(max(7.2em, var(--name, 7.2em)), 60%) minmax(0, 1fr) 4.6em; }
 /* A window's reset goes under its name: beside it, it is cut off at this width. */
 .md-rows > .md-split.win { grid-template-columns: 7.2em minmax(0, 1fr) 3.4em; }
 .md-split.win > span:first-child small { display: block; margin: 1px 0 0; font-size: calc(var(--t-meta) * 0.9); }

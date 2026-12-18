@@ -15,6 +15,16 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.24.1] - 2026-12-18
+
+### Fixed
+
+- **Repository names in the GitHub meter's detail are no longer cut off.** The per-repository rows
+  used the column width of the Claude meter's key names, so names that share a beginning -- two
+  packs, a project and its site -- ended in the same few letters and could not be told apart. The
+  name column now grows to the longest name, up to 60 % of the row, and a name that is still too
+  long shows in full on hover.
+
 ## [2.24.0] - 2026-12-18
 
 ### Added
