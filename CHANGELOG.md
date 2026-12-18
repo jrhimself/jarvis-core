@@ -15,6 +15,27 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.19.0] - 2026-12-18
+
+### Added
+
+- **The figure is the orbit button's third look.** The footer's button (O) now steps through the
+  ring, the projector and the figure, and the screen remembers the choice as it does the other two;
+  `?orb=figure` still picks it for one visit. The wall tablet steps through the ring and the
+  projector only.
+- **JARVIS shows itself when asked.** "Laat jezelf zien", "hoe zie je eruit", "show yourself":
+  a new tool, `show_yourself`, turns every open desk into the figure (or back into the swarm, when
+  that is asked for) and JARVIS answers in a sentence. The screens hear it as
+  `{"kind":"look","look":"figure"|"swarm"}` and take it as if their own button had been pressed.
+  Unattended jobs are not offered the tool.
+
+### Fixed
+
+- **With the figure, the agents panel stays where it is.** The orbit's layers were taken out of the
+  page rather than hidden, and the column is laid out from one of them, so the panel rose into the
+  figure and the state line went under it. They are hidden now, and the figure's column is the
+  ring's, to the pixel.
+
 ## [2.18.0] - 2026-12-18
 
 ### Added

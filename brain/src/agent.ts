@@ -78,6 +78,7 @@ import {
   takeOffer,
 } from "./language.js";
 import { createLanguageServer, LANGUAGE_SERVER_NAME, LANGUAGE_TOOLS } from "./language-tools.js";
+import { createLookServer, LOOK_SERVER_NAME, LOOK_TOOLS, looks } from "./look-tools.js";
 import { gapHook } from "./gap-check.js";
 import { jobLine } from "./dev/board.js";
 import { takeTrialOffer } from "./dev/trial.js";
@@ -519,6 +520,9 @@ export class AgentSession {
           // Asks the same dependencies the HUD's panel asks, from the packs this
           // session loaded rather than from a list written here.
           [LANGUAGE_SERVER_NAME]: createLanguageServer(language(), interfaceLanguage(), store),
+          // Asked to show itself, it changes the desk's look. Nobody is looking
+          // at an unattended job, so it is not offered one.
+          ...(this.role === "unattended" ? {} : { [LOOK_SERVER_NAME]: createLookServer(looks()) }),
           // Only where something speaks: a deployment with no voice has no
           // voices to list and nothing to read the next answer with.
           ...(speaks ? { [VOICE_SERVER_NAME]: createVoiceServer(config, voiceChoice()) } : {}),
@@ -552,6 +556,7 @@ export class AgentSession {
           ...(devConfigured ? DEV_TOOLS : []),
           ...SETUP_TOOLS,
           ...LANGUAGE_TOOLS,
+          ...(this.role === "unattended" ? [] : LOOK_TOOLS),
           ...(speaks ? VOICE_TOOLS : []),
           ...TODO_TOOLS,
           ...VISION_TOOLS,

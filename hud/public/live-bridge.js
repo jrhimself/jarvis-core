@@ -995,6 +995,16 @@
       });
     }
 
+    /* Asked to show itself, JARVIS turns into the figure; asked for the swarm,
+       it goes back. The same as the orbit button, so it is remembered here too;
+       a screen that cannot show the figure (the wall tablet) stays as it is. */
+    if (typeof l.onLook === 'function') {
+      l.onLook(function (m) {
+        const look = m && m.look === 'figure' ? 'figure' : m && m.look === 'swarm' ? 'swarm' : null;
+        if (look && window.JarvisAgents && typeof JarvisAgents.setLook === 'function') JarvisAgents.setLook(look);
+      });
+    }
+
     l.onUsage(function (u) {
       if (usageOverride) return;
       const norm = normalizeUsage(u);

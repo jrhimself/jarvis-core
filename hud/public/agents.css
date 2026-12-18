@@ -46,16 +46,17 @@ html.tablet { --ag-inset: calc(50% - 20.5rem); }
 .ag-orbit-front { z-index: 7; }
 .ag-toks { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
 .ag-trace { z-index: 110; color: var(--ag-lap); }
-/* The figure (?orb=figure) has no orbit, ring or projector, and no sessions
-   round it: they are in the panel. The two sides of the bay keep their room,
-   so nothing under the figure moves when it is chosen. */
+/* The figure has no orbit, ring or projector, and no sessions round it: they
+   are in the panel. Hidden, never taken out: the column is laid out from the
+   tokens' layer (agents.js measures it), and a layer with no box collapses the
+   column, which lifted the panel into the figure. So the figure's column is the
+   ring's, to the pixel, with nothing drawn in it but the figure. */
 html.orb-figure .ag-orbit,
 html.orb-figure .ag-toks,
 html.orb-figure .ag-trace,
 html.orb-figure .ag-lap-chip,
 html.orb-figure .ag-scan,
-html.orb-figure #btn-orbit { display: none !important; }
-html.orb-figure .ag-you { visibility: hidden; }
+html.orb-figure .ag-you { visibility: hidden !important; }
 /* The name is cut out of whatever drifts behind it. */
 .ag-orbit .sec { font: 600 var(--t-label) var(--font); letter-spacing: var(--caps); fill: hsla(var(--hue), 90%, 84%, 0.85); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
 .ag-orbit .sec .n { fill: hsla(var(--hue), 60%, 80%, 0.5); }
