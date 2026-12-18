@@ -1,0 +1,89 @@
+/* Copied from hud/public/meters.css on 2026-12-18 so the new pill sits beside the live two exactly. */
+/* The two meters in the header and their detail (meters.js).
+   Decided in docs/mockups/2026-12-18-usage-meters. One colour per level: cyan
+   while it lasts, amber when it will not, red when it is gone, grey when
+   nobody knows. */
+
+:root { --meter-amber: hsl(38, 100%, 62%); }
+.pill-meter, .meter-detail { --lvl: var(--cyan); --lvl-glow: var(--cyan-glow); }
+.pill-meter[data-lvl="low"], .meter-detail[data-lvl="low"] { --lvl: var(--meter-amber); --lvl-glow: hsla(38, 100%, 60%, 0.55); }
+.pill-meter[data-lvl="out"], .meter-detail[data-lvl="out"] { --lvl: var(--red); --lvl-glow: rgba(255, 77, 90, 0.55); }
+.pill-meter[data-lvl="unknown"], .meter-detail[data-lvl="unknown"] { --lvl: var(--ink-3); --lvl-glow: transparent; }
+
+/* ---------- the pills ---------- */
+.pill-meter { cursor: pointer; padding-right: 11px; font: 600 var(--t-label)/1.2 var(--font); transition: border-color 0.2s, box-shadow 0.2s; }
+.pill-meter:hover, .pill-meter[aria-expanded="true"] { border-color: var(--hair-hot); box-shadow: 0 0 14px -4px var(--lvl-glow); }
+.pill-meter:focus-visible { outline: 1px solid var(--cyan); outline-offset: 2px; }
+.pill-meter-label { color: var(--ink-3); }
+.pill-meter-val { color: var(--ink); font-variant-numeric: tabular-nums; }
+.pill-meter .dot { background: var(--lvl); box-shadow: 0 0 8px var(--lvl-glow); animation: none; }
+.pill-meter[data-lvl="low"], .pill-meter[data-lvl="out"] { border-color: color-mix(in srgb, var(--lvl) 55%, transparent); background: color-mix(in srgb, var(--lvl) 10%, transparent); }
+.pill-meter[data-lvl="low"] .pill-meter-val, .pill-meter[data-lvl="out"] .pill-meter-val { color: var(--lvl); }
+.pill-meter[data-lvl="unknown"] .pill-meter-val { color: var(--ink-3); }
+/* The voice's gauge: eight ticks, lit for what is left. */
+.meter-ticks { display: inline-grid; grid-template-columns: repeat(8, 3px); gap: 1.5px; height: 9px; align-items: end; }
+.meter-ticks i { height: 100%; border-radius: 0.5px; background: hsla(var(--hue), 80%, 65%, 0.16); }
+.meter-ticks i.on { background: var(--lvl); box-shadow: 0 0 5px var(--lvl-glow); }
+.pill-meter[data-lvl="out"] .meter-ticks i:first-child { background: var(--lvl); animation: meter-blink 1.6s steps(2) infinite; }
+@keyframes meter-blink { 50% { opacity: 0.15; } }
+/* The wall tablet is the house's screen; the meters are the desk's business. */
+html.tablet .pill-meter { display: none; }
+
+/* ---------- the detail, in the menu's glass ---------- */
+.jm.meter-detail { width: 22rem; max-width: calc(100vw - 16px); padding: 6px 6px 10px; box-shadow: inset 0 1px 0 hsla(var(--hue), 100%, 88%, 0.09), 0 0 0 1px hsla(var(--hue), 90%, 65%, 0.08), 0 22px 44px -16px rgba(0, 0, 0, 0.9), 0 0 30px -12px var(--lvl-glow); }
+.meter-detail .jm-h b::before { background: var(--lvl); box-shadow: 0 0 6px var(--lvl); }
+.md { padding: 0 10px; }
+.md-fig { display: flex; align-items: baseline; gap: 7px; margin: 6px 0 9px; }
+.md-fig b { color: #fff; font: 200 calc(var(--t-title) * 1.9)/0.9 var(--font); letter-spacing: -0.01em; text-shadow: 0 0 18px var(--lvl-glow); font-variant-numeric: tabular-nums; }
+.md-fig em { color: var(--ink-3); font: 400 var(--t-meta)/1 var(--mono); font-style: normal; }
+.md-fig .pct { margin-left: auto; color: var(--lvl); font: 300 var(--t-title)/1 var(--font); text-shadow: 0 0 10px var(--lvl-glow); white-space: nowrap; }
+.md-fig .pct small { color: var(--ink-3); font: 400 var(--t-meta)/1 var(--mono); margin: 0 4px; }
+
+/* One tick per day of the voice's period: spent, still covered at this pace, or without a voice. */
+.md-bar { position: relative; height: 28px; }
+.md-ticks { position: absolute; left: 0; right: 0; bottom: 0; height: 11px; display: grid; grid-template-columns: repeat(var(--n, 31), 1fr); gap: 2px; }
+.md-ticks i { border-radius: 1px; background: hsla(var(--hue), 80%, 65%, 0.13); }
+.md-ticks i.on { background: var(--lvl); box-shadow: 0 0 6px var(--lvl-glow); }
+.md-ticks i.dry { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--lvl) 35%, transparent) 0 2px, transparent 2px 4px); }
+.md-mark { position: absolute; bottom: -3px; width: 0; height: 16px; border-left: 1px solid var(--cyan-bright); box-shadow: 0 0 8px var(--cyan); }
+.md-mark span { position: absolute; bottom: 100%; left: 0; translate: -50% -1px; white-space: nowrap; color: var(--cyan-bright); font: 600 calc(var(--t-label) * 0.9)/1 var(--font); letter-spacing: 0.14em; text-transform: uppercase; }
+.md-mark::after { content: ""; position: absolute; top: -1px; left: -3px; width: 5px; height: 5px; background: var(--cyan-bright); transform: rotate(45deg); }
+
+/* Claude: a bar a day of the month; days not in yet hatched, days to come flat. */
+.md-days { height: 34px; display: grid; grid-template-columns: repeat(var(--n, 31), 1fr); gap: 2px; align-items: end; }
+.md-days i { border-radius: 1px 1px 0 0; background: color-mix(in srgb, var(--lvl) 55%, transparent); min-height: 2px; }
+.md-days i.today { background: #fff; box-shadow: 0 0 8px var(--lvl); }
+.md-days i.lag { height: 100%; background: repeating-linear-gradient(135deg, hsla(var(--hue), 60%, 70%, 0.22) 0 2px, transparent 2px 4px); }
+.md-days i.later { height: 2px; background: hsla(var(--hue), 80%, 65%, 0.1); }
+
+.md-axis { display: flex; justify-content: space-between; margin-top: 5px; color: var(--ink-3); font: 400 calc(var(--t-meta) * 0.92)/1 var(--mono); }
+.md-sec { margin: 12px 0 6px; color: var(--ink-3); font: 600 calc(var(--t-label) * 0.95)/1 var(--font); letter-spacing: var(--caps); text-transform: uppercase; }
+.md-rows { display: grid; gap: 5px; margin-top: 12px; }
+.md-sec + .md-rows { margin-top: 0; }
+.md-rows > div { display: grid; grid-template-columns: 7.2em minmax(0, 1fr); gap: 10px; align-items: baseline; color: var(--ink-3); font: 400 var(--t-meta)/1.35 var(--mono); }
+.md-rows b { color: var(--ink); font: 400 var(--t-body)/1.35 var(--font); font-variant-numeric: tabular-nums; }
+.md-rows .warn b { color: var(--lvl); }
+.md-rows small { color: var(--ink-3); font: 400 var(--t-meta)/1 var(--mono); margin-left: 4px; }
+
+/* What a key cost, and how full a window is: the same thin bar. */
+.md-rows > .md-split { grid-template-columns: 7.2em minmax(0, 1fr) 4.6em; align-items: center; }
+.md-split > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A window's reset goes under its name: beside it, it is cut off at this width. */
+.md-rows > .md-split.win { grid-template-columns: 7.2em minmax(0, 1fr) 3.4em; }
+.md-split.win > span:first-child small { display: block; margin: 1px 0 0; font-size: calc(var(--t-meta) * 0.9); }
+.md-split .t { height: 3px; border-radius: 1px; background: hsla(var(--hue), 40%, 30%, 0.35); overflow: hidden; }
+.md-split .t i { display: block; height: 100%; background: var(--c, var(--lvl)); box-shadow: 0 0 6px var(--lvl-glow); }
+.md-split b { justify-self: end; font: 400 var(--t-meta)/1.35 var(--mono); }
+.md-split.win b { color: var(--c, var(--ink)); }
+/* The subscription beside the keys: paid another way, so quieter and outside the total. */
+.md-rows > .md-split.sub { margin-top: 6px; padding-top: 7px; border-top: 1px dashed var(--hair-2); }
+.md-split.sub b { color: var(--ink-3); }
+.md-split.sub .t i { background: repeating-linear-gradient(135deg, hsla(var(--hue), 60%, 70%, 0.35) 0 2px, transparent 2px 4px); box-shadow: none; }
+.md-subnote { margin-top: 4px; color: var(--ink-3); font: 400 calc(var(--t-meta) * 0.92)/1.4 var(--font); }
+
+.md-note { margin-top: 10px; padding: 7px 9px; border-radius: 2px; border-left: 2px solid var(--lvl); background: color-mix(in srgb, var(--lvl) 9%, transparent); color: var(--ink-2); font: 400 var(--t-meta)/1.45 var(--font); }
+.md-foot { margin-top: 10px; color: var(--ink-3); font: 400 calc(var(--t-meta) * 0.92)/1.4 var(--mono); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pill-meter[data-lvl="out"] .meter-ticks i:first-child { animation: none; }
+}

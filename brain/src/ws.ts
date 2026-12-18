@@ -33,6 +33,7 @@ import { modelChoice } from "./model-choice.js";
 import { FocusGate, panelOfDisplay } from "./focus.js";
 import { onPlanUsage, planUsage } from "./plan.js";
 import { claudeCostNow, onClaudeCost } from "./claude-cost.js";
+import { actionsUsageNow, onActionsUsage } from "./github-actions.js";
 import { meters } from "./meters.js";
 import { onVoiceCredits, voiceCreditsNow } from "./voice/balance.js";
 import { METRICS_INTERVAL_MS, readMetrics } from "./metrics.js";
@@ -187,7 +188,7 @@ export function attachWebsocket(server: HttpsServer, path = "/ws", calls?: CallW
           send({ kind: "done", turnId, durationMs, expectsReply, ...(briefing === true ? { briefing: true } : {}) });
           focus.unfocus();
           releaseDesk();
-          // A turn is what spends both meters; they are read again once it settles.
+          // A turn is what spends the voice and Claude; they are read again once it settles.
           meters()?.afterTurn();
         },
         onError: (turnId, message) => {
@@ -255,6 +256,9 @@ export function attachWebsocket(server: HttpsServer, path = "/ws", calls?: CallW
     const knownCost = claudeCostNow();
     if (knownCost !== null) send({ kind: "claude_cost", cost: knownCost });
     const forgetCost = onClaudeCost((cost) => send({ kind: "claude_cost", cost }));
+    const knownActions = actionsUsageNow();
+    if (knownActions !== null) send({ kind: "actions_usage", actions: knownActions });
+    const forgetActions = onActionsUsage((actions) => send({ kind: "actions_usage", actions }));
     meters()?.opened();
 
     // The language switch: where it stands, and every flip after, whichever
@@ -470,6 +474,7 @@ export function attachWebsocket(server: HttpsServer, path = "/ws", calls?: CallW
       forgetPlan();
       forgetCredits();
       forgetCost();
+      forgetActions();
       forgetHealth();
       forgetBoard();
       forgetLang();

@@ -15,10 +15,11 @@
  * warning is given until a few days have passed.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { formatter, type SpeechLang, type VoiceCredits } from "@jarvis/shared";
+
+import { noteSaidIn, readSaidIn } from "../said.js";
 
 /** What a service says about its meter. `limit` and `resetsAt` are null where it has neither. */
 export interface Balance {
@@ -234,30 +235,12 @@ export function publishVoiceCredits(next: VoiceCredits): void {
 
 /** What was already said in the period that resets at `resetsAt`. */
 export function readSaid(resetsAt: string | null): string[] {
-  if (saidPath === "") return [];
-  try {
-    const parsed = JSON.parse(readFileSync(saidPath, "utf8")) as unknown;
-    if (typeof parsed !== "object" || parsed === null) return [];
-    const record = parsed as Record<string, unknown>;
-    if (record["period"] !== (resetsAt ?? "none")) return [];
-    const keys = record["said"];
-    return Array.isArray(keys) ? keys.filter((key): key is string => typeof key === "string") : [];
-  } catch {
-    return [];
-  }
+  return readSaidIn(saidPath, resetsAt ?? "none");
 }
 
 /** Remembers that a warning was said in this period. */
 export function noteSaid(resetsAt: string | null, key: string): void {
-  if (saidPath === "") return;
-  const said = readSaid(resetsAt);
-  if (!said.includes(key)) said.push(key);
-  try {
-    mkdirSync(join(saidPath, ".."), { recursive: true });
-    writeFileSync(saidPath, `${JSON.stringify({ period: resetsAt ?? "none", said })}\n`, "utf8");
-  } catch (error) {
-    console.error("voice: could not remember the warning:", error);
-  }
+  noteSaidIn(saidPath, resetsAt ?? "none", key, "voice");
 }
 
 /** Back to knowing nothing. For the tests, which share this module. */

@@ -1,5 +1,6 @@
 /**
- * Asking about the meters: "hoeveel stem heb ik nog?", "wat kost Claude?".
+ * Asking about the meters: "hoeveel stem heb ik nog?", "wat kost Claude?",
+ * "hoeveel GitHub-minuten heb ik nog?".
  *
  * Both answer from the same figures the header shows, fetched fresh, so what
  * JARVIS says and what the screen says cannot disagree. Every figure goes back
@@ -13,6 +14,7 @@ import {
   answer,
   formatLocal,
   locale,
+  type ActionsUsage,
   type ClaudeCost,
   type HudTile,
   type PackAnswer,
@@ -22,6 +24,7 @@ import {
 
 import { refreshClaudeCost } from "./claude-cost.js";
 import type { Config } from "./config.js";
+import { refreshActionsUsage } from "./github-actions.js";
 import type { MemoryStore } from "./memory/store.js";
 import { planUsage } from "./plan.js";
 import { refreshVoiceCredits } from "./voice/index.js";
@@ -139,6 +142,60 @@ export function claudeCostAnswer(cost: ClaudeCost, plan: PlanUsage | null): Pack
   return answer(parts.join(" "), facts);
 }
 
+function utcDay(iso: string): string {
+  return formatLocal(new Date(iso), { day: "numeric", month: "long", timeZone: "UTC" });
+}
+
+/** What the Actions tool says. Pure. */
+export function actionsAnswer(usage: ActionsUsage | null): PackAnswer {
+  if (usage === null) {
+    return answer("No GitHub billing token is configured, so what GitHub Actions has used is not known here.");
+  }
+  if (usage.used === null) {
+    const last = usage.lastKnown;
+    if (last === null || usage.included <= 0) return answer("GitHub did not answer, so what Actions has used this month is not known right now.");
+    const when = formatLocal(new Date(last.at), { hour: "2-digit", minute: "2-digit" });
+    const percent = Math.min(100, Math.round((last.used / usage.included) * 100));
+    return answer(`GitHub did not answer. At ${when} Actions had used ${percent}% of this month's free time.`);
+  }
+  const facts: HudTile[] = [];
+  const parts: string[] = [];
+  const covered = Math.min(usage.used, usage.included);
+  const percent = usage.included > 0 ? Math.min(100, Math.round((covered / usage.included) * 100)) : 100;
+  const minutes = whole(usage.minutes ?? 0);
+  // What is used leads, as on the screen.
+  parts.push(
+    `This month GitHub Actions has used ${percent}% of its free runner time in private repositories: ` +
+      `${dollars(covered)} of ${dollars(usage.included)}, about ${minutes} minutes.`,
+  );
+  facts.push({ label: "Actions used", value: `${percent}%`, on: usage.level === "ok" });
+  facts.push({ label: "Minutes", value: minutes });
+  const billed = usage.billed ?? 0;
+  if (usage.level === "out") {
+    const since = usage.outSince === null ? "" : ` since ${utcDay(usage.outSince)}`;
+    parts.push(
+      billed > 0
+        ? `The free part is used up${since}; what runs now is billed, ${dollars(billed)} so far this month.`
+        : `The free part is used up${since}. Until the reset on ${utcDay(usage.resetsAt)}, runs in private repositories cost money, or do not run without a budget.`,
+    );
+    facts.push({ label: "Billed", value: dollars(billed), on: billed === 0 });
+  } else if (usage.runsOutAt !== null) {
+    const short = Math.max(1, Math.round((Date.parse(usage.resetsAt) - Date.parse(usage.runsOutAt)) / 86_400_000));
+    parts.push(`At this month's pace it runs out around ${utcDay(usage.runsOutAt)}, ${short} days before the reset on ${utcDay(usage.resetsAt)}.`);
+  } else {
+    parts.push(`At this month's pace it lasts until the reset on ${utcDay(usage.resetsAt)}.`);
+  }
+  const top = usage.repos[0];
+  if (top !== undefined && usage.used > 0) {
+    parts.push(`Most of it went to ${top.name} (${dollars(top.dollars)}).`);
+  }
+  if ((usage.publicMinutes ?? 0) > 0) {
+    parts.push(`Runs in public repositories are free and not counted (${whole(usage.publicMinutes ?? 0)} minutes).`);
+  }
+  facts.push({ label: "Resets", value: utcDay(usage.resetsAt) });
+  return answer(parts.join(" "), facts);
+}
+
 export function createMetersServer(config: Config, store: MemoryStore) {
   const voiceCredits = tool(
     "voice_credits",
@@ -160,5 +217,19 @@ export function createMetersServer(config: Config, store: MemoryStore) {
     async () => claudeCostAnswer(await refreshClaudeCost(config, store), planUsage()),
     { annotations: { readOnlyHint: true, openWorldHint: true } },
   );
-  return createSdkMcpServer({ name: METERS_SERVER_NAME, version: "1.0.0", tools: [voiceCredits, claudeCost] });
+  const githubActions = tool(
+    "github_actions",
+    "How much of this month's free GitHub Actions time is used, whether it lasts until the reset, and what the " +
+      "runs cost per repository, including anything billed beyond the free part. Call it for " +
+      "'hoeveel GitHub-minuten heb ik nog', 'zijn mijn Actions-minuten op', 'wat kost GitHub Actions', " +
+      "'how many Actions minutes are left'. Answer in a sentence or two with the figures it gives.",
+    {},
+    async () => actionsAnswer(await refreshActionsUsage(config)),
+    { annotations: { readOnlyHint: true, openWorldHint: true } },
+  );
+  return createSdkMcpServer({
+    name: METERS_SERVER_NAME,
+    version: "1.0.0",
+    tools: [voiceCredits, claudeCost, githubActions],
+  });
 }

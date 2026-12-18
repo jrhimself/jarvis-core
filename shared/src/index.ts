@@ -619,6 +619,11 @@ export type ServerMessage =
       cost: ClaudeCost;
     }
   | {
+      /** How much of the month's free GitHub Actions time is used, on connecting and on change. */
+      kind: "actions_usage";
+      actions: ActionsUsage;
+    }
+  | {
       /**
        * What every delegation slot is doing: sent when a page connects and
        * again whenever a job is handed on, judged, dropped or ended.
@@ -742,6 +747,61 @@ export interface ClaudeCost {
     /** Where it went: conversation, runners, the nightly passes, the rest. */
     kinds: CostLine[];
   };
+  at: string;
+}
+
+/** One private repository's share of the month's Actions time. */
+export interface ActionsRepo {
+  /** The repository's name, without its owner. */
+  name: string;
+  /** What its runs cost at GitHub's prices, before the free part is taken off. */
+  dollars: number;
+  minutes: number;
+  /** The runner most of that cost went to: a Windows or macOS minute uses the free part faster. */
+  runner: "linux" | "windows" | "macos" | "other";
+}
+
+/**
+ * How much of the month's free GitHub Actions time is used, and whether it lasts.
+ *
+ * GitHub counts the free part in dollars of runner time, so `used` and
+ * `included` are dollars and the minutes are shown beside them. Only private
+ * repositories count: runs in public ones are free and kept apart in
+ * `publicMinutes`. As with the voice, the brain works out the pace and the
+ * level, because it also decides whether to say something about it.
+ */
+export interface ActionsUsage {
+  /** The month these figures cover, UTC, as YYYY-MM: GitHub meters the calendar month. */
+  month: string;
+  /** When the month began and when the free part starts again, ISO 8601. */
+  periodStart: string;
+  resetsAt: string;
+  /** The free part of the month, in dollars. */
+  included: number;
+  /** What the private repositories' runs cost at GitHub's prices; null when GitHub did not answer. */
+  used: number | null;
+  minutes: number | null;
+  /** What GitHub bills beyond the free part, or null when not known. */
+  billed: number | null;
+  /** Per private repository, the largest first. */
+  repos: ActionsRepo[];
+  /** Minutes run in public repositories: free, and not counted. */
+  publicMinutes: number | null;
+  /** Spent per day so far this month, in dollars and in minutes; null while that cannot be said. */
+  perDay: number | null;
+  minutesPerDay: number | null;
+  /** When the free part runs out at that pace, ISO 8601; null when it lasts until the reset. */
+  runsOutAt: string | null;
+  /** The day the free part ran out, ISO 8601, or null while it has not. */
+  outSince: string | null;
+  /**
+   * ok: lasts until the reset; low: runs out before it at this pace; out: the
+   * free part is used up; unknown: GitHub did not answer.
+   */
+  level: "ok" | "low" | "out" | "unknown";
+  /** The last figure that was known, for a screen to show while GitHub is silent. */
+  lastKnown: { used: number; at: string } | null;
+  /** When this was learned. */
   at: string;
 }
 
