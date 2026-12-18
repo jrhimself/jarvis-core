@@ -34,6 +34,7 @@ import type {
   PackSetup,
   PackWatch,
   PackDeskSlot,
+  PackRefresh,
 } from "@jarvis/shared";
 import { NO_DELEGATE } from "@jarvis/shared";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -128,6 +129,8 @@ export interface Packs {
   watch: PackWatch[];
   /** Standing HUD desk windows declared by the packs that started. */
   desk: PackDeskSlot[];
+  /** Desk windows to keep current on a clock, from the packs that offered any. */
+  refresh: PackRefresh[];
   /**
    * One entry per directory under `packs/`, whatever became of it.
    *
@@ -348,6 +351,7 @@ export async function loadPacks(root: string, context: PackContext): Promise<Pac
   const probes: Record<string, () => Promise<string>> = {};
   const watch: PackWatch[] = [];
   const desk: PackDeskSlot[] = [];
+  const refresh: PackRefresh[] = [];
 
   for (const { pack } of packs) {
     // Carried on every report, running or not: what a pack is for and what it
@@ -424,6 +428,23 @@ export async function loadPacks(root: string, context: PackContext): Promise<Pac
       }
     }
 
+    // A reading with no clock, or no subject to put it under, is a mistake in
+    // the pack rather than a preference, and is said so rather than guessed at.
+    for (const entry of setup.refresh ?? []) {
+      const topic = typeof entry.topic === "string" ? entry.topic.trim() : "";
+      if (
+        topic === "" ||
+        typeof entry.read !== "function" ||
+        typeof entry.every !== "number" ||
+        !Number.isFinite(entry.every) ||
+        entry.every <= 0
+      ) {
+        problems.push(`refresh "${topic || "?"}" needs a topic, a read and minutes between readings`);
+        continue;
+      }
+      refresh.push({ topic, every: entry.every, read: entry.read });
+    }
+
     tools.push(...setup.tools);
     if (setup.persona !== undefined && setup.persona !== "") persona.push(setup.persona);
     if (setup.prompt !== undefined) blocks.push(setup.prompt);
@@ -450,6 +471,6 @@ export async function loadPacks(root: string, context: PackContext): Promise<Pac
     console.log(`packs: ${pack.name}`);
   }
 
-  return { servers, tools, persona, blocks, delegate, probes, watch, desk, reports };
+  return { servers, tools, persona, blocks, delegate, probes, watch, desk, refresh, reports };
 }
 

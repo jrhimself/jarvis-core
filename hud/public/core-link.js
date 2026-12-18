@@ -1011,7 +1011,10 @@ registerProcessor('mic-tap', MicTap);
     }
 
     function handleDisplay(m) {
-      const sticky = topics.stickyTopicOf(m.payload);
+      /* The desk clock names the window it read; that beats guessing it back
+         from the title, which a pack is free to word as it likes. */
+      const named = typeof m.topic === 'string' && m.topic ? m.topic : '';
+      const sticky = named || topics.stickyTopicOf(m.payload);
       /* Title → topic only when a WINDOW_TOPICS key hits (desk alias / pack). Do not
          invent panel ids from the first title word (v1 used that for transient cards;
          v2-next routes topic-less displays to free cards via panelId 'display'). */
@@ -1041,7 +1044,9 @@ registerProcessor('mic-tap', MicTap);
       });
       /* Interim focus derivation: ONLY if Core never sent focus on this connection.
          When Core is current (PR #11), it emits focus with the same cue — do not double-fire. */
-      if (!coreFocusSeen && turn) {
+      /* A display with no turn is the brain keeping a window current, never a
+         reason to light it -- even when it lands in the middle of a turn. */
+      if (!coreFocusSeen && turn && m.turnId) {
         const pid = sticky
           ? (topics.panelIdOfTopic(sticky) || sticky)
           : (panelId && panelId !== 'display' ? panelId : null);

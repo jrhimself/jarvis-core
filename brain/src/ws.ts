@@ -19,6 +19,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 
 import { packSummary } from "./agent.js";
 import { mergeDeskSlots } from "./desk.js";
+import { deskClock, type DeskReading } from "./desk-refresh.js";
 import { loadConfig } from "./config.js";
 import { Conversation } from "./conversation.js";
 import { interfaceLanguage, language } from "./language.js";
@@ -121,6 +122,28 @@ export function attachWebsocket(server: HttpsServer, path = "/ws", calls?: CallW
     // without reading a binding that does not exist yet.
     let conversation!: Conversation;
 
+    // Desk windows the clock keeps current. A new reading that arrives while
+    // a turn is being answered waits for the end of it: the window should not
+    // change under the sentence that is about it, and a briefing said again
+    // puts its own windows up, which the current ones then replace.
+    const heldDesk = new Map<string, DeskReading>();
+    const deskWindow = (reading: DeskReading): void =>
+      send({
+        kind: "display",
+        id: `desk:${reading.topic}`,
+        payload: reading.payload,
+        dismiss: { mode: "manual" },
+        topic: reading.topic,
+      });
+    const takeDeskReading = (reading: DeskReading): void => {
+      if (conversation.busy) heldDesk.set(reading.topic, reading);
+      else deskWindow(reading);
+    };
+    const releaseDesk = (): void => {
+      for (const reading of heldDesk.values()) deskWindow(reading);
+      heldDesk.clear();
+    };
+
     const noteFacts = tileFeed((source, topic, tiles) => {
       send({ kind: "tiles", source, topic: topic.id, topicLabel: topic.label, tiles });
       // Standing watchers also flow through here; only light a panel while a
@@ -139,6 +162,7 @@ export function attachWebsocket(server: HttpsServer, path = "/ws", calls?: CallW
           send({ kind: "display", turnId, id, payload, dismiss, cue });
           const panel = panelOfDisplay(payload);
           if (panel !== null) focus.focus(panel, cue);
+          deskClock().shown(panel, payload);
         },
         onVoice: (turnId, available, reason, lang, fx) =>
           send({
@@ -159,12 +183,14 @@ export function attachWebsocket(server: HttpsServer, path = "/ws", calls?: CallW
         onDone: (turnId, durationMs, expectsReply, briefing) => {
           send({ kind: "done", turnId, durationMs, expectsReply, ...(briefing === true ? { briefing: true } : {}) });
           focus.unfocus();
+          releaseDesk();
           // A turn is what spends both meters; they are read again once it settles.
           meters()?.afterTurn();
         },
         onError: (turnId, message) => {
           send({ kind: "error", turnId, message });
           focus.unfocus();
+          releaseDesk();
         },
       },
       { idleMs: config.sessionIdleMs, maxTurns: config.sessionMaxTurns },
@@ -205,6 +231,13 @@ export function attachWebsocket(server: HttpsServer, path = "/ws", calls?: CallW
       for (const reading of hub.readings()) send({ kind: "live", ...reading });
       forgetLive = hub.onReading((reading) => send({ kind: "live", ...reading }));
     });
+
+    // The desk windows as the clock last read them, and every new reading
+    // after. A page that opens after the clock went idle -- no page, no
+    // reading -- has the due ones read now rather than at the next minute.
+    for (const reading of deskClock().readings()) takeDeskReading(reading);
+    const forgetDesk = deskClock().onReading(takeDeskReading);
+    void deskClock().tick();
 
     // The plan's pill: what is known now, and every change after.
     const known = planUsage();
@@ -347,6 +380,7 @@ export function attachWebsocket(server: HttpsServer, path = "/ws", calls?: CallW
       if (message.kind === "cancel") {
         conversation.cancel(message.turnId);
         focus.unfocus();
+        releaseDesk();
         return;
       }
 
@@ -429,6 +463,7 @@ export function attachWebsocket(server: HttpsServer, path = "/ws", calls?: CallW
       forgetLiveSession();
       cancelLiveWait();
       forgetLive();
+      forgetDesk();
       forgetPlan();
       forgetCredits();
       forgetCost();
