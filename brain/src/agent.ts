@@ -94,6 +94,7 @@ import {
   planUsage,
 } from "./plan.js";
 import { createSetupServer, SETUP_SERVER_NAME, SETUP_TOOLS } from "./setup-tools.js";
+import { createMetersServer, METERS_SERVER_NAME, METERS_TOOLS } from "./meter-tools.js";
 import { createVoiceServer, VOICE_SERVER_NAME, VOICE_TOOLS } from "./voice-tools.js";
 import { voiceChoice } from "./voice/choice.js";
 import { voiceConfigured } from "./voice/index.js";
@@ -523,6 +524,9 @@ export class AgentSession {
           // Asked to show itself, it changes the desk's look. Nobody is looking
           // at an unattended job, so it is not offered one.
           ...(this.role === "unattended" ? {} : { [LOOK_SERVER_NAME]: createLookServer(looks()) }),
+          // What the header's two meters show, asked out loud. Somebody asks it;
+          // an unattended job has nobody to tell.
+          ...(this.role === "unattended" ? {} : { [METERS_SERVER_NAME]: createMetersServer(config, store) }),
           // Only where something speaks: a deployment with no voice has no
           // voices to list and nothing to read the next answer with.
           ...(speaks ? { [VOICE_SERVER_NAME]: createVoiceServer(config, voiceChoice()) } : {}),
@@ -557,6 +561,7 @@ export class AgentSession {
           ...SETUP_TOOLS,
           ...LANGUAGE_TOOLS,
           ...(this.role === "unattended" ? [] : LOOK_TOOLS),
+          ...(this.role === "unattended" ? [] : METERS_TOOLS),
           ...(speaks ? VOICE_TOOLS : []),
           ...TODO_TOOLS,
           ...VISION_TOOLS,

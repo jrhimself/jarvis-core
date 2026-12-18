@@ -10,11 +10,12 @@
 
 import { existsSync } from "node:fs";
 
-import type { SpeechLang } from "@jarvis/shared";
+import type { SpeechLang, VoiceCredits } from "@jarvis/shared";
 
 import type { Config } from "../config.js";
+import { creditsFrom, publishVoiceCredits, voiceCreditsNow, type Balance } from "./balance.js";
 import { elevenLabsVoices, piperVoices, type VoiceOption } from "./catalogue.js";
-import { remainingCharacters, Voice, voiceIdFor } from "./elevenlabs.js";
+import { elevenLabsBalance, Voice, voiceIdFor } from "./elevenlabs.js";
 import { FishVoice, fishCreditsLeft, fishVoiceIdFor } from "./fish.js";
 import { PCM_RATE } from "./pace.js";
 import { PiperVoice, piperVoiceIdFor } from "./piper.js";
@@ -91,12 +92,46 @@ export function voicesCanBeFetched(config: Config): boolean {
 }
 
 /**
+ * What the chosen service meters, or null when nothing is: Piper runs here, and
+ * a free Fish model counts nothing. Where this is null there is no balance to
+ * show, which is different from a balance that could not be read.
+ */
+export function voiceMeter(config: Config): VoiceCredits["unit"] | null {
+  if (config.voiceProvider === "piper") return null;
+  if (config.voiceProvider === "fish") return config.fishModel.endsWith("-free") ? null : "dollars";
+  return "credits";
+}
+
+/** The service's meter as it stands, or null when it cannot be read. */
+export async function voiceBalance(config: Config): Promise<Balance | null> {
+  if (voiceMeter(config) === null) return null;
+  if (config.voiceProvider === "fish") {
+    const left = await fishCreditsLeft(config);
+    return left === null ? null : { left, limit: null, resetsAt: null };
+  }
+  return elevenLabsBalance(config);
+}
+
+/**
+ * Asks the service again, tells every screen, and hands back what it found.
+ * Null when nothing is metered at all.
+ */
+export async function refreshVoiceCredits(config: Config, now = new Date()): Promise<VoiceCredits | null> {
+  const unit = voiceMeter(config);
+  // A deployment that never set a voice up has nothing run out; it has none.
+  if (unit === null || !voiceConfigured(config)) return null;
+  const balance = await voiceBalance(config);
+  const credits = creditsFrom(balance, unit, now, voiceCreditsNow()?.lastKnown ?? null);
+  publishVoiceCredits(credits);
+  return credits;
+}
+
+/**
  * What is left to spend, in the service's own unit, or null when it cannot or
  * need not be known. Zero means the key is missing.
  */
-export function voiceCreditsLeft(config: Config): Promise<number | null> {
-  if (config.voiceProvider === "piper") return Promise.resolve(null);
-  return config.voiceProvider === "fish" ? fishCreditsLeft(config) : remainingCharacters(config);
+export async function voiceCreditsLeft(config: Config): Promise<number | null> {
+  return (await refreshVoiceCredits(config))?.left ?? null;
 }
 
 /**

@@ -31,6 +31,9 @@ import { memory } from "./memory/store.js";
 import { modelChoice } from "./model-choice.js";
 import { FocusGate, panelOfDisplay } from "./focus.js";
 import { onPlanUsage, planUsage } from "./plan.js";
+import { claudeCostNow, onClaudeCost } from "./claude-cost.js";
+import { meters } from "./meters.js";
+import { onVoiceCredits, voiceCreditsNow } from "./voice/balance.js";
 import { METRICS_INTERVAL_MS, readMetrics } from "./metrics.js";
 import { tileFeed } from "./tiles.js";
 import { brainVersion } from "./version.js";
@@ -156,6 +159,8 @@ export function attachWebsocket(server: HttpsServer, path = "/ws", calls?: CallW
         onDone: (turnId, durationMs, expectsReply, briefing) => {
           send({ kind: "done", turnId, durationMs, expectsReply, ...(briefing === true ? { briefing: true } : {}) });
           focus.unfocus();
+          // A turn is what spends both meters; they are read again once it settles.
+          meters()?.afterTurn();
         },
         onError: (turnId, message) => {
           send({ kind: "error", turnId, message });
@@ -205,6 +210,16 @@ export function attachWebsocket(server: HttpsServer, path = "/ws", calls?: CallW
     const known = planUsage();
     if (known !== null) send({ kind: "usage", usage: known });
     const forgetPlan = onPlanUsage((usage) => send({ kind: "usage", usage }));
+
+    // The header's meters: what is known now, every change after, and a first
+    // reading when this is the first screen to ask.
+    const knownCredits = voiceCreditsNow();
+    if (knownCredits !== null) send({ kind: "voice_credits", credits: knownCredits });
+    const forgetCredits = onVoiceCredits((credits) => send({ kind: "voice_credits", credits }));
+    const knownCost = claudeCostNow();
+    if (knownCost !== null) send({ kind: "claude_cost", cost: knownCost });
+    const forgetCost = onClaudeCost((cost) => send({ kind: "claude_cost", cost }));
+    meters()?.opened();
 
     // The language switch: where it stands, and every flip after, whichever
     // page flipped it.
@@ -415,6 +430,8 @@ export function attachWebsocket(server: HttpsServer, path = "/ws", calls?: CallW
       cancelLiveWait();
       forgetLive();
       forgetPlan();
+      forgetCredits();
+      forgetCost();
       forgetHealth();
       forgetBoard();
       forgetLang();

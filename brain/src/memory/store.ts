@@ -1163,6 +1163,18 @@ export class MemoryStore {
     return Math.round((rows[middle - 1]!.v + rows[middle]!.v) / 2);
   }
 
+  /** What each metered call since a moment cost, oldest first: for the screen's Claude meter. */
+  usageCostsSince(since: string): Array<{ at: string; kind: string; costUsd: number }> {
+    const rows = this.#db
+      .prepare("SELECT at, kind, cost_usd FROM usage WHERE at >= ? ORDER BY at")
+      .all(since) as unknown as Array<Record<string, number | string | null>>;
+    return rows.map((row) => ({
+      at: String(row["at"]),
+      kind: String(row["kind"]),
+      costUsd: Number(row["cost_usd"] ?? 0),
+    }));
+  }
+
   /** The most recent metered calls, newest first. */
   usageRecent(limit = 50): Array<UsageEntry & { id: number; at: string }> {
     const rows = this.#db
