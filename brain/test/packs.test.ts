@@ -206,6 +206,25 @@ test("a pack may compute a block of prompt instead of writing one", async () => 
   assert.equal(await result.blocks[0]!(), "twelve hundred things");
 });
 
+test("a pack's desk refresh is collected, and a malformed one is reported", async () => {
+  const root = tempDir();
+  writePack(
+    root,
+    "house",
+    `export default { name: "house", configured: () => true,
+       create: () => ({ servers: {}, tools: [], refresh: [
+         { topic: " agenda ", every: 5, read: async () => null },
+         { topic: "weather", every: 0, read: async () => null },
+         { topic: "", every: 5, read: async () => null },
+       ] }) };`,
+  );
+
+  const result = await loadPacks(root, context());
+  assert.deepEqual(result.refresh.map((entry) => [entry.topic, entry.every]), [["agenda", 5]]);
+  const report = result.reports.find((r) => r.name === "house");
+  assert.equal(report?.problems?.length, 2);
+});
+
 test("quietly is not hiding a failure here", () => {
   // Guards the tests above: if `quietly` ever stopped restoring the console,
   // every later test would go silent and this one would notice first.

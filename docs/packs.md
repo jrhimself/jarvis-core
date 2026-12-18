@@ -90,6 +90,7 @@ pre-approves no calendar tool and adds no paragraph about the agenda.
 | `prompt` | a block of prompt the pack computes rather than writes. Resolved once at session start and allowed to be slow |
 | `watch` | readings taken on a clock while a HUD is open; each names a server and tool so the figures land under the right subject |
 | `desk` | standing HUD windows this pack keeps on the desk; see §4a |
+| `refresh` | desk windows read on a clock while a HUD is open, so they do not keep the morning's contents all day; see §4a |
 | `delegate` | somewhere to hand work too big for the assistant. Core keeps the first offered |
 
 `create` is called once per session, not per turn, so a cache — or a pending confirmation — lives
@@ -117,6 +118,37 @@ agenda, mail, work, notes); pack slots are merged on after them.
 `briefing: true` when the morning briefing should cover that subject. A pack that redeclares a
 core topic wins for that topic's label and briefing flag, so a house can rename a heading or take
 a subject out of the briefing without editing core.
+
+### Keeping a window current: `refresh`
+
+A desk window is drawn when a tool answers, and a tool answers because somebody asked. Left at
+that, the agenda the briefing put up at eight is still the agenda at four. A pack that can read a
+window straight from its source offers that read, with how many minutes the window may lag:
+
+```ts
+refresh: [
+  { topic: "agenda", every: 5, read: async () => agendaPanel(await fetchToday(), new Date()) },
+  { topic: "weather", every: 60, read: async () => weatherPanel(await fetchForecast(), new Date()) },
+],
+```
+
+One clock for the whole brain reads each window when it is due, only while a HUD is open, and
+sends the result to every page as a display that names its topic and belongs to no turn. The HUD
+replaces the window where it stands: nothing is said, nothing lights and nothing opens. A reading
+that arrives while a turn is being answered waits for the end of it, and one equal to what is on
+screen is not sent at all. A window a turn puts up -- the week's agenda, asked for -- is left as it
+is for ten minutes before the clock takes it back.
+
+- **Only desk topics.** A refresh for a topic that is not on the merged desk is dropped with a
+  warning: this must never put up a window nobody asked for.
+- **The same payload as the tool.** Build it with the function your tool's own `display` call
+  uses, so the window looks the same whether it was asked for or kept current.
+- **Return `null` to leave the window alone.** For a window whose contents are more than the
+  source -- a list the model chose from and ordered as it spoke -- return `null` until the source
+  has something new, rather than replacing the choice with the raw list behind it.
+- **Cheap and turn-free.** Like `watch`, the read comes from one instance for the whole brain,
+  outside any conversation: it must not depend on `turn()`, and a read that throws or takes longer
+  than thirty seconds is skipped until its next turn.
 
 ## 4b. Running beside the brain: `live`
 

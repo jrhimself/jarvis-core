@@ -193,6 +193,40 @@ export interface PackDeskSlot {
   briefing?: boolean;
 }
 
+/**
+ * A desk window a pack keeps current on a clock rather than on a question.
+ *
+ * A window on the desk is drawn when a tool answers, and a tool answers because
+ * somebody asked -- so the agenda from the morning briefing was still the
+ * agenda at four in the afternoon, the meeting that had started long ago still
+ * at the top. `watch` already keeps the figures beside a window current; this
+ * keeps the window itself current, with the same payload the pack's own tool
+ * puts up, read straight from the source and without the model.
+ *
+ * The new contents replace the window where it stands: nothing is said, no
+ * panel is lit and nothing opens. Only a topic that is on the desk is read, so
+ * this cannot put up a window nobody asked for.
+ */
+export interface PackRefresh {
+  /** The desk topic whose window this is: "weather", "agenda", or a slot the pack declared. */
+  topic: string;
+  /**
+   * Minutes between readings: how long the window may lag behind its source.
+   * Read only while a HUD is open, so a page nobody has open costs nothing.
+   */
+  every: number;
+  /**
+   * The window as it stands now, or null to leave the one on screen alone.
+   *
+   * Null is for a window whose contents are more than the source: a list the
+   * model chose from, in the order it spoke, is better left up until the
+   * source has something new than replaced by the raw list behind it. A read
+   * that throws is ignored the same way, and tried again on the next turn of
+   * the clock.
+   */
+  read: () => Promise<DisplayPayload | null>;
+}
+
 export interface PackSetup {
   servers: Record<string, unknown>;
   tools: readonly string[];
@@ -244,6 +278,14 @@ export interface PackSetup {
    * the round until somebody asks for that.
    */
   desk?: readonly PackDeskSlot[];
+
+  /**
+   * Desk windows to keep current on a clock. See `PackRefresh`.
+   *
+   * Like `watch`, read from one instance for the whole brain rather than once
+   * per conversation, so the read must not depend on the turn it is in.
+   */
+  refresh?: readonly PackRefresh[];
 
   /**
    * Somewhere to hand work that is too big for the assistant itself.

@@ -15,6 +15,25 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.22.0] - 2026-12-18
+
+### Added
+
+- **The desk windows keep themselves current.** A window on the desk was drawn when a tool
+  answered, so the agenda the morning briefing put up was still the agenda in the afternoon, and
+  the only way to move it on was to ask for the briefing again. A pack can now offer `refresh` on
+  what `create` returns: per desk topic, a read straight from the source and how many minutes the
+  window may lag behind it. One clock for the whole brain reads each window when it is due, only
+  while a HUD is open, and the HUD replaces it where it stands -- nothing is said, nothing lights,
+  nothing opens, and no model is asked. Only topics on the desk are read, and a reading that
+  arrives during an answer waits for the end of it. A window a turn puts up is left as it is for ten
+  minutes -- the week's agenda, asked for, does not turn back into today's at the next reading --
+  and then taken back, which also puts right a briefing said again with this morning's windows.
+  See `docs/packs.md`, §4a.
+- **A display can name the desk window it belongs to.** `topic` on a display message, set by the
+  desk clock, so the HUD no longer guesses the window back from its title; a display that belongs
+  to no turn never lights a panel.
+
 ## [2.20.2] - 2026-12-18
 
 ### Fixed
