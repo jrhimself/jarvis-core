@@ -15,6 +15,15 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.20.2] - 2026-12-18
+
+### Fixed
+
+- **The agents panel's fold button stays inside the panel.** Its header is one line, and the key
+  hints beside the button only went away below a fixed width; in a longer language, or with larger
+  type, the hints pushed the button past the panel's edge. Each hint now gives way on its own,
+  from the end, whenever the room runs out, so the button always fits.
+
 ## [2.20.1] - 2026-12-18
 
 ### Changed
