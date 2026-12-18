@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice balance and Claude cost · mockup</title>
+<link rel="stylesheet" href="hud.css">
+<style>
+  /* The page around the desk; the desk itself is hud.css. */
+  :root { --page: #070c14; --card: #0d1520; --line: #1e2a3a; --p-ink: #e6eef7; --p-ink-2: #a9b8c9; --p-ink-3: #6f8196; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--p-ink); font: 15px/1.6 "Segoe UI Variable Text", "Segoe UI", Inter, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1340px; margin: 0 auto; padding: 40px 30px 96px; }
+  .prose { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 30px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .prose h2 { font-size: 19px; font-weight: 600; margin: 52px 0 14px; padding-top: 22px; border-top: 1px solid var(--line); }
+  p, li { color: var(--p-ink-2); max-width: 80ch; }
+  .sub { color: var(--p-ink-3); font: 13px "Cascadia Code", Consolas, monospace; margin-bottom: 22px; }
+  code { font: 13px "Cascadia Code", Consolas, monospace; color: #cfe6ff; background: #101b29; padding: 1px 5px; border-radius: 4px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: center; margin: 14px 0 6px; }
+  .bar .grp { display: flex; align-items: center; gap: 6px; color: var(--p-ink-3); font: 12px "Cascadia Code", Consolas, monospace; }
+  .bar .grp > span { margin-right: 2px; }
+  .bar button { padding: 5px 11px; border-radius: 5px; border: 1px solid var(--line); background: var(--card); color: var(--p-ink-2); cursor: pointer; font: 13px "Segoe UI", sans-serif; }
+  .bar button[aria-pressed="true"] { border-color: hsl(200, 100%, 68%); color: #fff; background: #10243a; }
+  .bar.scen button[aria-pressed="true"] { border-color: hsl(38, 100%, 62%); background: #2a2010; }
+  .bar .ask-btn { border-color: hsl(150, 60%, 40%); color: hsl(150, 78%, 72%); }
+  .bar .ask-btn[aria-pressed="true"] { border-color: hsl(150, 78%, 62%); background: #0f2a1d; }
+  .bar-h { text-align: center; color: var(--p-ink-3); font: 600 11px "Segoe UI", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; margin-top: 18px; }
+  .try { text-align: center; color: var(--p-ink-3); font-size: 13px; margin: 10px 0 14px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 14px 10px 0; border-top: 1px solid var(--line); color: var(--p-ink-2); }
+  th { font: 600 11px "Segoe UI", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--p-ink-3); border-top: 0; }
+  td b { color: var(--p-ink); font-weight: 600; }
+  .q { border: 1px solid var(--line); border-radius: 8px; background: var(--card); padding: 18px 20px; margin: 12px 0; }
+  .q h3 { margin: 0 0 6px; font-size: 16px; }
+  .q ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  .q li { padding-left: 26px; position: relative; }
+  .q li::before { content: attr(data-k); position: absolute; left: 0; font: 600 13px "Cascadia Code", monospace; color: var(--p-ink-3); }
+  .q .rec { color: hsl(150, 78%, 62%); font-size: 13px; margin-left: 6px; }
+  ul.plain li { margin: 6px 0; }
+  .callout { border-left: 3px solid hsl(38, 100%, 62%); background: #1b160c; padding: 12px 16px; border-radius: 0 6px 6px 0; color: var(--p-ink-2); }
+  .callout b { color: var(--p-ink); }
+</style>
+</head>
+<body data-place="a" data-unit="pct" data-rule="pace" data-speak="once" data-scen="fast" data-cost="apis" data-period="month" data-plan="ok">
+<main>
+  <div class="prose">
+    <h1>The voice's balance and Claude's cost on the HUD</h1>
+    <div class="sub">2026-12-18 · the HUD and the brain · made-up figures</div>
+    <p>Two meters for what keeps Jarvis talking. <b>Stem</b>: what is left of the ElevenLabs credits, how far that
+      reaches at this month's pace, and a word from Jarvis when it will not reach the reset. <b>Claude</b>: what the
+      model work cost this month, and how full the plan's two windows are. Both numbers already exist in the brain;
+      neither reaches the screen.</p>
+    <p class="callout"><b>Jarvis has no Claude API bill.</b> The brain runs on the subscription token
+      (<code>CLAUDE_CODE_OAUTH_TOKEN</code>; the README forbids an API key beside it, because billing would switch to
+      per token). What the brain does record, after every call, is the SDK's <code>total_cost_usd</code>: what that
+      call <em>would</em> have cost at API prices. Q5 is about which of the two you mean.</p>
+  </div>
+
+  <div class="bar-h">Both</div>
+  <div class="bar"><div class="grp"><span>Q1 place</span><button data-set="place" data-v="a">A · header pills</button><button data-set="place" data-v="b">B · footer metrics</button><button data-set="place" data-v="c">C · System panel</button></div></div>
+  <div class="bar-h">Stem</div>
+  <div class="bar">
+    <div class="grp"><span>Q2 figure</span><button data-set="unit" data-v="credits">A · credits</button><button data-set="unit" data-v="pct">B · percent</button><button data-set="unit" data-v="days">C · days</button></div>
+    <div class="grp"><span>Q3 amber when</span><button data-set="rule" data-v="pace">A · pace misses reset</button><button data-set="rule" data-v="fixed">B · under 20 %</button></div>
+    <div class="grp"><span>Q4 speaks</span><button data-set="speak" data-v="once">A · once + on request</button><button data-set="speak" data-v="ask">B · on request</button><button data-set="speak" data-v="never">C · never</button></div>
+  </div>
+  <div class="bar-h">Claude</div>
+  <div class="bar">
+    <div class="grp"><span>Q5 which cost</span><button data-set="cost" data-v="jarvis">A · Jarvis' API value</button><button data-set="cost" data-v="org">B · the organisation's API bill</button><button data-set="cost" data-v="both">C · both</button><button data-set="cost" data-v="apis">chosen · per API</button></div>
+    <div class="grp"><span>Q6 pill shows</span><button data-set="period" data-v="month">A · this month</button><button data-set="period" data-v="today">B · today</button><button data-set="period" data-v="week">C · 7 days</button></div>
+  </div>
+  <div class="bar-h">Try</div>
+  <div class="bar scen">
+    <div class="grp"><span>voice month</span><button data-set="scen" data-v="ample">plenty</button><button data-set="scen" data-v="fast">spending fast</button><button data-set="scen" data-v="late">little left, late</button><button data-set="scen" data-v="out">ran out</button><button data-set="scen" data-v="unknown">no answer</button></div>
+    <div class="grp"><span>plan</span><button data-set="plan" data-v="ok">calm</button><button data-set="plan" data-v="warm">week at 85 %</button><button data-set="plan" data-v="spent">5 hours spent</button></div>
+  </div>
+  <div class="bar scen">
+    <div class="grp"><button class="ask-btn" data-ask="voice">Ask: "hoeveel stem heb ik nog?"</button><button class="ask-btn" data-ask="claude">Ask: "wat kost Claude deze maand?"</button></div>
+  </div>
+  <p class="try">Click a pill or a metric for its detail; Esc closes it. The "try" buttons change the month, not the design.</p>
+
+  <div class="desk vc" id="desk">
+    <header class="header">
+      <div class="brand">J.A.R.V.I.S</div>
+      <div class="pills" id="pills">
+        <span class="pill"><span class="dot"></span>Brein online</span>
+        <span class="pill"><span class="dot"></span>Desk live</span>
+        <span class="pill"><span class="lbl">Model</span><span class="val">Sonnet 5.5</span><span class="chev"></span></span>
+        <span class="pwrap meter-wrap">
+          <button type="button" class="pill meter vc v-voice" data-menu="menu-va" aria-haspopup="dialog" aria-expanded="false">
+            <span class="lbl">Stem</span><span class="ticks8 v-ticks"></span><span class="val v-val"></span>
+          </button>
+          <div class="jm vc v-voice v-detail" id="menu-va" hidden></div>
+        </span>
+        <span class="pwrap meter-wrap">
+          <button type="button" class="pill meter vc v-claude" data-menu="menu-ca" aria-haspopup="dialog" aria-expanded="false">
+            <span class="lbl">Claude</span><span class="dot"></span><span class="val c-val"></span><span class="lbl c-suf"></span>
+          </button>
+          <div class="jm vc v-claude c-detail" id="menu-ca" hidden></div>
+        </span>
+      </div>
+      <div class="clock"><div class="t">08:14</div><div class="d" id="clock-date"></div></div>
+    </header>
+
+    <main class="stage">
+      <div class="col">
+        <section class="panel"><div class="p-title"><h2>Weather</h2><span class="meta">Buienradar</span></div>
+          <div class="p-line"><span>7° · bewolkt</span><span>max 9°</span></div>
+          <div class="p-line"><span>Vanmiddag droog</span><span>wind 3</span></div></section>
+        <section class="panel"><div class="p-title"><h2>Agenda</h2><span class="meta">vandaag</span></div>
+          <div class="p-line"><span>Stand-up</span><span>09:30</span></div>
+          <div class="p-line"><span>Review release</span><span>11:00</span></div>
+          <div class="p-line"><span>Tandarts</span><span>16:15</span></div></section>
+        <section class="panel"><div class="p-title"><h2>Facts</h2><span class="meta">2 nieuw</span></div>
+          <div class="p-line"><span>Container 4 is groen</span><span>di</span></div>
+          <div class="p-line"><span>Ruitenwisser vervangen</span><span>za</span></div></section>
+      </div>
+
+      <div class="orb"><div class="swarm"></div><div class="state">Stand-by</div></div>
+
+      <div class="col">
+        <section class="panel"><div class="p-title"><h2>Mail</h2><span class="meta">3 ongelezen</span></div>
+          <div class="p-line"><span>Factuur december</span><span>07:42</span></div>
+          <div class="p-line"><span>Pakket onderweg</span><span>06:58</span></div></section>
+        <section class="panel"><div class="p-title"><h2>Work · PRs</h2><span class="meta">2 open</span></div>
+          <div class="p-line"><span>Retry on 429</span><span>review</span></div>
+          <div class="p-line"><span>Bump runtime</span><span>groen</span></div></section>
+        <section class="panel"><div class="p-title"><h2>System</h2><span class="meta">08:14</span></div>
+          <div class="p-line k"><span>brein</span><span class="ok">draait · 2.19.0</span></div>
+          <div class="sys-plain">
+            <div class="p-line k"><span>geheugen</span><span>412 MB</span></div>
+            <div class="p-line k"><span>backup</span><span>vannacht 03:00</span></div>
+          </div>
+          <div class="sys-meters">
+            <div class="sm-row vc v-voice"><span class="k">stem</span><b class="v-val"></b><span class="r" id="sm-voice"></span></div>
+            <div class="sm-row vc v-claude"><span class="k">claude</span><b class="c-val"></b><span class="r" id="sm-claude"></span></div>
+            <div class="sm-hint">S: het paneel groot, met beide details</div>
+          </div></section>
+      </div>
+    </main>
+
+    <div class="stage-foot">
+      <p class="caption you" id="cap-you"><span class="who">Jij</span><span class="txt" id="cap-you-txt"></span></p>
+      <p class="caption" id="cap"><span class="who">Jarvis</span><span class="txt" id="cap-txt"></span></p>
+    </div>
+
+    <footer class="footer">
+      <div class="metrics">
+        <div class="metric"><div class="m-label">CPU <span>12%</span></div><svg class="spark" viewBox="0 0 100 18" preserveAspectRatio="none"><polyline fill="none" stroke="hsl(200,100%,68%)" stroke-width="1.2" points="0,14 10,13 20,15 30,9 40,12 50,11 60,14 70,7 80,12 90,11 100,13"/></svg></div>
+        <div class="metric"><div class="m-label">MEM <span>41%</span></div><svg class="spark" viewBox="0 0 100 18" preserveAspectRatio="none"><polyline fill="none" stroke="hsl(200,100%,68%)" stroke-width="1.2" points="0,10 10,10 20,9 30,10 40,9 50,9 60,10 70,9 80,9 90,8 100,9"/></svg></div>
+        <div class="metric"><div class="m-label">DISK <span>38%</span></div><div class="bar-track"><div class="bar-fill" style="width:38%"></div></div></div>
+        <div class="metric m-meter vc v-voice" data-menu="menu-vb" role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false">
+          <div class="m-label">Stem <span class="v-val"></span></div><div class="bar-track"><div class="bar-fill" id="m-vfill"></div></div>
+          <div class="jm vc v-voice v-detail" id="menu-vb" hidden></div>
+        </div>
+        <div class="metric m-meter vc v-claude" data-menu="menu-cb" role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false">
+          <div class="m-label">Claude <span class="c-val"></span></div><div class="mini-days" id="m-cdays"></div>
+          <div class="jm vc v-claude c-detail" id="menu-cb" hidden></div>
+        </div>
+      </div>
+      <form class="ask" onsubmit="return false"><input type="text" placeholder="Type a command…" spellcheck="false"></form>
+      <div class="f-right"><button type="button" class="btn-tr">Transcript</button></div>
+    </footer>
+  </div>
+
+  <div class="prose">
+    <h2>How it would work</h2>
+    <ul class="plain">
+      <li><b>Stem: one call, already made.</b> The subscription call that <code>remainingCharacters</code> makes before
+        every spoken turn also carries the limit and when the period resets. The brain keeps all three instead of one
+        and sends the HUD <code>{ kind: "voice-credits", left, limit, resetAt }</code> on connect and whenever the
+        figure changes. The pace needs no history: used ÷ days since the period began.</li>
+      <li><b>Claude: the table is already there.</b> Every call ends in a <code>result</code> message whose
+        <code>total_cost_usd</code> goes into the <code>usage</code> table, by kind (conversation, distil, consolidate,
+        supervise, catch-up …); <code>/api/usage</code> and <code>usage-cli</code> already read it. The brain sums the
+        month per day and per kind and sends <code>{ kind: "claude-cost", … }</code> after each recorded call, at most
+        once a minute. Dollars, as the SDK reports them; no exchange rate.</li>
+      <li><b>The plan's windows already arrive</b> over the socket as <code>{ kind: "usage" }</code> (five hours and
+        seven days, from <code>plan.ts</code>), and <code>app.js</code> still has the gauge code for them, but the desk
+        lost the elements it drew into. The Claude meter gives them a place again, and takes its colour from them:
+        amber from 80 %, red when a window is spent, the same thresholds <code>plan.ts</code> uses.</li>
+      <li><b>Chosen for Q5: one line per API.</b> The real bill comes from the Usage and Cost Analytics API
+        (<code>/v1/organizations/analytics/cost</code>, beta), grouped by <code>api_key_id</code>, with each key's name
+        from the Admin API's key list, so a new app's key shows up by itself. The subscription is a line of its own,
+        Jarvis' API value from the <code>usage</code> table, marked as paid by the subscription and left out of the
+        total. The pill carries the total of the keys only. It needs an Admin API key on the host, a key that can
+        manage the whole organisation, and the figures run 4 to 24 hours behind, so today is shown as not yet known.</li>
+      <li><b>The detail</b> is the desk's own menu glass (the model picker's). Chosen: it opens on hover and closes when
+        the pointer leaves; a click pins it, Esc closes it.</li>
+      <li><b>Asking</b> is a brain tool per meter, answering with <code>answer(say, facts)</code> like every tool that has
+        figures in it.</li>
+    </ul>
+
+    <h2>What stays as it is</h2>
+    <ul class="plain">
+      <li>The check before a spoken turn and its floor of 120: below it the turn goes to the browser voice, as now.</li>
+      <li>What <code>plan.ts</code> does near a limit: the model is told quietly to economise, and a spent plan is said
+        in the house's own words. The meter only shows it.</li>
+      <li>Call hold: a spoken warning waits until the call is over, like everything else.</li>
+      <li>Piper has no balance: no Stem meter. Fish counts dollars: the same pill reads <code>$3,20</code>.</li>
+      <li>The wall tablet shows neither meter (assumed: they are the desk's business).</li>
+      <li>Out of scope: carrying on in the browser voice when the balance runs out <em>mid</em>-answer. That fix is
+        proposed separately.</li>
+    </ul>
+
+    <h2>To check while building</h2>
+    <ul class="plain">
+      <li>That the subscription call's <code>character_count</code> / <code>character_limit</code> are the credits the
+        ElevenLabs dashboard shows (Flash counts half a credit per character), whether rolled-over credits are in the
+        limit, and the reset field (<code>next_character_count_reset_unix</code>).</li>
+      <li>Whether the runners on the VM write to the same <code>usage</code> table, or only the brain's own calls do.</li>
+    </ul>
+
+    <h2>Questions</h2>
+    <div class="q">
+      <h3>Q1 · Where do the two meters live?</h3>
+      <ul>
+        <li data-k="A">Two pills in the header, beside the model. Always in sight, each opens its detail. <span class="rec">recommended</span></li>
+        <li data-k="B">Two more metrics in the footer, beside the disk. Five do not fit beside the command line; it has to shrink.</li>
+        <li data-k="C">Two lines in the System panel; the detail when the panel is focused. Only seen when you go there.</li>
+      </ul>
+      <p>Why A: the header is where the desk says what the brain runs on, the model included; voice and plan are the same kind of fact. B crowds the host's load; C hides them exactly when they matter.</p>
+    </div>
+    <div class="q">
+      <h3>Q2 · Stem: which figure on the pill?</h3>
+      <ul>
+        <li data-k="A">Credits left: <code>20.160</code>. <span class="rec">recommended</span></li>
+        <li data-k="B">Percent left: <code>67%</code>.</li>
+        <li data-k="C">Days it lasts at this pace: <code>± 22 dagen</code>.</li>
+      </ul>
+      <p>Why A: the same number the ElevenLabs dashboard shows, and the one asked for. Percent and days are in the detail, and the colour already says whether it reaches.</p>
+    </div>
+    <div class="q">
+      <h3>Q3 · Stem: when does it turn amber?</h3>
+      <ul>
+        <li data-k="A">When at this month's pace it runs out before the reset. <span class="rec">recommended</span></li>
+        <li data-k="B">Under 20 % left.</li>
+      </ul>
+      <p>Why A: try "spending fast" and "little left, late". A fixed line warns too late early in the month (44 % left, gone in a week) and needlessly in the last days (13 % left, three days to go, enough).</p>
+    </div>
+    <div class="q">
+      <h3>Q4 · Stem: does Jarvis say it?</h3>
+      <ul>
+        <li data-k="A">Once a period when it turns amber, once when it runs out, and whenever asked. <span class="rec">recommended</span></li>
+        <li data-k="B">Only when asked.</li>
+        <li data-k="C">Never; the screen only.</li>
+      </ul>
+      <p>Why A: a briefing cut off mid-sentence is what this is for, and a warning a fortnight ahead is the one thing that would have prevented it. Once per period keeps it within "only what matters".</p>
+    </div>
+    <div class="q">
+      <h3>Q5 · Claude: which cost?</h3>
+      <ul>
+        <li data-k="A">What Jarvis' own calls would cost at API prices, from the table the brain already keeps, with the plan's windows beside it. No new key. <span class="rec">recommended</span></li>
+        <li data-k="B">The organisation's real API bill, from Anthropic's cost API. Needs an Admin API key on the host; 4 to 24 hours behind; Jarvis is not in it.</li>
+        <li data-k="C">Both: Jarvis' value on the pill, the bill as a line in the detail.</li>
+        <li data-k="✓">Chosen instead: on hover, every API with its cost, one line per API key (one app now, more to come) and the subscription as a line of its own. The pill shows the real bill, the keys together; the subscription is not in it.</li>
+      </ul>
+      <p>Why A: Jarvis is paid for by the subscription, so the only figures that say something about it are its API value (what the subscription saves) and the windows (what actually stops it). B is worth it only if other apps run on API keys, and then it puts a key that can manage the whole organisation on the host for a read-only number.</p>
+    </div>
+    <div class="q">
+      <h3>Q6 · Claude: which period on the pill?</h3>
+      <ul>
+        <li data-k="A">This month: <code>$66,00 dec</code>. <span class="rec">recommended</span></li>
+        <li data-k="B">Today: <code>$1,74 vandaag</code>.</li>
+        <li data-k="C">The last seven days: <code>$17,75 7 d</code>.</li>
+      </ul>
+      <p>Why A: it is the period a bill would have, and it moves slowly enough to read at a glance. Today is in the detail, and each day is a bar there.</p>
+    </div>
+
+    <h2>Choices</h2>
+    <table>
+      <tr><th>Question</th><th>Chosen</th><th>Date</th></tr>
+      <tr><td>Q1 place</td><td><b>A</b> · two pills in the header, beside the model</td><td>2026-12-18</td></tr>
+      <tr><td>Q2 stem figure</td><td><b>B</b> · percent left on the pill; credits in the detail</td><td>2026-12-18</td></tr>
+      <tr><td>Q3 stem amber when</td><td><b>A</b> · when this month's pace runs out before the reset</td><td>2026-12-18</td></tr>
+      <tr><td>Q4 stem speaks</td><td><b>A</b> · once a period when amber, once when out, and when asked; never during a call</td><td>2026-12-18</td></tr>
+      <tr><td>Q5 which Claude cost</td><td><b>Per API</b> (not one of A–C): on hover, one line per API key with its real cost, and the subscription as a line of its own with Jarvis' API value, outside the total. The pill shows the real bill of all keys together. Accepted with it: an Admin API key on the host, and figures 4 to 24 hours behind.</td><td>2026-12-18</td></tr>
+      <tr><td>Q6 Claude period</td><td><b>A</b> · this month</td><td>2026-12-18</td></tr>
+    </table>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  const D = (y, m, d) => new Date(y, m - 1, d);
+  const DAY = 86400000;
+  const days = (a, b) => Math.round((b - a) / DAY);
+  const nl = (n) => Math.round(n).toLocaleString('nl-NL');
+  const usd = (n) => '$' + n.toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const short = (d) => d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }).replace('.', '');
+  const long = (d) => d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' });
+  const monthName = (d) => d.toLocaleDateString('nl-NL', { month: 'long' });
+  const monthShort = (d) => d.toLocaleDateString('nl-NL', { month: 'short' }).replace('.', '');
+  const weekday = (d) => d.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '');
+
+  const body = document.body;
+  const $ = (id) => document.getElementById(id);
+  const all = (sel, fn) => document.querySelectorAll(sel).forEach(fn);
+
+  /* ====================== Stem ====================== */
+  // One made-up billing period: Starter, 30.000 credits, 18 Dec to 18 Jan.
+  const START = D(2026, 12, 18), RESET = D(2027, 1, 18), LIMIT = 30000, FLOOR = 120, BRIEFING = 500;
+  const SCEN = {
+    ample:   { today: D(2026, 12, 29), used: 9840 },
+    fast:    { today: D(2026, 12, 27), used: 16800 },
+    late:    { today: D(2027, 1, 15),  used: 26100 },
+    out:     { today: D(2027, 1, 9),   used: 29940 },
+    unknown: { today: D(2026, 12, 29), used: null, last: 20160, lastAt: '07:55' },
+  };
+
+  function voice() {
+    const s = SCEN[body.dataset.scen];
+    const period = days(START, RESET), elapsed = days(START, s.today), toReset = days(s.today, RESET);
+    if (s.used === null) return { s, period, elapsed, toReset, known: false, lvl: 'unknown' };
+    const left = Math.max(0, LIMIT - s.used), pct = left / LIMIT, pace = s.used / elapsed;
+    const lasts = left / pace, runsOut = new Date(s.today.getTime() + lasts * DAY);
+    const short_ = lasts < toReset, dry = Math.max(0, Math.round(toReset - lasts));
+    let lvl = 'ok';
+    if (left < FLOOR) lvl = 'out';
+    else if (body.dataset.rule === 'pace' ? short_ : pct < 0.2) lvl = 'low';
+    return { s, period, elapsed, toReset, known: true, left, pct, pace, lasts, runsOut, short: short_, dry, lvl };
+  }
+
+  function voiceText(f) {
+    if (!f.known) return '—';
+    if (f.lvl === 'out') return 'op';
+    const u = body.dataset.unit;
+    if (u === 'pct') return Math.round(f.pct * 100) + '%';
+    if (u === 'days') return '± ' + Math.round(f.lasts) + ' dagen';
+    return nl(f.left);
+  }
+
+  function voiceDetail(f) {
+    const n = f.period;
+    let ticks = '';
+    const lit = f.known ? Math.min(n - f.elapsed, Math.ceil(f.lasts)) : 0;
+    for (let i = 0; i < n; i++) {
+      let c = '';
+      if (i < f.elapsed) c = 'past';
+      else if (!f.known) c = '';
+      else if (f.lvl !== 'out' && i < f.elapsed + lit) c = 'on' + (i === f.elapsed + lit - 1 && lit < n - f.elapsed ? ' head' : '');
+      else c = 'dry';
+      ticks += '<i class="' + c + '"></i>';
+    }
+    const fig = f.known
+      ? '<b>' + nl(f.left) + '</b><em>credits over</em><span class="pct">' + Math.round(f.pct * 100) + '<small style="margin:0 0 0 3px">%</small></span>'
+      : '<b>—</b><em>saldo onbekend</em>';
+    let rows = '';
+    if (f.known) {
+      const reach = f.lvl === 'out'
+        ? '<div class="warn"><span>reikt tot</span><b>op sinds ' + short(f.s.today) + '</b></div>'
+        : f.short
+          ? '<div class="' + (f.lvl === 'low' ? 'warn' : '') + '"><span>reikt tot</span><b>± ' + short(f.runsOut) + '<small>' + f.dry + ' dagen zonder stem</small></b></div>'
+          : '<div><span>reikt tot</span><b>na de reset<small>± ' + short(f.runsOut) + '</small></b></div>';
+      rows =
+        '<div><span>gebruikt</span><b>' + nl(LIMIT - f.left) + ' van ' + nl(LIMIT) + '<small>sinds ' + short(START) + '</small></b></div>' +
+        '<div><span>tempo</span><b>≈ ' + nl(f.pace) + ' per dag<small>deze periode</small></b></div>' +
+        reach +
+        '<div><span>vernieuwt</span><b>' + short(RESET) + '<small>over ' + f.toReset + ' dagen</small></b></div>' +
+        '<div><span>genoeg voor</span><b>≈ ' + nl(f.left / BRIEFING) + ' briefings<small>Flash · ½ credit per teken</small></b></div>';
+    } else {
+      rows =
+        '<div><span>laatst bekend</span><b>' + nl(f.s.last) + '<small>om ' + f.s.lastAt + '</small></b></div>' +
+        '<div><span>vernieuwt</span><b>' + short(RESET) + '<small>over ' + f.toReset + ' dagen</small></b></div>';
+    }
+    let note = '';
+    if (!f.known) note = 'ElevenLabs geeft nu geen antwoord. Jarvis probeert het bij de volgende beurt opnieuw.';
+    else if (f.lvl === 'out') note = 'Op. Tot de reset op ' + long(RESET) + ' praat Jarvis met de browserstem.';
+    else if (f.lvl === 'low' && f.short) note = 'In dit tempo is de stem rond ' + long(f.runsOut) + ' op, ' + f.dry + ' dagen voor de reset. Daarna praat Jarvis met de browserstem.';
+    else if (f.lvl === 'low') note = 'Minder dan 20 % over. In dit tempo haalt hij de reset nog wel.';
+    return '<div class="jm-h"><b>Stem</b><span>ElevenLabs · Starter</span></div><div class="vd">' +
+      '<div class="vd-fig">' + fig + '</div>' +
+      '<div class="vd-bar"><div class="vd-ticks" style="--n:' + n + '">' + ticks + '</div>' +
+      '<div class="vd-mark" style="left:' + (f.elapsed / n) * 100 + '%"><span>vandaag</span></div></div>' +
+      '<div class="vd-axis"><span>' + short(START) + '</span><span>' + short(RESET) + '</span></div>' +
+      '<div class="vd-rows">' + rows + '</div>' +
+      '<div class="vd-note">' + note + '</div>' +
+      '<div class="vd-foot">Bijgewerkt 08:14, elke 5 min en na elke beurt.</div></div>';
+  }
+
+  /* ====================== Claude ====================== */
+  // Made-up: what each day's calls would have cost at API prices. Weekdays busier, a runner day now and then.
+  function dayCost(d) {
+    const k = Math.floor(d / DAY);
+    const work = d.getDay() > 0 && d.getDay() < 6;
+    return 1.0 + 0.9 * Math.abs(Math.sin(k * 1.37)) + (work ? 0.8 : 0.15) + (k % 9 === 0 ? 2.4 : 0);
+  }
+  // Made-up bill per day of the apps that run on API keys (Q5 B and the chosen per-API view).
+  function orgDay(d) { const k = Math.floor(d / DAY); return 0.18 + 0.5 * Math.abs(Math.cos(k * 0.91)); }
+  const KINDS = [['gesprekken', 0.58], ['runners', 0.21], ['nachtwerk', 0.13], ['overig', 0.08]];
+  const APPS = [['app-1', 0.78], ['app-2', 0.22]];
+  const PLAN = {
+    ok:    { s: 34, w: 61, lvl: 'ok' },
+    warm:  { s: 40, w: 85, lvl: 'low' },
+    spent: { s: 100, w: 78, lvl: 'out' },
+  };
+
+  function claude() {
+    const today = SCEN[body.dataset.scen].today;
+    const first = new Date(today.getFullYear(), today.getMonth(), 1);
+    const n = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+    const per = [], org = [];
+    for (let i = 0; i < n; i++) { const d = new Date(first.getTime() + i * DAY); per.push(dayCost(d)); org.push(orgDay(d)); }
+    const t = today.getDate() - 1;
+    const month = per.slice(0, t + 1).reduce((a, b) => a + b, 0);
+    let week = 0, orgWeek = 0;
+    for (let i = 0; i < 7; i++) { week += dayCost(new Date(today.getTime() - i * DAY)); orgWeek += orgDay(new Date(today.getTime() - (i + 1) * DAY)); }
+    const orgMonth = org.slice(0, t).reduce((a, b) => a + b, 0);
+    const plan = PLAN[body.dataset.plan];
+    return { today, first, n, per, org, t, month, week, orgMonth, orgWeek, todayCost: per[t], plan, lvl: plan.lvl };
+  }
+
+  function claudeVal(c) {
+    const p = body.dataset.period;
+    if (body.dataset.cost === 'org' || body.dataset.cost === 'apis') {
+      // The bill runs behind: today is not known yet, and a week ends yesterday.
+      if (p === 'today') return { v: '—', suf: 'vandaag' };
+      if (p === 'week') return { v: usd(c.orgWeek), suf: '7 d' };
+      return { v: usd(c.orgMonth), suf: monthShort(c.today) };
+    }
+    if (p === 'today') return { v: usd(c.todayCost), suf: 'vandaag' };
+    if (p === 'week') return { v: usd(c.week), suf: '7 d' };
+    return { v: usd(c.month), suf: monthShort(c.today) };
+  }
+
+  function bars(values, c, lagToday) {
+    const max = Math.max(...values);
+    let out = '';
+    for (let i = 0; i < c.n; i++) {
+      if (i > c.t) out += '<i class="later"></i>';
+      else if (i === c.t && lagToday) out += '<i class="lag" title="nog niet bekend"></i>';
+      else out += '<i class="' + (i === c.t ? 'today' : '') + '" style="height:' + Math.round((values[i] / max) * 100) + '%"></i>';
+    }
+    return out;
+  }
+
+  function split(label, frac, amount) {
+    return '<div class="cd-split"><span>' + label + '</span><span class="t"><i style="width:' + Math.round(frac * 100) + '%"></i></span><b>' + usd(amount) + '</b></div>';
+  }
+  function win(label, pct, reset) {
+    const c = pct >= 100 ? 'var(--red)' : pct >= 80 ? 'var(--amber)' : 'var(--cyan)';
+    return '<div class="cd-split win" style="--c:' + c + '"><span>' + label + '<small> ' + reset + '</small></span><span class="t"><i style="width:' + Math.min(100, pct) + '%"></i></span><b>' + pct + ' %</b></div>';
+  }
+
+  function claudeDetail(c) {
+    const cost = body.dataset.cost, apis = cost === 'apis', org = cost === 'org' || apis;
+    const sub = apis ? 'per API · ' + monthName(c.today) : org ? 'API-rekening · organisatie' : cost === 'both' ? 'abonnement + API-rekening' : 'abonnement · API-waarde';
+    const fig = org
+      ? '<b>' + usd(c.orgMonth) + '</b><em>rekening, ' + monthName(c.today) + '</em><span class="pct"><small>t/m gisteren</small></span>'
+      : '<b>' + usd(c.month) + '</b><em>API-waarde, ' + monthName(c.today) + '</em><span class="pct"><small>vandaag</small>' + usd(c.todayCost) + '</span>';
+    let html = '<div class="jm-h"><b>Claude</b><span>' + sub + '</span></div><div class="vd">' +
+      '<div class="vd-fig">' + fig + '</div>' +
+      '<div class="cd-days" style="--n:' + c.n + '">' + bars(org ? c.org : c.per, c, org) + '</div>' +
+      '<div class="vd-axis"><span>' + short(c.first) + '</span><span>' + short(new Date(c.first.getTime() + (c.n - 1) * DAY)) + '</span></div>';
+    if (apis) {
+      // One line per API key, named as the key is named; the subscription apart, outside the total.
+      html += '<div class="vd-sec">Per API</div><div class="vd-rows" style="margin-top:6px">' +
+        APPS.map(([k, f]) => split(k, f, c.orgMonth * f)).join('') +
+        '<div class="cd-split sub"><span>abonnement</span><span class="t"><i style="width:100%"></i></span><b>' + usd(c.month) + '</b></div></div>' +
+        '<div class="cd-subnote">Abonnement: API-waarde van Jarvis\' eigen aanroepen. Betaald via het abonnement, dus niet in het totaal.</div>';
+    } else if (org) {
+      html += '<div class="vd-sec">Per sleutel</div><div class="vd-rows" style="margin-top:6px">' + APPS.map(([k, f]) => split(k, f, c.orgMonth * f)).join('') + '</div>';
+    } else {
+      html += '<div class="vd-sec">Waar het heen ging</div><div class="vd-rows" style="margin-top:6px">' + KINDS.map(([k, f]) => split(k, f, c.month * f)).join('') + '</div>';
+      if (cost === 'both') html += '<div class="vd-rows" style="margin-top:8px"><div><span>API-rekening</span><b>' + usd(c.orgMonth) + '<small>organisatie, t/m gisteren</small></b></div></div>';
+    }
+    html += '<div class="vd-sec">Plan</div><div class="vd-rows" style="margin-top:6px">' +
+      win('5 uur', c.plan.s, '· tot 11:00') + win('week', c.plan.w, '· tot ma 09:00') + '</div>';
+    let note = '';
+    if (c.lvl === 'low') note = 'De week staat op ' + c.plan.w + ' %. Jarvis houdt zijn antwoorden kort tot maandag 09:00, zonder het te zeggen.';
+    if (c.lvl === 'out') note = 'Het 5-uursvenster is op. Tot 11:00 antwoordt Jarvis met de eigen zin van het huis, met de tijd erin.';
+    html += '<div class="vd-note">' + note + '</div>';
+    const foot = apis
+      ? 'Rekening uit Anthropics cost-API (beta), per API-key, loopt 4 tot 24 uur achter. Een nieuwe key verschijnt vanzelf.'
+      : org
+      ? 'Uit Anthropics cost-API (beta), loopt 4 tot 24 uur achter. Vraagt een admin-sleutel op de host. Jarvis zelf staat er niet in.'
+      : 'Per aanroep berekend door de SDK, tegen API-prijzen. Betaald wordt het abonnement, niet dit bedrag.' + (cost === 'both' ? ' De rekening vraagt een admin-sleutel.' : '');
+    return html + '<div class="vd-foot">' + foot + '</div></div>';
+  }
+
+  /* ====================== speech ====================== */
+  function unasked(f) {
+    if (body.dataset.speak !== 'once' || !f.known) return '';
+    if (f.lvl === 'out') return 'Mijn ElevenLabs-credits zijn op. Tot de reset op ' + long(RESET) + ' hoor je de browserstem.';
+    if (f.lvl === 'low' && f.short) return 'Ter info: in dit tempo is mijn stem rond ' + long(f.runsOut) + ' op, ' + f.dry + ' dagen voor de reset.';
+    if (f.lvl === 'low') return 'Ter info: mijn stem zit onder de twintig procent. Tot de reset op ' + long(RESET) + ' red ik het in dit tempo nog.';
+    return '';
+  }
+  function answerVoice(f) {
+    if (body.dataset.speak === 'never') return '(geen tool: Jarvis zegt dat het op het scherm staat)';
+    if (!f.known) return 'Dat weet ik nu niet, ElevenLabs geeft geen antwoord. Om ' + f.s.lastAt + ' waren het er nog ' + nl(f.s.last) + '.';
+    if (f.lvl === 'out') return 'Op. Tot de reset op ' + long(RESET) + ' praat ik met de browserstem.';
+    if (f.short) return 'Nog ' + nl(f.left) + ' credits. In dit tempo is dat rond ' + long(f.runsOut) + ' op, ' + f.dry + ' dagen voor de reset.';
+    return 'Nog ' + nl(f.left) + ' credits, ongeveer ' + nl(f.left / BRIEFING) + ' briefings. In dit tempo haal ik de reset op ' + long(RESET) + '.';
+  }
+  function answerClaude(c) {
+    const dollars = (n) => Math.round(n) + ' dollar';
+    const plan = ' Van de week is ' + c.plan.w + ' procent gebruikt.';
+    if (body.dataset.cost === 'apis') return 'De API-rekening staat deze maand op ' + dollars(c.orgMonth) + ', tot en met gisteren: ' + APPS.map(([k, f]) => k + ' ' + dollars(c.orgMonth * f)).join(', ') + '. Zelf loop ik op het abonnement, voor ' + dollars(c.month) + ' aan API-waarde.';
+    if (body.dataset.cost === 'org') return 'De API-rekening staat deze maand op ' + dollars(c.orgMonth) + ', tot en met gisteren. Daar zit ik zelf niet in; ik loop op het abonnement.';
+    const base = 'Deze maand voor ' + dollars(c.month) + ' aan API-waarde, maar dat zit in het abonnement.';
+    return base + plan + (body.dataset.cost === 'both' ? ' De API-rekening van de organisatie staat op ' + dollars(c.orgMonth) + '.' : '');
+  }
+
+  /* ====================== render ====================== */
+  let asked = null;
+  function render() {
+    const f = voice(), c = claude();
+    all('.v-voice', (el) => { el.dataset.lvl = f.lvl; });
+    all('.v-claude', (el) => { el.dataset.lvl = c.lvl; });
+    $('desk').dataset.lvl = f.lvl;
+    $('clock-date').textContent = weekday(f.s.today);
+
+    const on = f.known ? Math.round(f.pct * 8) : 0;
+    all('.v-ticks', (el) => { el.innerHTML = Array.from({ length: 8 }, (_, i) => '<i class="' + (i < on ? 'on' : '') + '"></i>').join(''); });
+    all('.v-val', (el) => { el.textContent = voiceText(f); });
+    $('m-vfill').style.width = (f.known ? f.pct * 100 : 0) + '%';
+    all('.v-detail', (el) => { el.innerHTML = voiceDetail(f); });
+
+    const cv = claudeVal(c);
+    all('.c-val', (el) => { el.textContent = cv.v; });
+    all('.c-suf', (el) => { el.textContent = cv.suf; });
+    $('m-cdays').innerHTML = c.per.slice(Math.max(0, c.t - 13), c.t + 1).map((v, i, a) => '<i class="' + (i === a.length - 1 ? 'today' : '') + '" style="height:' + Math.round((v / 5) * 100) + '%"></i>').join('');
+    all('.c-detail', (el) => { el.innerHTML = claudeDetail(c); });
+
+    $('sm-voice').textContent = !f.known ? 'onbekend' : f.lvl === 'out' ? 'browserstem tot ' + short(RESET) : f.short ? 'tot ± ' + short(f.runsOut) : 'haalt ' + short(RESET);
+    $('sm-claude').textContent = (body.dataset.cost === 'org' || body.dataset.cost === 'apis' ? 'rekening · ' : '') + 'week ' + c.plan.w + ' %';
+
+    let you = '', say = '';
+    if (asked === 'voice') { you = 'Hoeveel stem heb ik nog?'; say = answerVoice(f); }
+    else if (asked === 'claude') { you = 'Wat kost Claude deze maand?'; say = body.dataset.speak === 'never' ? '(geen tool: Jarvis zegt dat het op het scherm staat)' : answerClaude(c); }
+    else say = unasked(f);
+    $('cap-you').classList.toggle('on', you !== '');
+    $('cap-you-txt').textContent = you;
+    $('cap').classList.toggle('on', say !== '');
+    $('cap-txt').textContent = say;
+
+    all('[data-set]', (b) => b.setAttribute('aria-pressed', String(body.dataset[b.dataset.set] === b.dataset.v)));
+    all('[data-ask]', (b) => b.setAttribute('aria-pressed', String(asked === b.dataset.ask)));
+  }
+
+  // Chosen: the detail opens on hover and closes when the pointer leaves; a click pins it.
+  let pinned = null;
+  function closeMenus() {
+    pinned = null;
+    all('.jm', (m) => { m.hidden = true; });
+    all('[data-menu]', (t) => t.setAttribute('aria-expanded', 'false'));
+  }
+  function show(trigger, on) {
+    $(trigger.dataset.menu).hidden = !on;
+    trigger.setAttribute('aria-expanded', String(on));
+  }
+  function toggle(trigger) {
+    const id = trigger.dataset.menu, again = pinned === id;
+    closeMenus();
+    if (!again) { pinned = id; show(trigger, true); }
+  }
+  all('.pwrap, .m-meter', (w) => {
+    const trigger = w.matches('[data-menu]') ? w : w.querySelector('[data-menu]');
+    w.addEventListener('mouseenter', () => { if (pinned === null) show(trigger, true); });
+    w.addEventListener('mouseleave', () => { if (pinned === null) show(trigger, false); });
+  });
+
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-set]');
+    if (b) {
+      body.dataset[b.dataset.set] = b.dataset.v;
+      if (b.dataset.set === 'place') {
+        closeMenus();
+        const first = document.querySelector(b.dataset.v === 'a' ? '.pill.meter.v-claude' : b.dataset.v === 'b' ? '.m-meter.v-claude' : null);
+        if (first) toggle(first);
+      }
+      if (b.dataset.set === 'cost' || b.dataset.set === 'period' || b.dataset.set === 'plan') {
+        const open = document.querySelector('[data-menu][aria-expanded="true"]');
+        if (!open && body.dataset.place !== 'c') toggle(document.querySelector(body.dataset.place === 'a' ? '.pill.meter.v-claude' : '.m-meter.v-claude'));
+      }
+      render();
+      return;
+    }
+    const a = e.target.closest('[data-ask]');
+    if (a) { asked = asked === a.dataset.ask ? null : a.dataset.ask; render(); return; }
+    const t = e.target.closest('[data-menu]');
+    if (t && !e.target.closest('.jm')) { toggle(t); return; }
+    if (!e.target.closest('.jm')) closeMenus();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeMenus();
+    const t = document.activeElement;
+    if ((e.key === 'Enter' || e.key === ' ') && t && t.matches && t.matches('.m-meter')) { e.preventDefault(); toggle(t); }
+  });
+
+  render();
+  toggle(document.querySelector('.pill.meter.v-claude'));
+})();
+</script>
+</body>
+</html>

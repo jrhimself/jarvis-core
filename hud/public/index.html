@@ -7,6 +7,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="agents.css">
+<link rel="stylesheet" href="meters.css">
 <script>
 (function () {
   var p = new URLSearchParams(location.search);
@@ -57,6 +58,8 @@
       <span class="pill" id="pill-brain" data-state="connecting"><span class="dot" id="dot-brain"></span><span id="pill-brain-text">BRAIN …</span></span>
       <span class="pill" id="pill-desk"><span class="dot"></span><span id="pill-desk-text">DESK IDLE</span></span>
       <button type="button" class="pill pill-model" id="pill-model" hidden aria-haspopup="listbox" aria-expanded="false" aria-label="Model"><span class="pill-model-label">MODEL</span><span class="pill-model-val" id="model-val"></span><span class="pill-model-chev" aria-hidden="true"></span></button>
+      <button type="button" class="pill pill-meter" id="pill-voice" hidden aria-haspopup="dialog" aria-expanded="false"><span class="pill-meter-label">Voice</span><span class="meter-ticks" id="voice-ticks" aria-hidden="true"></span><span class="pill-meter-val" id="voice-val"></span></button>
+      <button type="button" class="pill pill-meter" id="pill-claude" hidden aria-haspopup="dialog" aria-expanded="false"><span class="pill-meter-label">Claude</span><span class="dot" aria-hidden="true"></span><span class="pill-meter-val" id="claude-val"></span><span class="pill-meter-label" id="claude-suf"></span></button>
     </div>
     <div class="clock-block">
       <div class="time" id="clock-time">—:—</div>
@@ -203,6 +206,7 @@
 <script src="app.js"></script>
 <script src="transcript.js"></script>
 <script src="agents.js"></script>
+<script src="meters.js"></script>
 <script src="live-bridge.js"></script>
 </body>
 </html>

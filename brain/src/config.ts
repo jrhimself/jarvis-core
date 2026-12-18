@@ -437,6 +437,14 @@ export interface Config {
   proactive: ProactiveMode;
   /** Directory holding runtime state: the database, the backups, the deploy handshake. */
   dataDir: string;
+  /**
+   * An Anthropic Admin API key, for what the organisation's API keys cost.
+   * Empty leaves the Claude meter with the subscription's figures only. Its own
+   * name on purpose: anything called ANTHROPIC_* is read by the SDK, and an
+   * API key there would switch the assistant from the subscription to per-token
+   * billing.
+   */
+  anthropicAdminKey: string;
   /** Root of the git checkout the service runs from; where self-development happens. */
   devRepo: string;
   /** Directory the throwaway worktrees are made in. Must be writable by the unit. */
@@ -723,6 +731,7 @@ export function loadConfig(): Config {
     sessionMaxTurns: envNumber("JARVIS_SESSION_MAX_TURNS", 30, 2, 500),
     proactive: envEnum("JARVIS_PROACTIVE", PROACTIVE_MODES, "off"),
     dataDir: resolve(envString("JARVIS_DATA_DIR", "../data")),
+    anthropicAdminKey: envString("JARVIS_ANTHROPIC_ADMIN_KEY", ""),
     devRepo: resolve(envString("JARVIS_DEV_REPO", "..")),
     devWorktrees: resolve(envString("JARVIS_DEV_WORKTREES", "../../jarvis-dev")),
     devGitHubRepo: envString("JARVIS_GITHUB_REPO", ""),

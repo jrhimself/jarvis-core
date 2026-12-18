@@ -1,0 +1,256 @@
+/* The HUD's own tokens and chrome, copied from hud/public/styles.css so the
+   new pieces sit on the desk they will live on. Nothing here is loaded by the
+   HUD; this is the yardstick, not the build. */
+:root {
+  --hue: 200;
+  --bg: #070e1a;
+  --cyan: hsl(var(--hue), 100%, 68%);
+  --cyan-bright: hsl(var(--hue), 100%, 80%);
+  --cyan-glow: hsla(var(--hue), 100%, 70%, 0.55);
+  --orange: #ff8a3d;
+  --red: #ff4d5a;
+  --amber: hsl(38, 100%, 62%);
+  --done: hsl(150, 78%, 62%);
+  --font: "Segoe UI", "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "SF Mono", "Cascadia Code", "Consolas", "Menlo", monospace;
+  --t-label: 0.625rem;
+  --t-meta: 0.6875rem;
+  --t-body: 0.8125rem;
+  --t-title: 1rem;
+  --t-figure: 1.75rem;
+  --caps: 0.18em;
+  --ink: #e8f4ff;
+  --ink-2: hsla(var(--hue), 50%, 86%, 0.76);
+  --ink-3: hsla(var(--hue), 40%, 76%, 0.5);
+  --hair: hsla(var(--hue), 90%, 70%, 0.13);
+  --hair-2: hsla(var(--hue), 95%, 72%, 0.3);
+  --hair-hot: hsla(var(--hue), 100%, 80%, 0.8);
+  --panel-border: hsla(var(--hue), 90%, 70%, 0.28);
+  --panel-border-hot: hsla(var(--hue), 100%, 75%, 0.55);
+  --glass-top: hsla(calc(var(--hue) + 8), 58%, 13%, 0.74);
+  --glass-bot: hsla(calc(var(--hue) + 12), 60%, 6%, 0.82);
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+/* ---------- the desk at 1280, cut down to what this touches ---------- */
+.desk {
+  position: relative; width: 1280px; height: 720px; margin: 0 auto; overflow: hidden; border-radius: 6px;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; padding: 18px 26px 16px;
+  background:
+    radial-gradient(ellipse 55% 45% at 50% 40%, hsla(var(--hue), 90%, 40%, 0.2), transparent 70%),
+    linear-gradient(180deg, #08111f, #050a13);
+  border: 1px solid #1e2a3a; color: var(--ink); font-family: var(--font);
+}
+.header { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 4px 4px 14px; border-bottom: 1px solid hsla(var(--hue), 60%, 50%, 0.12); }
+.brand { font-size: var(--t-body); letter-spacing: 0.42em; font-weight: 600; color: var(--cyan-bright); text-shadow: 0 0 18px hsla(var(--hue), 100%, 70%, 0.45); }
+.pills { display: flex; gap: 10px; justify-content: center; position: relative; }
+.clock { text-align: right; }
+.clock .t { font: 300 var(--t-figure)/1 var(--font); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.clock .d { margin-top: 4px; font: 600 var(--t-label)/1 var(--font); letter-spacing: var(--caps); color: var(--ink-3); text-transform: uppercase; }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 7px; height: 1.5rem; padding: 0 12px; position: relative;
+  font: 600 var(--t-label)/1.2 var(--font); letter-spacing: var(--caps); white-space: nowrap; text-transform: uppercase;
+  color: hsla(var(--hue), 80%, 80%, 0.85); background: hsla(var(--hue), 40%, 20%, 0.25);
+  border: 1px solid hsla(var(--hue), 70%, 60%, 0.22); border-radius: 999px;
+}
+.pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan-glow); }
+.pill .lbl { color: var(--ink-3); }
+.pill .val { color: var(--ink); }
+.pill .chev { width: 5px; height: 5px; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-2px) rotate(45deg); }
+
+/* ---------- the stage: two columns of panels and the orb ---------- */
+.stage { display: grid; grid-template-columns: 300px 1fr 300px; gap: 20px; align-items: center; min-height: 0; padding: 14px 0 8px; }
+.col { display: flex; flex-direction: column; gap: 12px; }
+.panel {
+  position: relative; border-radius: 3px; padding: 11px 16px 12px; overflow: hidden;
+  background: linear-gradient(180deg, var(--glass-top), var(--glass-bot));
+  box-shadow: inset 0 1px 0 hsla(var(--hue), 100%, 88%, 0.09), 0 18px 40px -18px rgba(0, 0, 0, 0.8);
+}
+.panel::before, .jm::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(165deg, hsla(var(--hue), 100%, 82%, 0.5), hsla(var(--hue), 90%, 65%, 0.12) 38%, hsla(var(--hue), 90%, 65%, 0.22));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.panel::after, .jm::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.85;
+  background:
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 0 0 / 12px 1px,
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 0 0 / 1px 12px,
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 100% 100% / 12px 1px,
+    linear-gradient(var(--hair-hot), var(--hair-hot)) 100% 100% / 1px 12px;
+  background-repeat: no-repeat;
+}
+.p-title { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; padding-bottom: 8px; }
+.p-title::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, var(--hair-2), var(--hair) 45%, transparent); }
+.p-title h2 { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 var(--t-label)/1.2 var(--font); letter-spacing: var(--caps); text-transform: uppercase; color: var(--cyan); }
+.p-title h2::before { content: ""; width: 8px; height: 2px; background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+.p-title .meta { font: 400 var(--t-meta)/1.35 var(--mono); color: var(--ink-3); }
+.p-line { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; color: var(--ink-2); font: 400 var(--t-body)/1.45 var(--font); }
+.p-line span:last-child { color: var(--ink-3); font: 400 var(--t-meta)/1.6 var(--mono); }
+.p-line.k span:first-child { color: var(--ink-3); font: 400 var(--t-meta)/1.6 var(--mono); }
+.p-line.k span:last-child { color: var(--ink-2); }
+.p-line .ok { color: var(--done); }
+
+.orb { display: grid; justify-items: center; gap: 16px; }
+.swarm {
+  width: 250px; height: 250px; border-radius: 50%;
+  background: radial-gradient(circle, hsla(var(--hue), 100%, 75%, 0.5) 0 1.4px, transparent 2px) 0 0 / 15px 15px;
+  -webkit-mask: radial-gradient(circle, #000 55%, transparent 71%); mask: radial-gradient(circle, #000 55%, transparent 71%);
+  opacity: 0.7;
+}
+.state { font: 600 var(--t-label)/1 var(--font); letter-spacing: var(--caps); color: var(--ink-2); }
+.state::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); vertical-align: 1px; }
+
+/* The caption chip, bottom centre, where the desk shows what Jarvis says. */
+.stage-foot { display: flex; justify-content: center; min-height: 38px; padding-bottom: 10px; }
+.caption {
+  display: none; align-items: baseline; gap: 10px; max-width: 760px; padding: 8px 14px; border-radius: 3px;
+  background: hsla(calc(var(--hue) + 12), 60%, 6%, 0.78); border: 1px solid var(--hair-2);
+}
+.caption.on { display: inline-flex; animation: jm-in 0.2s var(--ease); }
+.caption .who { flex: none; color: var(--cyan); font: 600 var(--t-label)/1.2 var(--font); letter-spacing: var(--caps); text-transform: uppercase; }
+.caption .txt { color: var(--ink); font: 400 var(--t-body)/1.45 var(--font); }
+.caption.you .who { color: var(--ink-3); }
+
+/* ---------- the footer: metrics, the command line, the transcript ---------- */
+.footer { display: grid; grid-template-columns: 1.1fr auto 1.1fr; align-items: center; gap: 20px; padding-top: 12px; border-top: 1px solid hsla(var(--hue), 60%, 50%, 0.12); position: relative; }
+.metrics { display: flex; gap: 18px; align-items: flex-start; }
+.metric { display: flex; flex-direction: column; gap: 4px; min-width: 88px; position: relative; }
+.m-label { display: flex; justify-content: space-between; gap: 0.7em; font: 600 var(--t-label)/1.2 var(--font); letter-spacing: var(--caps); text-transform: uppercase; color: var(--ink-3); }
+.m-label span { color: var(--cyan); font-family: var(--mono); letter-spacing: 0.02em; font-weight: 400; }
+.spark { display: block; width: 100%; height: 18px; }
+.bar-track { height: 3px; background: hsla(var(--hue), 40%, 30%, 0.35); border-radius: 1px; overflow: hidden; }
+.bar-fill { height: 100%; background: linear-gradient(90deg, hsla(var(--hue), 100%, 55%, 0.5), var(--cyan)); box-shadow: 0 0 8px hsla(var(--hue), 100%, 70%, 0.4); border-radius: 1px; }
+.ask input {
+  width: 420px; padding: 9px 14px; font: var(--t-body)/1.3 var(--mono); letter-spacing: 0.02em; color: var(--ink);
+  background: hsla(calc(var(--hue) + 10), 45%, 8%, 0.55); border: 1px solid var(--panel-border); border-radius: 2px; outline: none;
+}
+.ask input::placeholder { color: var(--ink-3); }
+.f-right { display: flex; justify-content: flex-end; }
+.btn-tr { font: var(--t-label)/1 var(--mono); letter-spacing: var(--caps); text-transform: uppercase; color: var(--ink-3); background: none; border: 1px solid var(--panel-border); border-radius: 2px; padding: 7px 12px; }
+
+/* =====================================================================
+   NEW: the voice balance. One level per state, each a colour of its own:
+   cyan while it lasts, amber when it will not last, orange-red when it is
+   gone, grey when nobody knows.
+   ===================================================================== */
+.vc { --lvl: var(--cyan); --lvl-glow: var(--cyan-glow); }
+.vc[data-lvl="low"] { --lvl: var(--amber); --lvl-glow: hsla(38, 100%, 60%, 0.55); }
+.vc[data-lvl="out"] { --lvl: var(--red); --lvl-glow: rgba(255, 77, 90, 0.55); }
+.vc[data-lvl="unknown"] { --lvl: var(--ink-3); --lvl-glow: transparent; }
+
+
+/* ---------- Q1 A: pills in the header, beside the model ---------- */
+.pwrap { position: relative; display: inline-flex; }
+.pill.meter { cursor: pointer; padding-right: 11px; transition: border-color 0.2s, box-shadow 0.2s; }
+.pill.meter:hover, .pill.meter[aria-expanded="true"] { border-color: var(--hair-hot); box-shadow: 0 0 14px -4px var(--lvl-glow); }
+.pill.meter .val { color: var(--ink); font-variant-numeric: tabular-nums; }
+.pill.meter .dot { background: var(--lvl); box-shadow: 0 0 8px var(--lvl-glow); }
+.pill.meter[data-lvl="low"], .pill.meter[data-lvl="out"] { border-color: color-mix(in srgb, var(--lvl) 55%, transparent); background: color-mix(in srgb, var(--lvl) 10%, transparent); }
+.pill.meter[data-lvl="low"] .val, .pill.meter[data-lvl="out"] .val { color: var(--lvl); }
+.pill.meter[data-lvl="out"] .lbl { color: color-mix(in srgb, var(--lvl) 70%, var(--ink-3)); }
+.pill.meter[data-lvl="unknown"] .val { color: var(--ink-3); }
+/* The voice's little gauge: eight ticks, lit for what is left. */
+.ticks8 { display: inline-grid; grid-template-columns: repeat(8, 3px); gap: 1.5px; height: 9px; align-items: end; }
+.ticks8 i { height: 100%; border-radius: 0.5px; background: hsla(var(--hue), 80%, 65%, 0.16); }
+.ticks8 i.on { background: var(--lvl); box-shadow: 0 0 5px var(--lvl-glow); }
+.pill.meter[data-lvl="out"] .ticks8 i:first-child { background: var(--lvl); opacity: 0.6; animation: blink 1.6s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0.15; } }
+
+/* ---------- Q1 B: metrics in the footer, beside the disk ---------- */
+.metric.m-meter { cursor: pointer; }
+.metric.m-meter .m-label span { color: var(--lvl); font-variant-numeric: tabular-nums; }
+.metric.m-meter .bar-fill { background: linear-gradient(90deg, color-mix(in srgb, var(--lvl) 50%, transparent), var(--lvl)); box-shadow: 0 0 8px var(--lvl-glow); }
+.metric.m-meter:hover .m-label, .metric.m-meter[aria-expanded="true"] .m-label { color: var(--ink-2); }
+.mini-days { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1.5px; align-items: end; height: 18px; }
+.mini-days i { background: var(--lvl); opacity: 0.55; border-radius: 0.5px; }
+.mini-days i.today { opacity: 1; box-shadow: 0 0 6px var(--lvl-glow); }
+/* Five metrics do not fit beside the command line at 1280; they have to give. */
+body[data-place="b"] .metrics { gap: 12px; }
+body[data-place="b"] .metric { min-width: 70px; }
+body[data-place="b"] .metric.m-meter { min-width: 92px; }
+body[data-place="b"] .ask input { width: 340px; }
+
+/* ---------- Q1 C: two lines in the System panel; the detail when the panel is focused ---------- */
+.sys-meters { margin-top: 8px; padding-top: 8px; position: relative; display: grid; gap: 6px; }
+.sys-meters::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, var(--hair-2), var(--hair) 55%, transparent); }
+.sm-row { display: grid; grid-template-columns: 4.4em auto minmax(0, 1fr); align-items: center; gap: 10px; }
+.sm-row .k { color: var(--ink-3); font: 400 var(--t-meta)/1.6 var(--mono); }
+.sm-row b { color: var(--lvl); font: 400 var(--t-body)/1.2 var(--font); font-variant-numeric: tabular-nums; }
+.sm-row .r { justify-self: end; color: var(--ink-3); font: 400 var(--t-meta)/1.2 var(--mono); white-space: nowrap; }
+.sm-hint { color: var(--ink-3); font: 400 calc(var(--t-meta) * 0.92)/1.3 var(--mono); }
+
+/* ---------- the detail: the desk's own menu glass, opened from a pill or a metric ---------- */
+.jm {
+  position: absolute; z-index: 30; width: 22rem; padding: 6px 6px 10px; border-radius: 3px; color: var(--ink); text-align: left;
+  background: linear-gradient(180deg, hsla(calc(var(--hue) + 8), 58%, 13%, 0.94), hsla(calc(var(--hue) + 12), 60%, 6%, 0.96));
+  box-shadow: inset 0 1px 0 hsla(var(--hue), 100%, 88%, 0.09), 0 0 0 1px hsla(var(--hue), 90%, 65%, 0.08), 0 22px 44px -16px rgba(0, 0, 0, 0.9), 0 0 30px -12px var(--lvl-glow);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2);
+  animation: jm-in 0.16s var(--ease); text-transform: none; letter-spacing: normal;
+}
+.pwrap .jm { top: calc(100% + 10px); right: -8px; }
+.metric .jm { bottom: calc(100% + 14px); left: -12px; }
+.jm[hidden] { display: none; }
+@keyframes jm-in { from { opacity: 0; transform: translateY(-3px) scale(0.98); } }
+.jm-h { position: relative; display: flex; align-items: baseline; gap: 10px; padding: 6px 10px 8px; margin-bottom: 6px; }
+.jm-h::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 1px; background: linear-gradient(90deg, var(--hair-2), var(--hair) 50%, transparent); }
+.jm-h b { display: flex; align-items: center; gap: 8px; color: var(--cyan); font: 600 var(--t-label)/1.2 var(--font); letter-spacing: var(--caps); text-transform: uppercase; }
+.jm-h b::before { content: ""; width: 8px; height: 2px; background: var(--lvl); box-shadow: 0 0 6px var(--lvl); }
+.jm-h span { color: var(--ink-3); font: 400 var(--t-meta)/1.35 var(--mono); }
+.vd { padding: 0 10px; }
+
+.vd-fig { display: flex; align-items: baseline; gap: 7px; margin: 6px 0 9px; }
+.vd-fig b { color: #fff; font: 200 calc(var(--t-title) * 1.9)/0.9 var(--font); letter-spacing: -0.01em; text-shadow: 0 0 18px var(--lvl-glow); font-variant-numeric: tabular-nums; }
+.vd-fig em { color: var(--ink-3); font: 400 var(--t-meta)/1 var(--mono); font-style: normal; }
+.vd-fig .pct { margin-left: auto; color: var(--lvl); font: 300 var(--t-title)/1 var(--font); text-shadow: 0 0 10px var(--lvl-glow); }
+.vd-fig .pct small { color: var(--ink-3); font: 400 var(--t-meta)/1 var(--mono); margin-right: 5px; }
+.vd-bar { position: relative; height: 28px; }
+/* One tick per day of the billing period: the days behind today are spent, the
+   lit ones are what the balance still covers at this pace, hatched ones would be
+   days without a voice. */
+.vd-ticks { position: absolute; left: 0; right: 0; bottom: 0; height: 11px; display: grid; grid-template-columns: repeat(var(--n, 31), 1fr); gap: 2px; }
+.vd-ticks i { border-radius: 1px; background: hsla(var(--hue), 80%, 65%, 0.13); }
+.vd-ticks i.past { background: hsla(var(--hue), 50%, 70%, 0.3); height: 5px; align-self: end; }
+.vd-ticks i.on { background: var(--lvl); box-shadow: 0 0 6px var(--lvl-glow); }
+.vd-ticks i.on.head { background: #fff; box-shadow: 0 0 10px var(--lvl), 0 0 2px #fff; }
+.vd-ticks i.dry { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--lvl) 35%, transparent) 0 2px, transparent 2px 4px); }
+.vd-mark { position: absolute; bottom: -3px; width: 0; height: 16px; border-left: 1px solid var(--cyan-bright); box-shadow: 0 0 8px var(--cyan); }
+.vd-mark span { position: absolute; bottom: 100%; left: 0; translate: -50% -1px; white-space: nowrap; color: var(--cyan-bright); font: 600 calc(var(--t-label) * 0.9)/1 var(--font); letter-spacing: 0.14em; text-transform: uppercase; }
+.vd-mark::after { content: ""; position: absolute; top: -1px; left: -3px; width: 5px; height: 5px; background: var(--cyan-bright); transform: rotate(45deg); }
+.vd-axis { display: flex; justify-content: space-between; margin-top: 5px; color: var(--ink-3); font: 400 calc(var(--t-meta) * 0.92)/1 var(--mono); }
+.vd-rows { display: grid; gap: 5px; margin-top: 12px; }
+.vd-rows > div { display: grid; grid-template-columns: 7.2em minmax(0, 1fr); gap: 10px; align-items: baseline; color: var(--ink-3); font: 400 var(--t-meta)/1.35 var(--mono); }
+.vd-rows b { color: var(--ink); font: 400 var(--t-body)/1.35 var(--font); font-variant-numeric: tabular-nums; }
+.vd-rows .warn b { color: var(--lvl); }
+.vd-rows small { color: var(--ink-3); font: 400 var(--t-meta)/1 var(--mono); margin-left: 4px; }
+.vd-sec { margin: 12px 0 2px; color: var(--ink-3); font: 600 calc(var(--t-label) * 0.95)/1 var(--font); letter-spacing: var(--caps); text-transform: uppercase; }
+.vd-note { margin-top: 10px; padding: 7px 9px; border-radius: 2px; border-left: 2px solid var(--lvl); background: color-mix(in srgb, var(--lvl) 9%, transparent); color: var(--ink-2); font: 400 var(--t-meta)/1.45 var(--font); }
+.vd-note:empty { display: none; }
+.vd-foot { margin-top: 10px; color: var(--ink-3); font: 400 calc(var(--t-meta) * 0.92)/1.4 var(--mono); }
+
+/* Claude: what each day cost, one bar a day of the month; the days still to come are empty. */
+.cd-days { height: 34px; display: grid; grid-template-columns: repeat(var(--n, 31), 1fr); gap: 2px; align-items: end; }
+.cd-days i { border-radius: 1px 1px 0 0; background: color-mix(in srgb, var(--lvl) 55%, transparent); min-height: 2px; }
+.cd-days i.today { background: #fff; box-shadow: 0 0 8px var(--lvl); }
+.cd-days i.lag { background: repeating-linear-gradient(135deg, hsla(var(--hue), 60%, 70%, 0.25) 0 2px, transparent 2px 4px); height: 34px !important; }
+.cd-days i.later { background: hsla(var(--hue), 80%, 65%, 0.1); height: 2px !important; }
+/* Where it went, and how full the plan's windows are: the same thin bar for both. */
+.vd-rows > .cd-split, .cd-split { display: grid; grid-template-columns: 7.2em minmax(0, 1fr) 4.2em; gap: 10px; align-items: center; color: var(--ink-3); font: 400 var(--t-meta)/1.35 var(--mono); }
+.cd-split .t { height: 3px; border-radius: 1px; background: hsla(var(--hue), 40%, 30%, 0.35); overflow: hidden; }
+.cd-split .t i { display: block; height: 100%; background: var(--c, var(--lvl)); box-shadow: 0 0 6px var(--lvl-glow); }
+.cd-split b { justify-self: end; color: var(--ink); font: 400 var(--t-meta)/1.35 var(--mono); }
+.cd-split.win b { color: var(--c, var(--ink)); }
+
+/* Which place is on show. */
+body:not([data-place="a"]) .pwrap.meter-wrap { display: none; }
+body:not([data-place="b"]) .m-meter { display: none; }
+body:not([data-place="c"]) .sys-meters { display: none; }
+body[data-place="c"] .sys-plain { display: none; }
+/* A window's reset time needs the room a label does not. */
+.vd-rows > .cd-split.win { grid-template-columns: 11.5em minmax(0, 1fr) 3.4em; }
+/* The subscription beside the keys: Jarvis' value, paid another way, so quieter and outside the total. */
+.vd-rows > .cd-split.sub { margin-top: 6px; padding-top: 7px; border-top: 1px dashed var(--hair-2); }
+.cd-split.sub b { color: var(--ink-3); }
+.cd-split.sub .t i { background: repeating-linear-gradient(135deg, hsla(var(--hue), 60%, 70%, 0.35) 0 2px, transparent 2px 4px); box-shadow: none; }
+.cd-subnote { margin-top: 4px; color: var(--ink-3); font: 400 calc(var(--t-meta) * 0.92)/1.4 var(--font); }

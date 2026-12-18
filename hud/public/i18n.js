@@ -12,6 +12,7 @@
 
   const NL = {
     'Weather': 'Weer',
+    'Voice': 'Stem',
     'Agenda': 'Agenda',
     'Facts': 'Feiten',
     'Fact': 'Feit',

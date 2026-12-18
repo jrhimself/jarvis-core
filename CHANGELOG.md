@@ -15,7 +15,7 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
-## [2.20.0] - 2026-12-18
+## [2.21.0] - 2026-12-18
 
 ### Changed
 
@@ -28,6 +28,33 @@ rather than narrated: [README](README.md) for what it is and how it learns,
   longer remembers the figure, so a page always opens on the swarm.
 - **Asked what it looks like, JARVIS says it can take several forms**, and that this one -- the
   figure, shown as it answers -- is the most human form it has.
+
+## [2.20.0] - 2026-12-18
+
+### Added
+
+- **Two meters in the header: the voice and Claude.** Beside the model picker, a pill shows what is
+  left of the voice's credits, in percent, and turns amber when this period's pace runs out before
+  the reset, red when there is too little left for a sentence. A second pill shows what the
+  organisation's API keys cost this month. Hovering either opens its detail in the desk's menu glass
+  (a click pins it): for the voice, a tick per day of the period, what is used, the pace, where it
+  reaches and when it resets; for Claude, a bar per day, one line per API key, and the subscription
+  as a line of its own -- what JARVIS' own calls would have cost at API prices, which the
+  subscription covers and which is never added to the bill -- with the plan's five-hour and weekly
+  windows under it. The wall tablet shows neither. Designed in
+  `docs/mockups/2026-12-18-usage-meters`.
+- **The bill per API key**, from Anthropic's Usage and Cost Analytics API grouped by key, with each
+  key named from the organisation's own list, so a new app's key appears by itself. It needs an
+  Admin API key in the new `JARVIS_ANTHROPIC_ADMIN_KEY`; without one the meter shows the
+  subscription only. Read every 30 minutes; Anthropic's figures run hours behind, so recent days
+  show as not in yet rather than as nothing spent.
+- **JARVIS says it once when the voice will not last.** When the pace says the credits run out
+  before the reset, and again when they have run out, JARVIS says so once per period, in waking
+  hours and through the call hold like every other unasked line. Not in the first three days of a
+  period, when one busy morning says nothing about a month.
+- **Asking about either meter**: `voice_credits` ("hoeveel stem heb ik nog?") and `claude_cost`
+  ("wat kost Claude deze maand?"), answering with the figures the header shows, as facts.
+- The screens hear the meters as `{"kind":"voice_credits"}` and `{"kind":"claude_cost"}`.
 
 ## [2.19.0] - 2026-12-18
 

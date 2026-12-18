@@ -1411,6 +1411,7 @@
     wireCompose(l);
     if (window.JarvisTranscript) JarvisTranscript.wire(l);
     if (window.JarvisAgents) JarvisAgents.wire(l);
+    if (window.JarvisMeters) JarvisMeters.wire(l);
     window.JarvisCoreLink = l;
     wireSayParam(l);
     l.connect();
