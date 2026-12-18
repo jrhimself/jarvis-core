@@ -25,6 +25,7 @@ import { Opening } from "./opening.js";
 import { SectionMarks, type SectionPass } from "./sections.js";
 import { SpokenText } from "./spoken.js";
 import { voiceChoice } from "./voice/choice.js";
+import { VOICE_MIN_CREDITS, VOICE_MIN_DOLLARS } from "./voice/balance.js";
 import { RecordedLines } from "./voice/lines.js";
 import { pcmDurationMs, spreadAlignment } from "./voice/pace.js";
 import type { PendingDevAction } from "./dev-tools.js";
@@ -59,16 +60,6 @@ export function warmRecordedLines(lang: SpeechLang = language().current): Promis
 /** Re-check the credit balance at most this often. */
 const CREDIT_CACHE_MS = 5 * 60 * 1000;
 
-/**
- * A balance below this is treated as no balance at all.
- *
- * Zero was the old test, and it let a balance of ten characters through: the
- * socket opened, the brain told the HUD to expect a voice, and the refusal came
- * only once the first sentence was sent -- by which time the HUD was holding the
- * answer back for audio that was never going to arrive. Ten characters is not a
- * sentence, and neither is anything under a short one.
- */
-const VOICE_MIN_CHARACTERS = 120;
 let credits: { left: number | null; at: number } | null = null;
 
 async function creditsLeft(): Promise<number | null> {
@@ -539,7 +530,7 @@ export class Conversation {
     // ElevenLabs counts characters; Fish counts dollars, and a free Fish model
     // counts nothing at all and answers null. Only a metered balance can run out.
     const unit = config.voiceProvider === "fish" ? "dollars" : "characters";
-    const floor = config.voiceProvider === "fish" ? 0.01 : VOICE_MIN_CHARACTERS;
+    const floor = config.voiceProvider === "fish" ? VOICE_MIN_DOLLARS : VOICE_MIN_CREDITS;
     console.log(`voice: ${left === null ? "balance unknown" : `${left} ${unit} left`}`);
     if (left !== null && left < floor) {
       this.callbacks.onVoice(turnId, false, "de credits van de stem zijn op");

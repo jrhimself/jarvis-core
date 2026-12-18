@@ -601,6 +601,16 @@ export type ServerMessage =
       usage: PlanUsage;
     }
   | {
+      /** What is left of the voice's allowance, sent on connecting and on every change. */
+      kind: "voice_credits";
+      credits: VoiceCredits;
+    }
+  | {
+      /** What Claude cost this month, per API key and for the subscription, on connecting and on change. */
+      kind: "claude_cost";
+      cost: ClaudeCost;
+    }
+  | {
       /**
        * What every delegation slot is doing: sent when a page connects and
        * again whenever a job is handed on, judged, dropped or ended.
@@ -648,6 +658,79 @@ export interface PlanUsage {
   session: PlanWindow | null;
   week: PlanWindow | null;
   /** When this was learned. */
+  at: string;
+}
+
+/**
+ * What is left of the voice's allowance, and whether it lasts.
+ *
+ * The brain works the pace out rather than the screen, because the brain also
+ * has to decide whether to say something about it: the two must not disagree.
+ * ElevenLabs meters credits against a monthly allowance; Fish meters dollars
+ * with no allowance, so `limit` and everything worked out from it are null there.
+ */
+export interface VoiceCredits {
+  unit: "credits" | "dollars";
+  /** What is left, or null when the service did not answer. */
+  left: number | null;
+  /** The allowance of this period, or null when there is none or it is not known. */
+  limit: number | null;
+  /** When the allowance starts again, ISO 8601, or null. */
+  resetsAt: string | null;
+  /** When this period began, ISO 8601: one month before the reset. */
+  periodStart: string | null;
+  /** Spent per day so far this period, or null while that cannot be said. */
+  perDay: number | null;
+  /** When it runs out at that pace, ISO 8601; null when it lasts until the reset. */
+  runsOutAt: string | null;
+  /**
+   * ok: lasts until the reset; low: runs out before it at this pace; out: too
+   * little left for a sentence; unknown: the service did not answer.
+   */
+  level: "ok" | "low" | "out" | "unknown";
+  /** The last balance that was known, for a screen to show while the service is silent. */
+  lastKnown: { left: number; at: string } | null;
+  /** When this was learned. */
+  at: string;
+}
+
+/** What one thing cost, in dollars. */
+export interface CostLine {
+  name: string;
+  dollars: number;
+}
+
+/**
+ * What Claude cost this month.
+ *
+ * Two things that are paid for differently, kept apart. `bill` is money: the
+ * organisation's API keys, as Anthropic bills them, which runs hours behind.
+ * `subscription` is what the assistant's own calls would have cost at API
+ * prices -- it runs on the claude.ai subscription and is never billed per token,
+ * so it is shown beside the bill and never added to it.
+ */
+export interface ClaudeCost {
+  /** The month these figures cover, local, as YYYY-MM. */
+  month: string;
+  /** How many days the month has. */
+  days: number;
+  /** Null when no admin key is configured; `error` set when it is but did not answer. */
+  bill: {
+    total: number;
+    keys: CostLine[];
+    /** Per day of the month, index 0 the 1st; null where nothing is known yet. */
+    perDay: Array<number | null>;
+    /** Up to when Anthropic's figures are complete, ISO 8601, or null. */
+    through: string | null;
+    error?: string;
+  } | null;
+  subscription: {
+    total: number;
+    today: number;
+    perDay: number[];
+    /** Where it went: conversation, runners, the nightly passes, the rest. */
+    kinds: CostLine[];
+  };
   at: string;
 }
 

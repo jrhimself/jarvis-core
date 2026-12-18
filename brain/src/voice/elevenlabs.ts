@@ -15,6 +15,7 @@ import { WebSocket } from "ws";
 import type { SpeechLang } from "@jarvis/shared";
 
 import type { Config } from "../config.js";
+import type { Balance } from "./balance.js";
 import type { Alignment, SpeakingVoice, VoiceHandlers } from "./types.js";
 
 export type { Alignment, VoiceHandlers } from "./types.js";
@@ -260,23 +261,42 @@ function normaliseAlignment(value: unknown): Alignment | undefined {
 }
 
 /**
- * Characters left this billing period, or null when it cannot be established.
- * Used to decide whether to bother trying at all.
+ * The subscription as the voice's meter, or null when it cannot be read.
+ *
+ * ElevenLabs still calls the fields characters, but they count credits: Flash
+ * spends half a credit per character, Multilingual one. The reset comes with the
+ * same answer, which is what lets the screen say whether the balance lasts.
+ * Pure, so the shape of the answer can be tested without the network.
  */
-export async function remainingCharacters(config: Config): Promise<number | null> {
-  if (config.elevenLabsKey === "") return 0;
+export function readSubscription(body: unknown): Balance | null {
+  if (typeof body !== "object" || body === null) return null;
+  const fields = body as Record<string, unknown>;
+  const used = fields["character_count"];
+  const limit = fields["character_limit"];
+  if (typeof used !== "number" || typeof limit !== "number" || !Number.isFinite(used) || !Number.isFinite(limit)) {
+    return null;
+  }
+  const reset = fields["next_character_count_reset_unix"];
+  return {
+    left: Math.max(0, limit - used),
+    limit,
+    resetsAt: typeof reset === "number" && reset > 0 ? new Date(reset * 1000) : null,
+  };
+}
+
+/**
+ * The balance this billing period, or null when it cannot be established.
+ * A missing key is a balance of nothing, so the voice is not tried at all.
+ */
+export async function elevenLabsBalance(config: Config): Promise<Balance | null> {
+  if (config.elevenLabsKey === "") return { left: 0, limit: null, resetsAt: null };
   try {
     const response = await fetch("https://api.elevenlabs.io/v1/user/subscription", {
       headers: { "xi-api-key": config.elevenLabsKey },
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) return null;
-
-    const body = (await response.json()) as { character_count?: number; character_limit?: number };
-    if (typeof body.character_count !== "number" || typeof body.character_limit !== "number") {
-      return null;
-    }
-    return Math.max(0, body.character_limit - body.character_count);
+    return readSubscription(await response.json());
   } catch {
     return null;
   }

@@ -1946,6 +1946,10 @@ registerProcessor('mic-tap', MicTap);
       /** JARVIS changing how it looks, asked to show itself: fn({kind: 'look', look: 'figure'|'swarm'}). */
       onLook(fn) { return bus.on('kind:look', fn); },
       onUsage(fn) { return bus.on('usage', fn); },
+      /** The voice's balance worked out by the brain: fn({kind: 'voice_credits', credits}). */
+      onVoiceCredits(fn) { return bus.on('kind:voice_credits', fn); },
+      /** What Claude cost this month: fn({kind: 'claude_cost', cost}). */
+      onClaudeCost(fn) { return bus.on('kind:claude_cost', fn); },
       onSystem(fn) { return bus.on('system', fn); },
       onFocus(fn) { return bus.on('focus', fn); },
       onLang(fn) { return bus.on('lang', fn); },
