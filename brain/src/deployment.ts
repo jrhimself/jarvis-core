@@ -23,6 +23,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { CI_NEEDS, CI_SOURCES, ciSources } from "./ci/status.js";
 import type { Config } from "./config.js";
 import { homeConfigured } from "./home/index.js";
 import type { PackReport } from "./packs/loader.js";
@@ -150,6 +151,27 @@ function houseFacility(config: Config): Facility {
   };
 }
 
+/** Which CI and hosting services the build tool can read, and what connects the others. */
+function buildsFacility(config: Config): Facility {
+  const connected = ciSources(config).map((source) => source.id);
+  const missing = CI_SOURCES.filter((id) => !connected.includes(id));
+  return {
+    name: "reading builds and deploys",
+    on: connected.length > 0,
+    detail:
+      connected.length === 0
+        ? "no CI or hosting service is connected, so no build or deploy status can be read"
+        : `connected: ${connected.map((id) => CI_NEEDS[id].label).join(", ")}`,
+    ...(missing.length === 0
+      ? {}
+      : {
+          remedy:
+            "set a read-only token in the env file and restart: " +
+            missing.map((id) => `${CI_NEEDS[id].env} for ${CI_NEEDS[id].label}`).join(", "),
+        }),
+  };
+}
+
 /** Whether an environment variable has a value on this machine. */
 function isSet(name: string): boolean {
   const value = process.env[name];
@@ -237,6 +259,7 @@ export function describeDeployment(
         ? { remedy: "set JARVIS_PROACTIVE to observe, suggest or announce" }
         : {}),
     },
+    buildsFacility(config),
     {
       name: "changing my own code",
       on: config.devRepo !== "",
