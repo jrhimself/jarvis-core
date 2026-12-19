@@ -454,6 +454,17 @@ export interface Config {
   githubBillingToken: string;
   /** The month's free Actions time in dollars: 12 on GitHub Free, 18 on Pro. No endpoint says it. */
   githubActionsIncludedUsd: number;
+  /**
+   * Read-only credentials for the latest builds and deploys, one per service and
+   * each optional. The GitHub one is apart from the two other GitHub tokens for
+   * the same reason those are apart: each can do one thing.
+   */
+  ciGithubToken: string;
+  ciAzureOrg: string;
+  ciAzureToken: string;
+  ciCloudflareToken: string;
+  /** Empty asks Cloudflare which accounts the token can see. */
+  ciCloudflareAccount: string;
   /** Root of the git checkout the service runs from; where self-development happens. */
   devRepo: string;
   /** Directory the throwaway worktrees are made in. Must be writable by the unit. */
@@ -743,6 +754,11 @@ export function loadConfig(): Config {
     anthropicAdminKey: envString("JARVIS_ANTHROPIC_ADMIN_KEY", ""),
     githubBillingToken: envString("JARVIS_GITHUB_BILLING_TOKEN", ""),
     githubActionsIncludedUsd: envMoney("JARVIS_GITHUB_ACTIONS_INCLUDED_USD", 12),
+    ciGithubToken: envString("JARVIS_CI_GITHUB_TOKEN", ""),
+    ciAzureOrg: envString("JARVIS_CI_AZURE_ORG", ""),
+    ciAzureToken: envString("JARVIS_CI_AZURE_TOKEN", ""),
+    ciCloudflareToken: envString("JARVIS_CI_CLOUDFLARE_TOKEN", ""),
+    ciCloudflareAccount: envString("JARVIS_CI_CLOUDFLARE_ACCOUNT", ""),
     devRepo: resolve(envString("JARVIS_DEV_REPO", "..")),
     devWorktrees: resolve(envString("JARVIS_DEV_WORKTREES", "../../jarvis-dev")),
     devGitHubRepo: envString("JARVIS_GITHUB_REPO", ""),

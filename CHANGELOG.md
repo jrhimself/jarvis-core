@@ -15,6 +15,24 @@ rather than narrated: [README](README.md) for what it is and how it learns,
 [docs/architecture.md](docs/architecture.md) for how the pieces fit, and
 [docs/operations.md](docs/operations.md) for running it.
 
+## [2.25.0] - 2026-12-19
+
+### Added
+
+- **The latest build and deploy of any project, asked out loud**: `build_status` ("wat is de laatste
+  build status van ...?", "is de deploy gelukt?", "which builds are broken?"). It reads GitHub
+  (Actions runs and deployments), Azure DevOps pipelines, and Cloudflare Pages and Workers, live and
+  read-only. The project is found by the name it is called by in every connected service at once; a
+  service, a branch, or only builds or only deploys can be asked for, and without a project it is an
+  overview with what is wrong first.
+- It answers with the latest run of *each* workflow rather than the last run of all, because that
+  one is usually a bot: skipped runs are left out and dependency updates are kept apart. A failed
+  GitHub or Azure DevOps run names the job and step it broke on. A service that did not answer is
+  named, so half an answer is never heard as good news.
+- Each service needs a read-only token of its own: `JARVIS_CI_GITHUB_TOKEN`, `JARVIS_CI_AZURE_ORG`
+  with `JARVIS_CI_AZURE_TOKEN`, and `JARVIS_CI_CLOUDFLARE_TOKEN`. Without one, JARVIS says which is
+  missing. The README lists the permissions.
+
 ## [2.24.0] - 2026-12-18
 
 ### Added

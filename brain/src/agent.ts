@@ -94,6 +94,7 @@ import {
   planUsage,
 } from "./plan.js";
 import { createSetupServer, SETUP_SERVER_NAME, SETUP_TOOLS } from "./setup-tools.js";
+import { CI_SERVER_NAME, CI_TOOLS, createCiServer } from "./ci-tools.js";
 import { createMetersServer, METERS_SERVER_NAME, METERS_TOOLS } from "./meter-tools.js";
 import { createVoiceServer, VOICE_SERVER_NAME, VOICE_TOOLS } from "./voice-tools.js";
 import { voiceChoice } from "./voice/choice.js";
@@ -527,6 +528,9 @@ export class AgentSession {
           // What the header's meters show, asked out loud. Somebody asks it;
           // an unattended job has nobody to tell.
           ...(this.role === "unattended" ? {} : { [METERS_SERVER_NAME]: createMetersServer(config, store) }),
+          // Offered to an unattended job as well: "tell me every morning which
+          // builds are broken" is a job. Without a credential it says what connects it.
+          [CI_SERVER_NAME]: createCiServer(config),
           // Only where something speaks: a deployment with no voice has no
           // voices to list and nothing to read the next answer with.
           ...(speaks ? { [VOICE_SERVER_NAME]: createVoiceServer(config, voiceChoice()) } : {}),
@@ -562,6 +566,7 @@ export class AgentSession {
           ...LANGUAGE_TOOLS,
           ...(this.role === "unattended" ? [] : LOOK_TOOLS),
           ...(this.role === "unattended" ? [] : METERS_TOOLS),
+          ...CI_TOOLS,
           ...(speaks ? VOICE_TOOLS : []),
           ...TODO_TOOLS,
           ...VISION_TOOLS,
